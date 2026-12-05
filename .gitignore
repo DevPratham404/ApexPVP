@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+*/build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Runtime / Logs
+*.log
+*.db
+*.sqlite
+
+# Local drops / temporary zips
+pvp/
+pvp.zip
+apex2/
+*.zip
+.DS_Store
+*.DS_Store
