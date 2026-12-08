@@ -3,7 +3,7 @@
 ![Paper](https://img.shields.io/badge/Paper-26.3%2B-blue?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-25-orange?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-lightgrey?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+![License](https://img.shields.io/badge/license-Custom-lightgrey?style=flat-square)
 
 **A complete competitive PvP engine for Paper servers.** Duels, ranked matchmaking, parties, FFA, practice bots, spectator betting, custom schematic arenas, and a full in-game admin editor — no YAML editing required.
 
@@ -1005,7 +1005,45 @@ Then place the resulting `apex-velocity` jar on your Velocity proxy.
 
 ## License
 
-Released under the **MIT License** — see [`LICENSE`](LICENSE).
+Released under the **ApexPvP License v1.0** (source-available) — see [`LICENSE`](LICENSE) for the full terms. Earlier versions released under the MIT License remain available under MIT.
+
+---
+
+## Usage, Contributions & Copyright
+
+### Allowed server usage
+
+You may install and run ApexPvP on any number of Minecraft servers you own or
+operate, including public and monetized servers. You may configure it freely.
+You may not rebrand it, resell it, or redistribute it or a modified version as
+your own or as a competing PvP plugin. See [`LICENSE`](LICENSE) for the full terms.
+
+### Issues & pull requests
+
+- **Bug reports / feature requests:** open an Issue at
+  <https://github.com/DevPratham404/ApexPVP/issues>. Include your server
+  version, Java version, plugin version, and the relevant console log.
+- **Pull requests:** fork the repo, create a focused branch, keep the existing
+  code style, run `./gradlew test`, and describe the change and testing done.
+  See [`CONTRIBUTING.md`](CONTRIBUTING.md) for details.
+- **Security issues:** please report privately to the repository owner instead
+  of opening a public issue. See [`SECURITY.md`](SECURITY.md).
+- By submitting a pull request you agree that your contribution may be merged
+  and distributed under the project's license.
+
+### Copyright & re-upload policy
+
+ApexPvP © 2026 DevPratham404. All rights reserved except as expressly granted
+in [`LICENSE`](LICENSE).
+
+Copying this repository and re-uploading it — modified or unmodified — as a
+separate or competing PvP plugin, with or without rebranding, is **not
+permitted** without prior written permission from the copyright holder.
+Forks are welcome for development and pull requests, but fork binaries may not
+be redistributed or published as standalone projects.
+
+Versions released before this policy was adopted remain available under the
+MIT License under which they were originally published.
 
 ---
 

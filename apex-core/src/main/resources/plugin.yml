@@ -2,8 +2,10 @@ name: ApexPvP
 version: '${version}'
 main: com.apexpvp.ApexPvPPlugin
 api-version: '1.20'
-author: ApexPvP Team
-description: Enterprise-Grade Competitive PvP Engine for Paper 26.3
+author: DevPratham404
+authors: [DevPratham404, ApexPvP Team]
+website: https://github.com/DevPratham404/ApexPVP
+description: Competitive PvP engine for Paper with duels, ranked ELO, parties, FFA, practice bots, spectator betting, and schematic arenas.
 depend:
   - Citizens
 softdepend:

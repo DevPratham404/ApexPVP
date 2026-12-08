@@ -18,9 +18,10 @@ import org.slf4j.Logger;
 @Plugin(
     id = "apex-velocity",
     name = "ApexPvP Velocity",
-    version = "1.0.0-SNAPSHOT",
-    description = "ApexPvP Velocity Proxy Bridge for network-wide queueing and rank sync",
-    authors = {"ApexPvP Team"}
+    version = "1.0.0",
+    description = "ApexPvP Velocity proxy bridge for network-wide queueing and rank sync",
+    authors = {"DevPratham404", "ApexPvP Team"},
+    url = "https://github.com/DevPratham404/ApexPVP"
 )
 public class ApexVelocityPlugin {
 

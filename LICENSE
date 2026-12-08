@@ -1,21 +1,57 @@
-MIT License
+ApexPvP License v1.0
+Copyright (c) 2026 DevPratham404. All rights reserved.
 
-Copyright (c) 2026 ApexPvP Contributors
+This license applies to the ApexPvP software, source code, binaries,
+documentation, and assets in this repository ("the Software"), except
+where a file states otherwise.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. PERMISSION TO RUN
+You may download, install, and run the Software on any number of Minecraft
+servers that you own or operate, including public and monetized servers,
+provided you do not rebrand or redistribute it except as expressly allowed
+below. Configuring the Software through its configuration files is not a
+modification for the purposes of this license.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. PRIVATE MODIFICATIONS
+You may modify the Software for your own private use on servers you operate.
+You may not distribute, publish, or operate such a modified version for or
+on behalf of any third party.
 
+3. DEVELOPMENT AND CONTRIBUTIONS
+You may fork this repository and modify it for the purpose of submitting bug
+reports, patches, or pull requests to the official ApexPvP project. By
+submitting a pull request, patch, or other contribution, you grant
+DevPratham404 a perpetual, worldwide, non-exclusive, royalty-free,
+irrevocable license to use, reproduce, modify, distribute, sublicense, and
+relicense your contribution as part of the Software. You represent that you
+have the right to grant this license.
+
+4. RESTRICTIONS
+You may not, without prior written permission from the copyright holder:
+  a. copy, mirror, re-upload, or redistribute the Software or any modified
+     version, in source or binary form, on any website, marketplace, or
+     plugin repository;
+  b. rebrand, rename, or present the Software or a modified version as your
+     own, or as a separate or competing PvP plugin;
+  c. sell, sublicense, rent, or otherwise commercially exploit the Software,
+     except by running it on servers you own or operate;
+  d. remove or alter copyright, license, or attribution notices.
+
+5. NO WARRANTY
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+6. TERMINATION
+Any permission granted under this license terminates automatically if you
+breach its terms. On termination you must stop using and distributing the
+Software.
+
+7. PRIOR VERSIONS
+Versions of the Software previously released under the MIT License remain
+available under the terms of that license for those versions. This license
+applies to versions released on or after the date it is adopted.

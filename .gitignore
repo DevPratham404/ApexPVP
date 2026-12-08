@@ -13,6 +13,9 @@ build/
 *.db
 *.sqlite
 
+# Release binaries are distributed via GitHub Releases, not committed
+release/**/*.jar
+
 # Local drops / temporary zips
 pvp/
 pvp.zip
