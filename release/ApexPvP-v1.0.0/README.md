@@ -1,577 +1,1012 @@
 # ApexPvP
 
-> High-performance competitive PvP and duels engine for modern Minecraft servers. Features an in-game admin GUI editor, player duel hub, 18-tier ranked leagues with automatic promotions, item betting escrow, custom schematic arenas with WorldEdit integration, shrinking safe zones, soup PvP, hotbar kit editors, and autonomous practice bots.
+![Paper](https://img.shields.io/badge/Paper-26.3%2B-blue?style=flat-square)
+![Java](https://img.shields.io/badge/Java-25-orange?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-lightgrey?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
+**A complete competitive PvP engine for Paper servers.** Duels, ranked matchmaking, parties, FFA, practice bots, spectator betting, custom schematic arenas, and a full in-game admin editor — no YAML editing required.
+
+Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + WorldEdit optional but recommended.
+
+> **New here?** Jump straight to [Quick Start (5 minutes)](#quick-start-5-minutes). It walks you from a fresh server to your first working duel.
 
 ---
 
 ## Table of Contents
-1. [Quickstart](#quickstart)
-2. [Player Hub & Duel Privacy (`/duels`)](#player-hub--duel-privacy-duels)
-3. [Casual Duels, Item Betting & Escrow](#casual-duels-item-betting--escrow)
-4. [Competitive Ranked League](#competitive-ranked-league)
-5. [Parties & Team Scrimmages](#parties--team-scrimmages)
-6. [Free-For-All (FFA) Deathmatch](#free-for-all-ffa-deathmatch)
-7. [Combat Kits, Soup PvP & Hotbar Editor](#combat-kits-soup-pvp--hotbar-editor)
-8. [Arenas & Safe Zone Mechanics](#arenas--safe-zone-mechanics)
-9. [Practice Bots](#practice-bots)
-10. [Spectator Betting](#spectator-betting)
-11. [Admin In-Game GUI Editor (`/apex editor` & `/pduels editor`)](#admin-in-game-gui-editor-apex-editor--pduels-editor)
-12. [Custom Maps & WorldEdit Creation](#custom-maps--worldedit-creation)
-13. [Complete Command Cheat Sheet](#complete-command-cheat-sheet)
-14. [Permissions Guide](#permissions-guide)
-15. [Server Setup & Connectivity](#server-setup--connectivity)
-16. [Master In-Game Testing Runbook (Test Everything)](#master-in-game-testing-runbook-test-everything)
+
+1. [What Is ApexPvP?](#what-is-apexpvp)
+2. [Requirements](#requirements)
+3. [Quick Start (5 minutes)](#quick-start-5-minutes)
+4. [Installation (detailed)](#installation-detailed)
+5. [First-Time Setup Walkthrough](#first-time-setup-walkthrough)
+6. [Player Guide](#player-guide)
+   - [The Player Hub — `/duels`](#the-player-hub--duels)
+   - [Casual Duels & Item Escrow](#casual-duels--item-escrow)
+   - [Ranked Matchmaking](#ranked-matchmaking)
+   - [Parties & Team Scrimmages](#parties--team-scrimmages)
+   - [Free-For-All (FFA)](#free-for-all-ffa)
+   - [Practice Bots](#practice-bots)
+   - [Spectating & Betting](#spectating--betting)
+   - [Kits & Editors](#kits--editors)
+   - [Stats & Leaderboards](#stats--leaderboards)
+7. [Admin Guide](#admin-guide)
+   - [Admin Editor](#admin-editor)
+   - [Arena Manager](#arena-manager)
+   - [Creating an Arena (Wizard)](#creating-an-arena-wizard)
+   - [Importing Schematic Arenas](#importing-schematic-arenas)
+   - [Clean Imports — No Hidden Bedrock](#clean-imports--no-hidden-bedrock)
+   - [Per-Arena Settings](#per-arena-settings)
+   - [Kit Management](#kit-management)
+8. [Command Reference](#command-reference)
+9. [Permissions](#permissions)
+10. [Configuration Reference](#configuration-reference)
+11. [Database & Storage](#database--storage)
+12. [Building from Source](#building-from-source)
+13. [Troubleshooting & FAQ](#troubleshooting--faq)
+14. [License](#license)
 
 ---
 
-## Quickstart
+## What Is ApexPvP?
 
-| Goal | Command | Description |
+ApexPvP turns a Paper server into a fully featured competitive PvP network node. Everything is driven by **clickable GUIs**, so players and admins rarely need commands.
+
+| Area | What it does |
+| :--- | :--- |
+| **GUI-first UX** | Nearly every flow is clickable: hub, kit picker, arena picker, difficulty picker, party roster, admin editors. |
+| **Casual duels** | 1v1 challenges with kit/arena selection, coin stakes, item escrow, or own-inventory mode. |
+| **Ranked league** | 18 tiers (6 divisions × 3 sub-ranks), ELO with dynamic K-factor, expanding queue window, automatic promotion. |
+| **Parties** | Up to 16 members, visual roster, invites, party-vs-party duels, balanced split scrimmages, party FFA. |
+| **FFA deathmatch** | Solo 4-player queue plus party FFA from 2 to 16 players with radial spawns. |
+| **Practice bots** | Solo 1v1 or party vs **4–5 bots**, with a dedicated Easy/Medium/Hard/Hacker difficulty screen. |
+| **Spectating** | Browse every live match, jump in as a spectator, and optionally bet on the outcome. |
+| **13 combat kits** | Nodebuff, Crystal, Mace, SMP, Gapple, Boxing, Combo, Sumo, BuildUHC, Debuff, Custom, Spear, Soup. |
+| **Per-player layouts** | Players can rearrange their own hotbar per kit without changing the server default. |
+| **Admin kit editor** | Edits the **global** kit for everyone, with safe item transfer and icon selection. |
+| **Kit management** | Clone a kit and its layout with `/kit clone`, or delete one safely from the Kit Settings screen (confirmation + last-kit guard). |
+| **Schematic arenas** | WorldEdit-importable maps, grid instancing, auto-scaling, block rollback, per-arena regeneration. |
+| **Clean imports** | Arena cells are wiped before every paste, so stale bedrock sub-floors never linger under imported maps. `/arena rebuild` fixes existing instances without a restart. |
+| **Arena manager GUI** | Browse, inspect, import, reload, and permanently delete prebuilt or imported arenas from one screen. |
+| **Safe zones** | Shrinking world border with damage outside, configurable timings and anti-stall timeout. |
+| **Persistence** | SQLite out of the box; MySQL, MariaDB, and PostgreSQL supported. |
+
+---
+
+## Requirements
+
+| Requirement | Needed for | Notes |
 | :--- | :--- | :--- |
-| **Open Player Hub** | `/duels` | Central 36-slot dashboard for matchmaking, stats, leaderboards, and privacy settings. |
-| **Duel a Player** | `/duel <player>` | Pick a kit and arena, challenge with optional coin stakes or physical items. |
-| **Wager Items in Escrow** | `/duel <player> item` | Open the 54-slot shared anti-scam escrow window to wager physical items. |
-| **Competitive Ranked** | `/ranked` | Open Ranked Hub to view your ELO and queue Solo (1v1) or Team (2v2 - 4v4). |
-| **Free-For-All (FFA)** | `/ffa queue <kit>` | Join 4-player solo FFA queue or run `/party ffa` for all-vs-all chaos. |
-| **Party Management** | `/party` | Open 27-slot GUI for party queues, direct party duels (2v2 - 4v4), and scrimmages. |
-| **Fight a Practice Bot** | `/practice <kit> [difficulty]` | Warm up solo anytime against an AI combatant. |
-| **Customize Kit Hotbar** | `/kiteditor <kit>` | Drag and drop weapons, pearls, and potions into your preferred slots. |
-| **Admin In-Game Editor** | `/apex editor` | Comprehensive GUI to configure arenas, modes, kits, and toggles without YAML editing. |
+| **Paper 26.3+** | Everything | ApexPvP uses modern Paper/Bukkit APIs. Spigot is not supported. |
+| **Java 25** | Everything | The plugin is compiled for Java 25. Older Java will refuse to load it. |
+| **Citizens 2** | Everything | **Hard dependency** — the plugin will not enable without it. Practice bots use it. |
+| **Vault + an economy plugin** | Coins, fees, betting | Recommended. Without it, paid features are disabled. |
+| **WorldEdit / FastAsyncWorldEdit** | Schematic arenas | Recommended. Required for importing `.schem` / `.schematic` maps. |
+| **PlaceholderAPI** | Placeholders | Optional. Registers an `apexpvp` expansion. |
+
+### Where to download each piece
+
+- **Paper** — <https://papermc.io/downloads/paper> (choose a 26.3 build)
+- **Java 25** — <https://adoptium.net/> (Temurin 25)
+- **Citizens** — <https://www.spigotmc.org/resources/citizens.13811/> or <https://ci.citizensnpcs.co/>
+- **Vault** — <https://www.spigotmc.org/resources/vault.34315/>
+- **Economy plugin** — EssentialsX, CMI, or any Vault-compatible economy
+- **FastAsyncWorldEdit** — <https://modrinth.com/plugin/fastasyncworldedit/> (prefer the Paper jar)
+- **PlaceholderAPI** — <https://www.spigotmc.org/resources/placeholderapi.6245/>
+
+> **Important:** Citizens is a hard dependency. Install it **before** starting the server with ApexPvP, or the plugin will fail to enable.
 
 ---
 
-## Player Hub & Duel Privacy (`/duels`)
+## Quick Start (5 minutes)
 
-The `/duels` command opens a unified, interactive dashboard accessible to every player:
+This is the shortest path from a fresh Paper server to a working duel. For explanations of each step, see [Installation (detailed)](#installation-detailed).
+
+### 1. Install Paper and Java 25
+
+Make sure your server starts with Java 25:
+
+```bash
+java -version
+```
+
+It should report version `25`.
+
+### 2. Put the plugins in `plugins/`
+
+Copy these jars into your server's `plugins/` folder:
+
+```text
+plugins/
+├── ApexPvP.jar              ← from this project / release folder
+├── Citizens.jar
+├── Vault.jar
+├── EssentialsX.jar          ← or another Vault economy plugin
+├── FastAsyncWorldEdit.jar   ← optional, for schematic arenas
+└── PlaceholderAPI.jar       ← optional
+```
+
+### 3. Start the server once
+
+```bash
+java -Xms2G -Xmx4G -jar paper.jar --nogui
+```
+
+Wait for `Done!`. ApexPvP creates its data folder:
+
+```text
+plugins/ApexPvP/
+├── config.yml
+├── kits.yml
+├── arenas.yml
+├── messages.yml
+├── apex_pvp.db          ← SQLite database (default)
+├── maps/
+└── schematics/
+```
+
+### 4. Give yourself admin
+
+As server console/OP:
+
+```text
+op <yourUsername>
+```
+
+OPs automatically receive `apexpvp.admin`. If you use a permissions plugin (LuckPerms, etc.), grant `apexpvp.admin` instead.
+
+### 5. Open the player hub
+
+In-game:
 
 ```text
 /duels
 ```
 
-### Dashboard Features
-- **Matchmaking Portals:** Quick-queue into Solo (1v1) and Team (2v2 - 4v4) competitive or casual matches with 1 click.
-- **Kit Layout Customizer:** Quick link to the Hotbar Layout Editor for any kit.
-- **Personal Statistics:** Displays current ELO, rank badge, win streak, win rate, and total matches.
-- **Top Leaderboards:** Live top-10 leaderboard rankings.
-- **Duel Request Privacy Toggle:**
-  - Click the **Privacy Bell** inside `/duels` or use the chat commands:
-    ```text
-    /duel toggle
-    /duel privacy
-    ```
-  - When muted, other players cannot send you duel challenges (`"Player is currently not accepting duel requests."`).
-  - Privacy state is persistently tracked in the database across server restarts.
+You should see the duelling dashboard. If it opens, the install worked.
 
----
-
-## Casual Duels, Item Betting & Escrow
-
-Casual duels allow challenging any player on the server for practice, coin stakes, or high-stakes physical item wagers without risking competitive ELO ratings.
-
-### 1. Issuing Challenges
-```text
-/duel <player>               - Opens Kit & Arena selectors
-/duel <player> spear         - Duel with the Spear kit
-/duel <player> crystal 500   - Duel with a 500-coin escrow stake
-/duel <player> item          - Open the shared Item Betting Escrow GUI
-```
-
-### 2. Item Betting Escrow (`/duel <player> item`)
-The physical item betting system enables safe, scam-proof high-stakes wagers:
-- **Shared Escrow Grid:** Opens a 54-slot chest interface divided into Challenger slots (left) and Challenged slots (right).
-- **Anti-Scam Locking Mechanism:**
-  - Both players place the items they want to wager into their designated slots.
-  - When ready, each player clicks their Confirmation Wool button.
-  - **Auto-Reset Guarantee:** If *either* player moves, swaps, or adds an item while in a confirmed state, **both confirmations are immediately revoked** with an alert message. Combat cannot start unless both players lock in the exact final item state.
-- **Pot Payout & Draw Protection:**
-  - Upon victory, the winner receives all escrowed items directly into their inventory (or drops at their feet if full).
-  - If the match draws, disconnects, or the server restarts, all wagered items are safely refunded to their original owners.
-
-### 3. Own Inventory Mode
-- Duel matches can be configured to use players' actual inventories rather than standard kits.
-- On death, the defeated player's items drop naturally on the arena floor.
-- **15-Second Post-Match Looting Window:** A 15-second countdown window gives the winner time to collect the loser's dropped gear before teleporting back to the lobby.
-
----
-
-## Competitive Ranked League
-
-Ranked matchmaking pits players against each other in competitive 1v1 and Team (2v2, 3v3, 4v4) modes with ELO ratings, divisions, and automated promotions. Parties of 2 to 4 members are automatically matched against parties of identical size.
-
-### 1. Ranked Hub & Matchmaking
-```text
-/ranked                      - Open the competitive Ranked Hub GUI
-/ranked queue <kit>          - Direct matchmaking queue shortcut
-/queue <kit>                 - Seamless queue alias
-/ranked leave                - Safely exit matchmaking queue
-/leavequeue                  - Seamless exit alias
-/ranked status               - Check current queue time & search radius
-```
-
-### 2. The 18-Division Hierarchy & Automatic Rankups
-Players climb through 6 tiers, each divided into 3 divisions:
-
-```text
-Copper I, II, III      (800 - 999 ELO)
-Iron I, II, III        (1000 - 1199 ELO)
-Gold I, II, III        (1200 - 1399 ELO)
-Diamond I, II, III     (1400 - 1599 ELO)
-Emerald I, II, III     (1600 - 1799 ELO)
-Netherite I, II, III   (1800+ ELO)
-```
-
-- **Automatic Promotions:** The moment your ELO reaches a new tier threshold upon winning a match, promotion triggers automatically:
-  - Celebration title banner (`RANK PROMOTION!`)
-  - Audio fanfare (`UI_TOAST_CHALLENGE_COMPLETE`)
-  - Server-wide broadcast announcement
-  - Real-time Boss Bar badge update
-- **Manual Promotion Status (`/rankup`):** Displays your current division and the exact ELO points needed for your next promotion.
-- **Win Streak Multipliers:**
-  - 3 Wins: **1.25x Coins**
-  - 5 Wins: **1.50x Coins**
-  - 10+ Wins: **2.00x Coins**
-
----
-
-## Parties & Team Scrimmages
-
-Form parties for competitive 2v2, 3v3, and 4v4 team queues, direct party-vs-party challenges, or instant intra-party scrimmages.
-
-### 1. Interactive Party GUI (`/party`)
-Running `/party` (with no arguments), `/party menu`, or `/party gui` opens the 27-slot Party Management interface:
-- **Member Roster:** Displays player heads for each party member with their rank, role, and ping.
-- **Leader Crown Badge:** Indicates the party leader.
-- **Open Slots:** Visual empty slot indicators showing remaining capacity (up to 8 members for full 4v4 scrimmages).
-- **Party Scrimmage Button:** Instantly divides the party into Team 1 vs Team 2 (supports 2v2, 3v3, and 4v4) and starts a private match.
-- **Disband / Leave Buttons:** Quick 1-click controls to exit or disband the party.
-
-### 2. Team Matchmaking Queues (2v2 - 4v4)
-- Party leaders with **2 to 4 members** can queue the entire party via the `/ranked` GUI (Slot 15: `Team Ranked (2v2 - 4v4)`).
-- **Matchmaking Isolation:** A 2v2 party only fights another 2v2 party, 3v3 fights 3v3, and 4v4 fights 4v4.
-- Party leaders and all members are registered into the queue ticket simultaneously with automatic fee verification and lateral spawn offsets.
-
-### 3. Direct Party Duels (`/party duel`)
-Party leaders can challenge other parties directly to a team duel without queueing:
-```text
-/party duel <targetLeader> [kit]       - Challenge another party of the same size (2v2, 3v3, or 4v4)
-/party accept-duel <senderLeader>      - Accept a pending party duel challenge
-/party decline-duel <senderLeader>     - Decline a pending party duel challenge
-```
-- Both parties must have between 2 and 4 players, and both party member counts must match exactly.
-- Challenge invitations feature clickable chat buttons (`[ACCEPT DUEL]` / `[DECLINE]`).
-
-### 4. Party Split Scrimmages (`/party split`)
-Intra-party scrimmages let friends battle each other within the same party:
-```text
-/party split [kit]                     - Split the party evenly into Team 1 vs Team 2
-```
-- Supports **4 players** (2v2), **6 players** (3v3), or **8 players** (4v4).
-- Odd party sizes or sizes exceeding 8 players are rejected with clear error feedback.
-
-### 5. Visual Party Invite GUI & Commands
-- Running `/party invite` with no target player opens a 54-slot GUI displaying skulls of all online server players.
-- Clicking any player's head sends an invitation instantly.
-
-```text
-/party create                          - Create a party
-/party invite [player]                 - Open player picker GUI or invite directly
-/party accept <leader>                 - Accept a party invite
-/party duel <leader> [kit]             - Challenge an opposing party to a duel (2v2 - 4v4)
-/party accept-duel <leader>            - Accept a party duel
-/party decline-duel <leader>           - Decline a party duel
-/party split [kit]                     - Split party into teams for a scrimmage (2v2 - 4v4)
-/party ffa [kit]                       - Start all-vs-all FFA deathmatch (2-16 players)
-/party leave                           - Leave current party (auto-dequeues if queued)
-/party disband                         - Disband party (leader only)
-```
-
----
-
-## Free-For-All (FFA) Deathmatch
-
-ApexPvP includes a fully automated Free-For-All (FFA) battle-royale engine with radial perimeter spawning, mutual damage combat, and last-man-standing win conditions.
-
-### 1. Solo 4-Player Matchmaking Queue (`/ffa`)
-Jump into quick, casual multi-player deathmatches without needing a pre-made party:
-```text
-/ffa queue <kit>                       - Queue for a 4-player FFA match with specified kit
-/ffa leave                             - Leave your active FFA queue
-/ffa status                            - Check queue progress (players waiting out of 4)
-/ffa [kit]                             - Quick shortcut to join queue or open kit selector
-```
-- **Instant Auto-Drain:** As soon as 4 players queue for the same kit, an arena instance is allocated and all 4 combatants are warped into combat simultaneously.
-- **Queue Protection:** Queuing FFA automatically removes you from 1v1 / ranked queues to prevent double-booking.
-
-### 2. Party FFA Deathmatch (`/party ffa`)
-Party leaders can launch an all-vs-all bloodbath among party members:
-```text
-/party ffa [kit]                       - Launch Party FFA deathmatch (2 to 16 members)
-```
-- **Uneven Party Sizes Supported:** Unlike 2v2/3v3/4v4 split scrimmages that require even teams, Party FFA supports **any party size from 2 to 16 players** (e.g. 3, 5, 7 players).
-- **Mutual Combat:** Friendly fire is completely disabled — every combatant can attack every other combatant.
-
-### 3. Radial Perimeter Spawning
-- Players are dynamically distributed along an equidistant radial perimeter around the arena center (`arena.getFfaSpawn()` or geometric center).
-- Every player spawns with their yaw pointed directly towards the center of the arena, ensuring a fair line of sight and zero spawn-camping advantage.
-
-### 4. Interactive GUI Access
-- **Player Hub (`/duels`):** Slot 10 features the **Free-For-All Portal** (Netherite Axe). Left-click to join the solo queue, or Right-click to trigger Party FFA.
-- **Party Menu (`/party`):** Slot 21 features the **Party FFA button** (Netherite Axe) for instant 1-click deathmatches with your party.
-
----
-
-## Combat Kits, Soup PvP & Hotbar Editor
-
-Every match equips players with balanced, identical gear. Your pre-match inventory, armor, and location are saved and restored cleanly upon match completion.
-
-### Built-in Kits
-- **Spear PvP:** Netherite Spear (Impaling, Loyalty, Sharpness), enchanted Netherite armor, offhand Totem of Undying, Golden Apples, Ender Pearls, and splash potions.
-- **Crystal PvP:** Netherite armor (Blast Protection IV), Obsidian, End Crystals, Respawn Anchors, Glowstone, Totems, and Crossbows.
-- **NoDebuff (PotPvP):** Protection IV Diamond armor, Sharpness V Diamond Sword, Speed II & Fire Resistance potions, splash Healing II potions, and Ender Pearls.
-- **Soup PvP:** Iron armor, Diamond sword, and inventory loaded with mushroom stew.
-- **Axe PvP:** Netherite Axe, Sword, Shield, Crossbow with loaded arrows, and Golden Apples.
-- **Sumo:** Knockback stick on an elevated ring. Knock the opponent off to win.
-
-### Extended Combat Rules
-- **Instant Soup Healing:** Right-clicking Mushroom Stew, Rabbit Stew, or Beetroot Soup instantly restores **3.5 hearts (7.0 HP)** up to max health and swaps the held bowl to an empty bowl.
-- **Empty Bottle Auto-Removal:** Consuming splash or drinkable potions automatically removes empty glass bottles from the player's inventory, eliminating clutter during high-intensity pot duels.
-- **Custom Cooldown Overrides:** Configurable per-kit cooldowns for Ender Pearls and Golden Apples.
-- **Crafting Lockout:** Disables workbench crafting and inventory 2x2 crafting grids during duels to prevent combat exploits.
-
-### Hotbar Layout Editor (`/kiteditor`)
-```text
-/kiteditor <kit>
-/editkit <kit>
-```
-1. Open the interactive kit editor GUI.
-2. Drag and drop weapons, pearls, potions, and food into your preferred slots.
-3. Save your layout. Every match played with that kit will automatically sort your items to match your layout.
-
----
-
-## Arenas & Safe Zone Mechanics
-
-Matches take place in isolated arena instances with automatic anti-lag rollback and anti-stall mechanics.
-
-### 1. Built-in Arena Maps
-1. **Celestial Bastion** (`celestial`) - 159x121x199 fortress.
-2. **GLACIEM Glacier** (`glaciem`) - 63x26x106 frozen citadel.
-3. **Spiritual Sanctuary** (`spiritual`) - 168x83x168 Japanese shrine grounds.
-4. **Colosseum** (`colosseum`) - Sand and stone gladiatorial stadium.
-5. **Temple of Olympus** (`temple`) - Quartz and prismarine temple.
-6. **Nether Forge** (`netherforge`) - Blackstone and magma forge.
-7. **Cyber Void** (`cybervoid`) - Dark obsidian and neon cyber arena.
-8. **Desert Dune** (`desertdune`) - Red sandstone ruins.
-9. **Frost Peak** (`frostpeak`) - Glacial arena.
-10. **Sumo Dohyo** (`sumo`) - Elevated sumo ring.
-
-### 2. Solid Bedrock Subfloor
-- 3 reinforced solid Bedrock layers directly beneath the arena floor.
-- World floor at `Y=0` has solid Bedrock, Deepslate, and Stone to prevent void drops during End Crystal or Respawn Anchor explosions.
-
-### 3. Shrinking Safe Zones (Anti-Stall)
-- **Delay:** Safe zone remains full size for the first **3 minutes** (`180s`).
-- **Warning:** 15 seconds before shrinking, a title alert flashes: `BORDER SHRINKING IN 15s!`.
-- **Shrinking:** Contracts over 60 seconds down to a minimum 6-block radius, visible by a ring of flame particles.
-- **Out-of-Bounds Damage:** Players outside take **4 HP/second** damage.
-- **10-Minute Timeout:** Matches terminate as a draw at 10 minutes (`600s`) to prevent server resource exhaustion.
-
----
-
-## Practice Bots
-
-Fight AI-driven practice bots to warm up mechanics, test kit hotbars, or practice solo.
-
-```text
-/practice <kit> [difficulty]
-/practice spear hard
-/practice crystal medium
-/practice sumo easy
-```
-
-### Bot Difficulties
-- **`easy`** - Relaxed movement, 6-8 CPS, basic melee tracking.
-- **`medium`** - Strafing, 9-11 CPS, knockback recovery, basic potion healing.
-- **`hard`** - Aggressive strafing, 12-14 CPS, tactical pearl tracking, fast potion cycling.
-- **`apex`** - Maximum CPS, precision combo chains, optimal shield & anchor timing.
-
----
-
-## Spectator Betting
-
-Spectators can watch live matches and place wagers on active duelists before combat begins.
-
-```text
-/bet <player> <amount>
-/bet Notch 250
-```
-
-- Bets can be placed during `PREPARING` and `COUNTDOWN` phases.
-- Payouts use a pari-mutuel pool: winning spectators divide the losing pool in proportion to their wagers.
-
----
-
-## Admin In-Game GUI Editor (`/apex editor` & `/pduels editor`)
-
-Server administrators can manage the entire duels system visually without manually editing YAML configuration files.
+### 6. Open the admin editor
 
 ```text
 /apex editor
-/pduels editor
 ```
 
-### 1. Root Editor Navigation
-- **Arenas:** Visual list of all configured arena templates.
-- **Game Modes:** Toggle enabled kits and rulesets.
-- **Settings:** General settings and match timeouts.
-- **Reload:** Hot-reload configs, kits, and arena templates with zero server downtime.
+From here you can manage arenas and kits. That's it — you're live.
 
-### 2. Visual Arena Manager (54-Slot Grid)
-- **Status Indicators:**
-  - **Lime Wool:** Arena active and available for matchmaking.
-  - **Red Wool:** Arena under maintenance.
-- **Quick Controls:** Click any arena to enter its Detail Editor, or click the Nether Star to create a new arena.
-
-### 3. Arena Detail Editor
-- **Maintenance Toggle:** Enable/disable an arena instantly.
-- **Auto-Rollback Toggle:** Enable or disable automated block rollback upon match completion.
-- **Lobby Teleport Toggle:** Control whether players return to lobby after matches.
-- **1-Click Spawn Setting:**
-  - Click **Spawn A** to set Player 1 spawn at your current player coordinates.
-  - Click **Spawn B** to set Player 2 spawn at your current player coordinates.
-  - Click **Spectator Spawn** to set the floating spectator view point.
-  - Click **FFA Spawn** to set the multi-player deathmatch spawn.
-- **Clone Arena:** Duplicate an existing arena template and its coordinates with one click.
-- **Delete Arena:** Remove an arena template from memory and `arenas.yml`.
+> **Next:** follow the [First-Time Setup Walkthrough](#first-time-setup-walkthrough) to configure your lobby, arenas, and kits properly.
 
 ---
 
-## Custom Maps & WorldEdit Creation
+## Installation (detailed)
 
-### 1. Uploading Custom Maps (`plugins/ApexPvP/maps/`)
-1. Place `.schem` or `.schematic` files into `plugins/ApexPvP/maps/` (e.g. `gladiator.schem`).
-2. Run in-game:
-   ```text
-   /arena import gladiator.schem gladiator "Gladiator Arena"
-   ```
-   *The command autocompletes files from the maps directory, calculates dimensions, registers the template, and generates instance 0.*
-3. Set your spawns:
-   ```text
-   /arena setspawn gladiator a
-   /arena setspawn gladiator b
-   /arena setspawn gladiator spec
-   ```
+### Step 1 — Get a Paper 26.3 server
 
-### 2. Creating an Arena with WorldEdit (`//wand`)
-1. Select corner 1 and corner 2 using `//wand`.
-2. Register the arena:
-   ```text
-   /arena create <id> "<Display Name>"
-   /arena create neo_arena "Neo Arena"
-   ```
-3. Set spawns using `/arena setspawn <id> <a|b|spec>` or via `/apex editor`.
+1. Create a server folder, e.g. `~/servers/apexpvp`.
+2. Download Paper 26.3 from <https://papermc.io/downloads/paper>.
+3. Save it as `paper.jar` in that folder.
+4. Accept the EULA: open `eula.txt` and set `eula=true` after the first run.
+
+### Step 2 — Install Java 25
+
+Download Temurin 25 from <https://adoptium.net/> and install it.
+
+Start your server with the correct Java:
+
+```bash
+java -Xms2G -Xmx4G -jar paper.jar --nogui
+```
+
+If your system has multiple Java versions, point the launcher at Java 25 explicitly.
+
+### Step 3 — Install the required plugins
+
+Place these in `plugins/` **before first start**:
+
+| File | Why |
+| :--- | :--- |
+| `ApexPvP.jar` | The plugin itself |
+| `Citizens.jar` | Required hard dependency |
+| `Vault.jar` | Economy bridge |
+| An economy plugin (e.g. `EssentialsX.jar`) | Actually holds player balance |
+| `FastAsyncWorldEdit.jar` | Required for schematic arenas |
+| `PlaceholderAPI.jar` | Optional placeholders |
+
+### Step 4 — Install ApexPvP
+
+Copy `ApexPvP.jar` into `plugins/`.
+
+- Main plugin jar: `ApexPvP.jar`
+- Optional Velocity proxy jar: `ApexPvP-Velocity.jar` (only if you run a Velocity network)
+
+You may rename the jar; it must remain a single `.jar` file.
+
+### Step 5 — First start
+
+Start the server. Look for these lines in the console:
+
+```text
+[ApexPvP] ApexPvP Core v1.0.0-SNAPSHOT initialized successfully!
+[ApexPvP] Storage: SQLite
+[ApexPvP] Arenas: ... instances across ... templates
+[ApexPvP] Kits: ... loaded kits
+[ApexPvP] Citizens: ENABLED
+[ApexPvP] Vault: HOOKED
+[ApexPvP] FAWE: HOOKED
+```
+
+If you see `Citizens: DISABLED` or the plugin fails to enable, install Citizens and restart.
+
+### Step 6 — Verify
+
+| Check | Expected result |
+| :--- | :--- |
+| `/duels` | Player hub opens |
+| `/kits` | Kit showcase opens |
+| `/apex editor` | Admin editor opens (requires admin) |
+| `/arena list` | Lists built-in arenas |
+
+If any of these fail, see [Troubleshooting & FAQ](#troubleshooting--faq).
 
 ---
 
-## Complete Command Cheat Sheet
+## First-Time Setup Walkthrough
+
+Follow these steps once, in order. This gives you a clean, production-ready setup.
+
+### 1. Set your lobby / return spawn
+
+ApexPvP sends players back to a lobby after matches when `teleport-to-lobby` is enabled per arena. Set a lobby spawn with your lobby plugin or Essentials:
+
+```text
+/setspawn
+```
+
+(Exact command depends on your lobby/economy plugin.)
+
+### 2. Confirm your economy works
+
+```text
+/balance
+```
+
+If this fails, Vault is not connected to an economy plugin. Fix that first, because entry fees, rewards, betting, and rankups all depend on it.
+
+### 3. Check the built-in arenas
+
+```text
+/arena list
+```
+
+The plugin ships with built-in arena templates: `colosseum`, `temple`, `netherforge`, `cybervoid`, `desertdune`, `frostpeak`, `sumo`.
+
+Built-in arenas use generated platforms. To use a real map, import a schematic (Step 5).
+
+### 4. Create or import an arena
+
+You have two options:
+
+- **Create from scratch** with the guided wizard: `/arena create`
+- **Import a schematic** from the GUI: `/apex editor` → **Manage Arenas** → **Import Arena**
+
+See [Creating an Arena (Wizard)](#creating-an-arena-wizard) and [Importing Schematic Arenas](#importing-schematic-arenas) for the full walkthrough.
+
+### 5. Configure spawn points
+
+After creating/importing an arena, open its detail editor and set:
+
+- Team 1–4 spawns
+- Spectator spawn
+- FFA spawn
+
+You can set these in the GUI, or with:
+
+```text
+/arena setspawn <template> <a|b|c|d|spec|ffa>
+```
+
+### 6. Customise your kits
+
+Open the admin kit editor:
+
+```text
+/kits editor
+```
+
+Pick a kit to see its **Kit Settings** screen (rules), then **Edit Kit Globally** to change its items and layout.
+
+Player-facing hotbar layouts are separate — see [Kits & Editors](#kits--editors).
+
+### 7. Test everything
+
+1. `/duels` → start a casual duel against a friend or a practice bot.
+2. `/ranked` → queue for a ranked match.
+3. `/ffa` → join a free-for-all.
+4. `/spec` → spectate a live match.
+5. `/kiteditor` → rearrange your hotbar.
+
+If all five work, the server is fully configured.
+
+---
+
+## Player Guide
+
+### The Player Hub — `/duels`
+
+`/duels` opens a 36-slot dashboard linking to every player-facing feature:
+
+- Matchmaking shortcuts (solo and team)
+- Your ELO, rank, streak, win rate, and total record
+- Top-10 leaderboards
+- Kit layout editor access
+- **Duel privacy toggle** — block incoming requests with `/duel toggle` or `/duel privacy`
+
+### Casual Duels & Item Escrow
+
+```text
+/duel <player>                  → pick kit + arena, then send challenge
+/duel <player> <kit>            → challenge with a specific kit
+/duel <player> <kit> <stake>    → add a coin stake
+/duel <player> item             → open the shared item escrow GUI
+/duel <player> own [stake]      → own-inventory duel
+/duel accept <player>           → accept a challenge
+/duel decline <player>          → decline a challenge
+/duel preview <player>          → preview a pending challenge
+```
+
+**Item escrow** is a 54-slot, anti-scam GUI. Both players place items into their own side; nothing can be removed after locking. On abort, each side's items are refunded to their original owner. Coin stakes are held by the escrow manager and paid once on completion.
+
+### Ranked Matchmaking
+
+```text
+/ranked                     → ranked hub GUI
+/ranked queue <kit>         → queue directly
+/ranked leave               → leave the queue
+/ranked status              → show current search status
+```
+
+**Ranked hub** mirrors the player hub: profile card, **Solo (1v1)**, and **Team (2v2–4v4)**. Both paths open a kit picker before queueing.
+
+**Progression**
+
+- 18 ranks across 6 tiers × 3 sub-ranks: Copper → Iron → Gold → Diamond → Emerald → Netherite
+- Default starting ELO: **800**
+- K-factor: **32**, or dynamic K by match count when `dynamic-k-factor: true`
+- Win rewards and entry fees are configurable
+- Automatic promotion when ELO crosses a threshold
+- If `require-rankup-fee: true`, promotion waits for a manual `/rankup`, which charges `rankup-cost` (default **250**)
+
+### Parties & Team Scrimmages
+
+```text
+/party                      → visual party hub
+/party create
+/party invite <player>
+/party join <leader>
+/party leave
+/party disband
+/party info
+/party duel <leader> [kit]
+/party duel decline <leader>
+/party split [kit]          → kit picker → map picker → balanced teams
+/party ffa [kit]            → kit picker → map picker → all-vs-all
+```
+
+The party GUI is a **54-slot roster** with space for 21 member heads plus split-scrimmage, party FFA, invite, leave, and disband controls.
+
+`/team split` and `/team ffa` use the same **kit → map** flow, including a random map option. Only the party leader can start matches.
+
+### Free-For-All (FFA)
+
+```text
+/ffa                        → FFA hub GUI
+/ffa queue [kit]            → join the queue (opens kit picker when no kit is given)
+/ffa <kit>                  → quick-queue for a 4-player FFA
+/ffa leave                  → leave the queue
+/ffa status                 → show queue status
+/ffa party [kit]            → party FFA (opens the kit/map picker when no kit is given)
+```
+
+**GUI flow**
+
+1. **Solo FFA Queue** → kit selector → join queue
+2. **Party FFA (2–16 Players)** → kit picker → map picker → match
+3. **Leave FFA Queue** appears in the hub while you are waiting
+
+- Default solo queue size: **4**
+- Party FFA supports **2–16** players
+- Players spawn radially around the arena perimeter
+- Entry fees are refunded if the match cannot start
+- `ffa.enabled: false` disables `/ffa` and party FFA
+
+### Practice Bots
+
+```text
+/practice                   → practice hub GUI
+/practice <kit> [difficulty]→ direct solo fast path
+```
+
+Flow:
+
+1. **Solo Practice (1v1)** or **Team Practice (Party vs Bots)**
+2. **Select kit**
+3. **Select bot difficulty**
+4. Match starts
+
+**Difficulty screen**
+
+| Difficulty | Behaviour |
+| :--- | :--- |
+| **Easy** | Low CPS, forgiving reactions, frequent healing |
+| **Medium** | Balanced CPS and accuracy |
+| **Hard** | High CPS, strong pressure |
+| **Hacker** | Extreme CPS, near-perfect pressure |
+
+Each difficulty card shows its CPS range, reach, and heal threshold.
+
+**Solo Practice** — 1 player vs 1 Citizens bot in a normal arena instance with full kit and safe-zone rules.
+
+**Team Practice** — a party of **2–4** players (leader-only start). The opponent team gets **4 bots** for a 2–3 player party and **5 bots** for a full 4-player party. Bots spawn in a ring around the enemy spawn and retarget the **nearest living party member** instead of tunnelling one player. Practice fees are charged per member, all-or-nothing, with refunds if a withdrawal fails.
+
+> Practice requires **Citizens**. Without it, the Practice module is unavailable.
+
+### Spectating & Betting
+
+```text
+/spec                 → browse live matches
+/spec <player>        → open a player's match
+/spec leave           → stop spectating
+```
+
+Flow:
+
+1. `/spec` opens **LiveMatchesGUI**, a paginated list of matches in PREPARING, COUNTDOWN, or ACTIVE.
+2. Selecting a match opens **SpectateMatchGUI**: kit, map, state, format, spectator pool, and per-participant player heads.
+3. Clicking a participant during PREPARING or COUNTDOWN opens **SpectateBetGUI**:
+   - Presets: **10 / 25 / 50 / 100 / 250 / 500 / 1000**
+   - Shows balance, minimum stake, and maximum stake
+   - Disabled presets are clearly marked
+
+**Spectators are never participants.** They are tracked separately, ejected before arena rollback, and restored to their previous location/game mode on leave, match end, quit, or rejoin.
+
+**Betting**
+
+- Pari-mutuel pool with a configurable server tax
+- `duels.betting.enabled` gates `/bet`, the bet GUI, and `placeBet`
+- `min-stake` / `max-stake` are enforced; non-finite amounts are rejected
+- Team bets pay out across **all** winning-team participants
+
+### Kits & Editors
+
+**Built-in kits**
+
+`nodebuff`, `crystal`, `mace`, `smp`, `gapple`, `boxing`, `combo`, `sumo`, `builduhc`, `debuff`, `custom`, `spear`, `soup`
+
+**Kit rules** include soup healing, bottle removal, cooldowns, crafting lockout, build/break permissions, hunger, mob spawning, natural regeneration, fall damage, sumo/combo modes, and more.
+
+**Per-kit settings screen**
+
+```text
+/kits editor
+```
+
+Choosing a kit opens the **Kit Settings** screen first, with every toggle in one place:
+
+- Allow Building
+- Allow Block Breaking
+- Allow Hunger
+- Allow Mob Spawning
+- Natural Regeneration
+- Fall Damage
+- Combo Mode
+- Sumo Mode
+- Soup Mode
+- Remove Empty Bottles
+- Disable Crafting
+- Ender Pearl Cooldown
+- Golden Apple Cooldown
+
+Toggles save instantly to `kits.yml` and apply globally to every queue, duel, party match, and practice bot using that kit. **Edit Kit Globally** opens the item/layout editor; **Reset Rules** restores safe defaults; **Delete Kit** removes the kit after a confirmation screen (the last remaining kit is protected).
+
+**Player hotbar editor**
+
+```text
+/kiteditor [kit]
+```
+
+- Drag items into preferred hotbar slots
+- Saved **per player, per kit**
+- Does **not** change the global kit
+- All item-extraction paths (number keys, drops, offhand, drag, double-click) are blocked
+- The **Kit Layout Editor** button in `/duels` opens this same personal picker
+- Admin permissions do **not** redirect this flow into the admin editor; global editing stays under `/kits editor` or `/apex editor`
+
+**Admin kit editor**
+
+```text
+/kits editor
+```
+
+- Edits the **global** kit saved to `kits.yml` and used by every player
+- Free two-way item transfer between player inventory and kit slots
+- Snapshot, clear, and icon controls
+- Held item is used as the icon when available; otherwise the editor prompts for one
+- **Delete Kit** button (slot 43) opens a confirmation screen before removing the kit
+- The last remaining kit cannot be deleted, preventing an empty kit list
+- **`/kits clone`** duplicates a kit including its layout, armor, offhand, icon, effects, and rules
+
+**Kit commands**
+
+```text
+/kits                    → kit showcase GUI
+/kits list
+/kits create <id> [name]
+/kits clone <source> <newId> [name]   → duplicate a kit and its layout
+/kits set <id>           → save held inventory as the kit
+/kits seticon <id>       → set icon (held item or prompt)
+/kits delete <id>
+/kits give <player> <id>
+/kits editor [id]        → global admin editor
+```
+
+### Stats & Leaderboards
+
+```text
+/stats [player]                 → ELO, rank, per-kit stats
+/top [elo|wins|streak|<kit>]    → top-10 leaderboards
+```
+
+Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate saves are avoided with dirty tracking.
+
+---
+
+## Admin Guide
+
+### Admin Editor
+
+```text
+/apex editor
+```
+
+The editor gives you a full GUI workflow for:
+
+- Arena list and per-arena detail pages
+- Guided arena creation and schematic import browser
+- Permanent arena deletion (prebuilt or imported)
+- Per-arena match duration and safe-zone settings
+- Per-arena allowed game modes with a kit-by-kit toggle page
+- Spawn points (Team 1–4, spectator, FFA)
+- Kit rules and global hotbar layouts
+- Map icons
+- Arena toggles (building, block breaking, hunger, mobs, natural regeneration, fall damage, enabled, regeneration, teleport-to-lobby)
+
+The main editor menu is arranged as:
+
+| Slot | Action |
+| :--- | :--- |
+| 11 | **Edit Arenas** — open the arena manager |
+| 13 | **Edit Game Modes & Kits** — open the kit selector |
+| 15 | **Plugin Migration Tool** — scan for legacy plugin data |
+| 22 | **Hot Reload Plugin** — re-read `config.yml`, `kits.yml`, `messages.yml`, and `arenas.yml` |
+
+Every edit is written back to YAML immediately; no manual file editing is required. Imported arenas, kit toggles, map icons, spawns, rules, and per-arena match settings all survive a restart. Arena ids are never stripped on startup, so imported or renamed arenas are preserved.
+
+### Arena Manager
+
+Open `/apex editor` → **Manage Arenas** (or `/arena list`). The 54-slot manager keeps a consistent bottom toolbar:
+
+| Slot | Button | Action |
+| :--- | :--- | :--- |
+| 45 | **Back** | Return to the admin hub |
+| 47 | **Prebuilt Arenas** | Enable/disable every built-in arena at once |
+| 48 | **Import Arena** | Open the schematic browser |
+| 49 | **Create New Arena** | Start the guided creation wizard |
+| 50 | **Delete Arena** | Enter delete mode |
+| 51 | **Reload** | Reload `arenas.yml` and refresh instances |
+
+Arena tiles keep their map icon and status glow. Left-click opens the detail editor; right-click quick-toggles enabled/maintenance.
+
+**Deleting an arena permanently**
+
+Click **Delete Arena** to switch the menu into delete mode (red border). Then **Shift-Click** an arena tile to remove it permanently:
+
+- Works for both **prebuilt** and **imported** arenas.
+- Removes the template from `arenas.yml`, releases its instances and chunk tickets, and updates the manager immediately.
+- Imported **schematic files are kept** on disk, so you can re-import them later.
+- Deleting a prebuilt arena is persistent; it will not reappear after a restart.
+- Click **Exit Delete Mode** (slot 50) to return without deleting anything.
+
+### Creating an Arena (Wizard)
+
+Run `/arena create` (no arguments), `/arena wizard`, or click **+ Create New Arena** in the admin arena list. The wizard walks you through:
+
+1. **Area** — use the blaze-rod wand (left-click corner 1, right-click corner 2), an existing WorldEdit selection, or type `x1 y1 z1 x2 y2 z2`, then type `confirm`.
+2. **Team 1 spawn** — stand at the location and type `here` (or shift-right-click with the wand, or type `x y z`).
+3. **Team 2 spawn** — same process.
+4. **Team 3 spawn** — same process.
+5. **Team 4 spawn** — same process.
+6. **Spectator spawn** — same process.
+7. **Name** — type the arena display name. The arena is created immediately and the detail editor opens.
+
+Type `skip` at a spawn step to use the arena centre, or `cancel` at any time to abort without saving. The final detail editor exposes every arena toggle, spawn point, map icon, allowed modes, and match/safe-zone settings.
+
+### Importing Schematic Arenas
+
+The admin arena list has a separate **⇩ Import Arena** button next to **+ Create New Arena**. It opens a schematic browser that scans both `plugins/ApexPvP/maps/` and `plugins/ApexPvP/schematics/`:
+
+- The list shows every `.schem` / `.schematic` file with folder, size, dimensions, height, and which arena currently uses it.
+- Left-click a file to open its action screen: **Import as New Arena**, **Re-read File Info**, **Delete Schematic File**, and **Back**.
+- **Import** closes the GUI and prompts for an arena display name in chat. A unique id is generated automatically, the template is created, and the arena detail editor opens for spawns and feature toggles.
+- **Delete** is blocked while any arena references the file and requires **Shift-Click** to confirm.
+- **Reload Files** in the list rescans the folders after you copy in a new schematic.
+- Type `cancel` during the name prompt to abort. Starting the creation wizard automatically cancels a pending import prompt, and vice versa.
+
+The command form is still available for scripting:
+
+```text
+/arena import <file> <id> [displayName]
+```
+
+> **Requires WorldEdit / FastAsyncWorldEdit.** Schematic files belong in `plugins/ApexPvP/maps/` or `plugins/ApexPvP/schematics/`.
+
+### Clean Imports — No Hidden Bedrock
+
+Imported maps are pasted into a dedicated void world. Before every paste the plugin **clears the entire arena cell** (including a buffer below and above the map), so stale blocks from a previous platform build — most commonly the built-in **bedrock sub-floor** — can no longer remain underneath an imported arena and ruin its look.
+
+- `arenas.default-platform.clear-before-paste: true` (default) wipes the cell before pasting.
+- If a schematic is configured but **fails to paste**, the plugin no longer dumps the built-in bedrock platform on top of it; it logs a warning and leaves the cell clear. Set `arenas.schematic.fallback-to-default-platform: true` if you want the old fallback.
+- The built-in platform's 3-layer bedrock foundation is configurable via `arenas.default-platform.bedrock-foundation` (set it to `false` for a clean themed underside with no visible bedrock).
+- Fix an arena that already has leftover blocks **without restarting**:
+
+```text
+/arena rebuild <template>     → clear & re-paste one arena
+/arena rebuild all            → rebuild every arena instance
+```
+
+`/arena rebuild` skips arenas that are currently in use or regenerating.
+
+### Per-Arena Settings
+
+Every arena has its own **Match & Safe Zone** page inside the detail editor. These values override the global `config.yml` defaults for that arena only:
+
+| Setting | Cycle values |
+| :--- | :--- |
+| **Safe Zone** | On / Off |
+| **Match Duration** | 2m → 5m → 10m → 15m → 20m → 30m |
+| **Border Shrink Delay** | 30s → 60s → 90s → 120s → 180s → 240s → 300s → 600s |
+| **Shrink Duration** | 15s → 30s → 45s → 60s → 90s → 120s → 180s |
+| **Min Safe Radius** | 2 → 4 → 6 → 8 → 10 → 12 → 16 → 20 blocks |
+| **Outside Damage** | 0.5 → 1 → 2 → 3 → 4 → 5 → 8 → 10 ❤/sec |
+
+Click a setting to cycle it; **Reset Match Settings** restores engine defaults. The page is reached from the **Match & Safe Zone** comparator in the main arena editor.
+
+**Per-arena allowed game modes**
+
+The **Allowed Game Modes** book in the main arena editor opens a dedicated kit list:
+
+- Every kit from `kits.yml` appears as its own tile with the kit's real icon.
+- Each tile is a toggle: click to **enable** or **disable** that mode for this arena only.
+- Enabled kits glow; disabled kits keep their icon and show a red status line.
+- **Allow All Modes** (lime dye) clears the restriction and allows every kit.
+- **Back** returns to the arena editor.
+- The arena editor tile summarises the state as `ALL MODES ALLOWED`, `NO MODES ALLOWED`, or the enabled kit ids.
+
+If every kit is disabled, the arena stores a `__none__` marker so it stays locked instead of silently reverting to "all modes allowed". An empty list always means **all modes allowed**.
+
+### Kit Management
+
+**Clone a kit (including its whole layout)**
+
+```text
+/kit clone <source> <newId> [displayName]
+```
+
+Copies the source kit's hotbar layout, armor, offhand, icon, potion effects, and rules. The clone is saved to `kits.yml` immediately.
+
+**Delete a kit**
+
+- From the **Kit Settings** screen: click **Delete Kit** (slot 43) → **Confirm Delete**.
+- From the command line: `/kit delete <id>`.
+- The **last remaining kit cannot be deleted**, so the server always has at least one kit.
+
+**Edit a kit's global items**
+
+```text
+/kits editor → pick kit → Edit Kit Globally
+```
+
+Use the editor to move items between your inventory and the kit slots, then save. This changes the kit for **every** player.
+
+---
+
+## Command Reference
 
 ### Player Commands
 
-| Command | Usage | Description |
+| Command | Aliases | Description |
 | :--- | :--- | :--- |
-| `/duels` | `/duels` | Open the main Player Hub GUI |
-| `/duel` | `/duel <player> [kit] [stake]` | Issue a 1v1 casual duel challenge |
-| `/duel item` | `/duel <player> item` | Open the Item Betting Escrow GUI |
-| `/duel toggle` | `/duel toggle` | Toggle accepting/muting duel requests |
-| `/duel accept` | `/duel accept <player>` | Accept a pending duel challenge |
-| `/duel decline` | `/duel decline <player>` | Decline a pending duel challenge |
-| `/duel preview` | `/duel preview <player>` | Open preview card showing kit, arena, and stakes |
-| `/ranked` | `/ranked [menu\|queue <kit>\|leave\|status]` | Competitive hub, Solo (1v1) and Team (2v2 - 4v4) queues |
-| `/queue` | `/queue <kit>` | Quick alias to join ranked queue |
-| `/leavequeue` | `/leavequeue` | Quick alias to exit ranked queue |
-| `/ffa` | `/ffa [queue <kit>\|leave\|status]` | Join 4-player solo FFA queue or check queue status |
-| `/party` | `/party [menu\|gui]` | Open interactive 27-slot Party GUI |
-| `/party invite` | `/party invite [player]` | Open online player picker GUI or invite by name |
-| `/party duel` | `/party duel <leader> [kit]` | Challenge an opposing party to a duel (2v2 - 4v4) |
-| `/party accept-duel` | `/party accept-duel <leader>` | Accept an incoming party-vs-party challenge |
-| `/party decline-duel` | `/party decline-duel <leader>` | Decline an incoming party-vs-party challenge |
-| `/party split` | `/party split [kit]` | Split party into two teams for scrimmage (2v2, 3v3, 4v4) |
-| `/party ffa` | `/party ffa [kit]` | Start all-vs-all FFA deathmatch (2-16 players) |
-| `/party leave` | `/party leave` | Leave current party (auto-dequeues if queued) |
-| `/party disband` | `/party disband` | Disband party (leader only) |
-| `/practice` | `/practice <kit> [difficulty]` | Start battle against an AI practice bot |
-| `/kits` | `/kits` | Open the visual kit showcase menu |
-| `/kiteditor` | `/kiteditor <kit>` | Open custom hotbar layout editor |
-| `/stats` | `/stats [player]` | View your or another player's ELO and statistics |
-| `/top` | `/top [elo\|wins\|streak\|<kit>]` | View top-10 competitive leaderboards |
-| `/rankup` | `/rankup` | Check current rank and ELO needed for next promotion |
-| `/bet` | `/bet <player> <amount>` | Wager coins on an active combatant as a spectator |
+| `/duels` | `/duel`, `/pduels` | Player hub and duel challenges |
+| `/duel <player> [kit] [stake]` | — | Challenge a player |
+| `/duel <player> item` | — | Item escrow wager |
+| `/duel <player> own [stake]` | — | Own-inventory duel |
+| `/duel toggle` / `/duel privacy` | — | Toggle incoming requests |
+| `/ranked` | `/rmatch` | Ranked hub |
+| `/ranked queue <kit>` | — | Queue directly |
+| `/ranked leave` | — | Leave queue |
+| `/ranked status` | — | Queue status |
+| `/queue <kit>` | — | Queue command |
+| `/leavequeue` | — | Leave queue |
+| `/team` / `/party` | `/t` | Party hub and management |
+| `/team split [kit]` | — | Balanced party scrimmage |
+| `/team ffa [kit]` | — | Party FFA |
+| `/ffa` | `/freeforall`, `/deathmatch` | FFA hub GUI |
+| `/ffa queue [kit]` | — | Join the FFA queue via kit picker or direct kit |
+| `/ffa party [kit]` | — | Party FFA (kit/map picker) |
+| `/practice` | — | Practice hub GUI |
+| `/practice <kit> [difficulty]` | — | Direct solo practice |
+| `/spec` | `/spectate`, `/watch` | Live match browser |
+| `/bet <player> <amount>` | — | Bet on a live duel |
+| `/kits` | `/kit` | Kit menu |
+| `/kiteditor [kit]` | `/editkit`, `/layout` | Personal hotbar editor |
+| `/stats [player]` | `/profile` | Profile card |
+| `/top [elo\|wins\|streak\|<kit>]` | `/leaderboard` | Leaderboards |
+| `/rankup` | — | Pay and advance a rank |
+| `/apex leave` | — | Forfeit your current match |
 
-### Admin & Staff Commands (`apexpvp.admin` / OP)
+### Admin Commands
 
-| Command | Usage | Description |
+| Command | Permission | Description |
 | :--- | :--- | :--- |
-| `/apex editor` | `/apex editor` | Open the main Admin In-Game GUI Editor |
-| `/pduels editor`| `/pduels editor` | Alias for the Admin In-Game GUI Editor |
-| `/arena create` | `/arena create <id> [displayName] [radius]` | Register arena from WorldEdit selection or radius |
-| `/arena import` | `/arena import <file> <id> [displayName]` | Import uploaded `.schem` map from `maps/` folder |
-| `/arena setspawn`| `/arena setspawn <id> <a\|b\|spec\|ffa>` | Set relative spawn points at current location |
-| `/arena tp` | `/arena tp <id>` | Teleport to spectator spawn of an arena template |
-| `/arena list` | `/arena list` | View loaded arena templates and game instances |
-| `/arena reload` | `/arena reload` | Reload `arenas.yml` and rebuild standby platforms |
-| `/apex reload` | `/apex reload` | Reload `config.yml`, kits, and database settings |
-| `/apex eco` | `/apex eco <give\|take\|set> <player> <amt>` | Manage player coin balances |
-| `/apex simduel` | `/apex simduel <kit> [diff] [stake]` | Launch 2-bot combat simulation for testing |
+| `/apex editor` | `apexpvp.admin` | GUI editor root |
+| `/apex arena <...>` | `apexpvp.arena.admin` | Arena management |
+| `/apex simduel <kit> [difficulty] [stake]` | `apexpvp.simduel` | Player-vs-bot simulation |
+| `/apex eco give\|take\|set <player> <amount>` | `apexpvp.eco` | Vault balance admin |
+| `/apex leave` | `apexpvp.admin`/player | Forfeit match |
+| `/apex reload` | `apexpvp.reload` | Reload configs, kits, arenas, queue |
+| `/arena <...>` | `apexpvp.arena.admin` | Arena commands |
+| `/arena rebuild <template\|all>` | `apexpvp.arena.admin` | Clear and re-paste arena cells |
+| `/kits create\|clone\|set\|seticon\|delete\|give\|editor` | `apexpvp.kit.admin` | Kit administration |
+
+**Arena admin commands**
+
+```text
+/arena list
+/arena create                     → start the guided arena wizard
+/arena wizard                     → alias for the guided wizard
+/arena wand                       → receive the blaze-rod selection wand
+/arena create <id> [displayName] [radius]   → legacy one-shot creation
+/arena import <file> <id> [displayName]
+/arena tp <template> [instanceIndex]
+/arena setspawn <template> <a|b|c|d|spec|ffa>
+/arena toggle <template>
+/arena seticon <template> [material]
+/arena prebuilt [enable|disable|toggle|status]
+/arena reload
+/arena rebuild <template|all>
+```
 
 ---
 
-## Permissions Guide
+## Permissions
+
+| Permission | Default | Grants |
+| :--- | :--- | :--- |
+| `apexpvp.duel` | true | `/duel` |
+| `apexpvp.queue` | true | `/queue`, `/leavequeue` |
+| `apexpvp.team` | true | `/team`, `/party` |
+| `apexpvp.ffa` | true | `/ffa` |
+| `apexpvp.practice` | true | `/practice` |
+| `apexpvp.rankup` | true | `/rankup` |
+| `apexpvp.stats` | true | `/stats` |
+| `apexpvp.top` | true | `/top` |
+| `apexpvp.bet` | true | `/bet` |
+| `apexpvp.spec` | true | `/spec` |
+| `apexpvp.kit` | true | `/kits` menu |
+| `apexpvp.kit.admin` | op | Kit administration |
+| `apexpvp.arena.admin` | op | Arena administration |
+| `apexpvp.eco` | op | `/apex eco` |
+| `apexpvp.simduel` | op | `/apex simduel` |
+| `apexpvp.reload` | op | `/apex reload` |
+| `apexpvp.admin` | op | Master admin; includes the admin children above |
+
+> OPs receive `apexpvp.admin` automatically. With a permissions plugin, grant `apexpvp.admin` to your staff group.
+
+---
+
+## Configuration Reference
+
+`plugins/ApexPvP/config.yml`
+
+Most servers can keep the defaults. Use the in-game editors to change kits and arenas; edit `config.yml` only for engine-wide behaviour.
+
+### Storage
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `storage.type` | `SQLITE` | `SQLITE`, `MYSQL`, `MARIADB`, `POSTGRESQL` |
+| `storage.sqlite.file` | `apex_pvp.db` | SQLite file name |
+| `storage.remote.*` | — | Host, port, database, credentials, SSL, pool sizing |
+
+### Profile
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `profile.load-timeout-seconds` | `15` | Pre-login wait for a profile row |
+
+### Ranked
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `ranked.default-elo` | `800` | Starting ELO |
+| `ranked.k-factor` | `32` | Fixed K-factor |
+| `ranked.dynamic-k-factor` | `true` | Scale K by games played |
+| `ranked.economy.enabled` | `true` | Entry fees / win rewards |
+| `ranked.economy.entry-fee` | `25.0` | Queue entry fee |
+| `ranked.economy.win-reward` | `50.0` | Ranked win payout |
+| `ranked.economy.require-rankup-fee` | `false` | Require paid `/rankup` |
+| `ranked.economy.rankup-cost` | `250.0` | Rankup fee |
+| `ranked.queue.*` | — | Initial range, expansion step, interval |
+
+### Duels & Betting
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `duels.request-timeout-seconds` | `60` | Challenge expiry |
+| `duels.elo.enabled` | `false` | Casual duel ELO changes |
+| `duels.betting.enabled` | `true` | Enable spectator betting |
+| `duels.betting.min-stake` | `10.0` | Minimum bet |
+| `duels.betting.max-stake` | `50000.0` | Maximum bet |
+| `duels.betting.server-tax-percent` | `5.0` | Tax deducted from payouts |
+
+### Parties & FFA
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `party.max-members` | `16` | Party cap |
+| `party.allow-friendly-fire` | `false` | Party damage |
+| `ffa.enabled` | `true` | Enable FFA |
+| `ffa.queue-size` | `4` | Solo FFA queue size |
+| `ffa.entry-fee` | `10.0` | FFA entry fee |
+| `ffa.win-reward` | `40.0` | FFA win payout |
+
+### Practice
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `practice.enabled` | `true` | Enable practice |
+| `practice.economy.enabled` | `true` | Charge practice fees |
+| `practice.economy.charge-mode` | `FLAT` | `FLAT` or `PER_MINUTE` (entry is currently charged from `flat-fee`) |
+| `practice.economy.flat-fee` | `10.0` | Entry fee charged per player |
+| `practice.economy.per-minute-fee` | `2.0` | Reserved for per-minute billing |
+| `practice.reach-limit` | `3.0` | Bot reach cap |
+| `practice.pot-threshold-hp` | `8.0` | Bot healing threshold |
+
+### Arenas & Matches
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `arenas.world-name` | `apex_arenas` | Void arena world |
+| `arenas.grid-spacing` | `1000` | Instance grid spacing |
+| `arenas.rollback.blocks-per-tick` | `250` | Rollback budget |
+| `arenas.default-platform.bedrock-foundation` | `true` | 3-layer bedrock sub-floor under built-in platforms (`false` = clean themed underside) |
+| `arenas.default-platform.clear-before-paste` | `true` | Wipe the arena cell before pasting an imported schematic |
+| `arenas.schematic.fallback-to-default-platform` | `false` | Build the default platform when a schematic paste fails |
+| `arenas.scaling.auto-scale-enabled` | `true` | Auto-create instances |
+| `arenas.scaling.max-instances-per-template` | `25` | Instance cap |
+| `arenas.scaling.idle-cleanup-timeout-minutes` | `15` | Idle cleanup |
+| `match.border.enabled` | `true` | Shrinking safe zone |
+| `match.border.shrink-delay-seconds` | `180` | Delay before shrink |
+| `match.border.shrink-duration-seconds` | `60` | Shrink duration |
+| `match.border.minimum-radius` | `6` | Final radius |
+| `match.border.damage-per-second` | `2.0` | Outside-zone damage |
+| `match.celebration.enabled` | `true` | Victory effects |
+| `match.celebration.duration-seconds` | `5` | Celebration length |
+| `match.celebration.fireworks` | `true` | Victory fireworks |
+| `match.max-match-duration-seconds` | `600` | Anti-stall draw timeout |
+
+### Proxy
+
+| Key | Default | Description |
+| :--- | :--- | :--- |
+| `proxy.velocity-support` | `false` | Enable Velocity heartbeat |
+| `proxy.server-id` | `pvp-node-01` | Reported server id |
+
+### Example: clean imported arenas, no visible bedrock
 
 ```yaml
-# Player Permissions (Default: All Players)
-apexpvp.duel: true          # /duels, /duel, /duel preview, accept, decline, toggle
-apexpvp.queue: true         # /queue, /leavequeue, /ranked
-apexpvp.ffa: true           # /ffa, /ffa queue, leave, status
-apexpvp.party: true         # /party commands and Party GUI
-apexpvp.practice: true      # /practice (bot fights)
-apexpvp.kit: true           # /kits and /kiteditor
-apexpvp.stats: true         # /stats and /profile
-apexpvp.top: true           # /top and /leaderboard
-apexpvp.rankup: true        # /rankup promotions
-apexpvp.bet: true           # /bet spectator wagers
-
-# Staff & Admin Permissions (Default: OP)
-apexpvp.admin: true         # /apex editor, /pduels editor, /apex eco, reload, simduel
-apexpvp.arena.admin: true   # /arena create, setspawn, tp, reload
-apexpvp.kit.admin: true     # /kits create, delete, configure
+arenas:
+  default-platform:
+    bedrock-foundation: false      # clean themed underside for built-in platforms
+    clear-before-paste: true       # wipe the cell before pasting imports
+  schematic:
+    fallback-to-default-platform: false   # never drop a bedrock platform on a failed import
 ```
 
 ---
 
-## Server Setup & Connectivity
+## Database & Storage
 
-### Requirements
-- **Server:** Paper 1.20.4+ / Paper 26.3
-- **Java:** OpenJDK 21 or Java 25
-- **Plugins:**
-  - `Citizens 2` (Required for practice bots and combat simulation)
-  - `FastAsyncWorldEdit` or `WorldEdit` (Optional, required for in-game `//wand` `/arena create`)
-  - `Vault` + Economy provider like EssentialsX (Optional, required for coin wagers)
-  - `PlaceholderAPI` (Optional, for lobby scoreboards and chat tags)
-  - `ViaVersion` + `ViaBackwards` (Optional, enables clients from 1.8 to 1.21+ to connect)
+ApexPvP creates its tables automatically. No manual SQL is required.
 
-### Connecting to the Server
-- **Local:** `localhost:25565` (or `127.0.0.1:25565`)
-- **Remote / Friends:** `malls-marion.tun.ply.gg:36457` (or `147.185.221.26:36457`)
+| Table | Purpose |
+| :--- | :--- |
+| `apex_players` | Profiles, ELO, rank, streak, coins, preferences |
+| `apex_player_stats` | Per-kit wins, losses, kills, deaths |
+| `apex_player_kit_layouts` | Per-player hotbar layouts |
+| `apex_match_history` | Match results and ELO deltas |
 
-### Compiling from Source
+- SQLite uses WAL mode with a small connection pool.
+- Profiles load asynchronously on login and save asynchronously.
+- Dirty profiles are flushed on shutdown and every 5 minutes.
+
+**Switching to MySQL / MariaDB / PostgreSQL**
+
+1. Create an empty database and user.
+2. Set `storage.type` and fill in `storage.remote.*` in `config.yml`.
+3. Restart the server.
+
+Your SQLite file is not migrated automatically; start fresh or import the data yourself.
+
+---
+
+## Building from Source
+
+Requirements: **JDK 25** and the Gradle wrapper (included).
+
 ```bash
-# Run full test suite (100+ unit tests with 100% pass rate)
-./gradlew check
+./gradlew --offline check        # compile + full test suite
+./gradlew --offline shadowJar    # build the plugin jar
+```
 
-# Build shaded production plugin jar
-./gradlew shadowJar
+Output:
 
-# The compiled jar is located at:
-# apex-core/build/libs/apex-core-1.0.0-SNAPSHOT.jar
+```text
+apex-core/build/libs/apex-core-1.0.0-SNAPSHOT.jar
+```
+
+Deploy that jar as `plugins/ApexPvP.jar` (or any single plugin jar name) and restart.
+
+**Velocity proxy jar (optional)**
+
+```bash
+./gradlew --offline :apex-velocity:shadowJar
+```
+
+Then place the resulting `apex-velocity` jar on your Velocity proxy.
+
+---
+
+## Troubleshooting & FAQ
+
+| Symptom | Fix |
+| :--- | :--- |
+| Plugin fails to enable / `Citizens: DISABLED` | Install **Citizens 2** in `plugins/` and restart. Citizens is a hard dependency. |
+| `UnsupportedClassVersionError` | You are running Java older than 25. Install **Java 25** and start the server with it. |
+| Economy commands do nothing | Install **Vault** and a Vault-compatible economy plugin. |
+| Arena creation fails | Install **WorldEdit/FastAsyncWorldEdit** and make a valid selection. |
+| Import says file not found | Put the `.schem`/`.schematic` in `plugins/ApexPvP/maps/` or `plugins/ApexPvP/schematics/`, then click **Reload Files**. |
+| Bedrock visible under an imported arena | Run `/arena rebuild <template>`. New imports are auto-cleaned; set `arenas.default-platform.clear-before-paste: true`. |
+| An imported arena is empty after a failed paste | The schematic could not be read. Fix the file, then run `/arena rebuild <template>`. Check the console warning. |
+| Players stuck after a match | Check the console for rollback errors; run `/apex reload`, then restart. |
+| Bets rejected | Check `duels.betting.enabled`, `min-stake`, `max-stake`, and the player's balance. |
+| Rank promotion not happening | If `require-rankup-fee: true`, the player must run `/rankup` and pay `rankup-cost`. |
+| Profile load kicks on login | Raise `profile.load-timeout-seconds` on busy SQLite servers. |
+| Port already in use | Another server is bound to that port; run Paper with `--port <port>`. |
+| `/kits editor` opens the layout editor instead of settings | Use `/kits editor` from the kit showcase and pick a kit; the settings screen opens first. Personal layouts are `/kiteditor`. |
+
+**Useful diagnostics**
+
+```text
+/apex reload        → re-read configs, kits, arenas
+/arena list         → confirm templates and instances loaded
+/arena rebuild all  → regenerate every arena cell
 ```
 
 ---
 
-## Master In-Game Testing Runbook (Test Everything)
+## License
 
-Use this complete copy-pasteable testing sequence to verify every feature, GUI, and combat mode in ApexPvP on your live server.
+Released under the **MIT License** — see [`LICENSE`](LICENSE).
 
-### 1. Admin Verification & Management
-```text
-/apex editor                    - Open the In-Game Admin Editor GUI (arenas, kits, settings)
-/pduels editor                  - Test the admin GUI alias
-/arena list                     - View all registered arena templates & active instances
-/arena tp celestial             - Teleport to the spectator spawn of the 'celestial' arena
-/apex reload                    - Reload all YAML configurations, kits, and database caches
-/apex eco give <player> 1000    - Give test coins to test coin-staked duels and fees
-```
+---
 
-### 2. Player Hub & Privacy Settings
-```text
-/duels                          - Open the 36-slot central Player Hub GUI
-/duel toggle                    - Toggle duel challenge requests ON/OFF (privacy mute)
-/duel privacy                   - Check or toggle duel privacy state
-/stats                          - View your personal combat ELO, win streak, and stats
-/stats <player>                 - View another player's statistics card
-/top                            - View the top-10 global leaderboard
-/rankup                         - Check current division and ELO needed for next promotion
-```
-
-### 3. Autonomous Practice Bots (AI Combatants)
-*Warm up and verify Citizens bot mechanics (strafing, pearls, totem pops, shield blocks, healing):*
-```text
-/practice spear easy            - Fight an Easy Spear PvP bot
-/practice spear medium          - Fight a Medium Spear PvP bot
-/practice spear hard            - Fight a Hard Spear PvP bot (aggressive sprint-resetting)
-/practice crystal hard          - Fight a Hard End Crystal PvP bot (anchor & crystal detonator)
-/practice nodebuff hard         - Fight a PotPvP bot (instant splash potion healing)
-/practice sumo nightmare        - Fight a Nightmare Sumo bot on the ring
-/apex simduel spear hard 50     - Spawn 2 bots fighting each other with a 50-coin pot
-```
-
-### 4. Casual 1v1 Duels & Escrow Betting
-```text
-/duel <player>                  - Open interactive Kit & Arena selectors
-/duel <player> spear            - Direct 1v1 challenge with Spear kit
-/duel <player> crystal 100      - Challenge with a 100-coin escrow wager
-/duel <player> item             - Open the 54-slot shared Anti-Scam Item Betting Escrow GUI
-/duel preview <player>          - Open visual preview card showing kit, arena, and wagers
-/duel accept <player>           - Accept an incoming duel request
-/duel decline <player>          - Decline an incoming duel request
-```
-
-### 5. Competitive Ranked Matchmaking
-```text
-/ranked                         - Open Ranked Hub GUI (view division badge & queue portals)
-/queue spear                    - Quick-queue for 1v1 Ranked Spear PvP
-/queue crystal                  - Quick-queue for 1v1 Ranked Crystal PvP
-/leavequeue                     - Exit active ranked queue
-```
-
-### 6. Free-For-All (FFA) Deathmatch
-```text
-/ffa                            - Open FFA kit selector or queue status
-/ffa queue spear                - Join the 4-player solo FFA deathmatch queue
-/ffa status                     - Check queue status (number of players waiting)
-/ffa leave                      - Exit active FFA queue
-```
-*(In `/duels`, click **Slot 10 Netherite Axe** to access the FFA menu directly).*
-
-### 7. Parties & Team Scrimmages
-```text
-/party                          - Open the interactive 27-slot Party Management GUI
-/party create                   - Create a new party
-/party invite                   - Open the 54-slot online player head invite picker GUI
-/party invite <player>          - Directly invite a player to your party
-/party accept <leader>          - Accept a party invite
-/party decline <leader>         - Decline a party invite
-/party ffa spear                - Launch Party FFA (all-vs-all deathmatch, 2-16 players)
-/party split spear              - Split party into Team 1 vs Team 2 scrimmage (2v2, 3v3, 4v4)
-/party duel <targetLeader> spear - Challenge another party to an official team duel
-/party accept-duel <leader>     - Accept an incoming party duel challenge
-/party decline-duel <leader>    - Decline an incoming party duel challenge
-/party leave                    - Leave party (auto-dequeues party from matchmaking)
-/party disband                  - Disband the party (leader only)
-```
-*(In `/party`, click **Slot 21 Netherite Axe** to trigger Party FFA with 1 click).*
-
-### 8. Kits, Soup PvP & Hotbar Editor
-```text
-/kits                           - Open the visual showcase of all available kits
-/kiteditor spear                - Open custom drag-and-drop hotbar layout editor
-/kiteditor nodebuff             - Edit your custom layout for PotPvP
-```
-*(In match: Right-click Mushroom Stew to test instant 3.5-heart soup healing; drink potions to verify auto-clearing empty glass bottles).*
-
-### 9. Spectator Wagers & Betting
-*When spectating an active duel match:*
-```text
-/bet <combatant> 50             - Wager 50 coins on that player to win
-```
-
+<p align="center"><strong>ApexPvP</strong> — built for competitive Paper servers.</p>

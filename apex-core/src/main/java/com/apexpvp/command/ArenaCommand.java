@@ -63,6 +63,7 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(TextUtil.parse("<yellow>/arena tp <template></yellow> <gray>- Teleport into arena platform</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena setspawn <template> <a|b|c|d|spec|ffa></yellow> <gray>- Update spawn point</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena reload</yellow> <gray>- Reload arenas.yml and regenerate platforms</gray>"));
+            sender.sendMessage(TextUtil.parse("<yellow>/arena rebuild <template|all></yellow> <gray>- Clear & re-paste arena cells (removes leftover bedrock)</gray>"));
             return true;
         }
 
@@ -322,6 +323,30 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            case "rebuild", "regenerate" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(TextUtil.parse("<red>Usage: /arena rebuild <template|all>"));
+                    sender.sendMessage(TextUtil.parse("<gray>Clears and re-pastes the arena cell(s) — use this to remove "
+                            + "leftover bedrock/old platform blocks under an imported map.</gray>"));
+                    return true;
+                }
+                String target = args[1].toLowerCase();
+                if (target.equals("all") || target.equals("*")) {
+                    int count = plugin.getArenaManager().rebuildArena(null);
+                    sender.sendMessage(TextUtil.parse("<green>Rebuilt <gold>" + count
+                            + "</gold> arena instance(s) across all templates.</green>"));
+                    return true;
+                }
+                if (plugin.getArenaManager().getTemplate(target) == null) {
+                    sender.sendMessage(TextUtil.parse("<red>Arena template '<yellow>" + args[1] + "</yellow>' not found."));
+                    return true;
+                }
+                int count = plugin.getArenaManager().rebuildArena(target);
+                sender.sendMessage(TextUtil.parse("<green>Rebuilt <gold>" + count
+                        + "</gold> instance(s) for arena <yellow>" + target + "</yellow>.</green>"));
+                return true;
+            }
+
             case "toggle" -> {
                 if (args.length < 2) {
                     sender.sendMessage(TextUtil.parse("<red>Usage: /arena toggle <template>"));
@@ -455,7 +480,13 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             completions.add("prebuilt");
             completions.add("seticon");
             completions.add("reload");
+            completions.add("rebuild");
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("setspawn") || args[0].equalsIgnoreCase("toggle") || args[0].equalsIgnoreCase("seticon"))) {
+            for (ArenaTemplate t : plugin.getArenaManager().getAllTemplates()) {
+                completions.add(t.getId());
+            }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("rebuild")) {
+            completions.add("all");
             for (ArenaTemplate t : plugin.getArenaManager().getAllTemplates()) {
                 completions.add(t.getId());
             }

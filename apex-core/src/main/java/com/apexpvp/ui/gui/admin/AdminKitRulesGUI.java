@@ -55,6 +55,29 @@ public class AdminKitRulesGUI implements Listener {
         }
     }
 
+    public static final class DeleteConfirmHolder implements InventoryHolder {
+        private final String kitId;
+        private Inventory inventory;
+
+        public DeleteConfirmHolder(@NotNull String kitId) {
+            this.kitId = kitId;
+        }
+
+        @NotNull
+        public String getKitId() {
+            return kitId;
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inventory;
+        }
+
+        public void setInventory(Inventory inventory) {
+            this.inventory = inventory;
+        }
+    }
+
     private final ApexPvPPlugin plugin;
 
     public AdminKitRulesGUI(@NotNull ApexPvPPlugin plugin) {
@@ -153,6 +176,22 @@ public class AdminKitRulesGUI implements Listener {
         }
         inv.setItem(45, reset);
 
+        // Slot 43: permanently delete this kit (with confirmation).
+        ItemStack delete = new ItemStack(Material.LAVA_BUCKET);
+        ItemMeta dMeta = delete.getItemMeta();
+        if (dMeta != null) {
+            dMeta.displayName(TextUtil.parse("<dark_red><bold>Delete Kit</bold></dark_red>"));
+            List<Component> lore = new ArrayList<>();
+            lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+            lore.add(TextUtil.parse("<gray>Permanently removes <yellow>" + kit.getId() + "</yellow>.</gray>"));
+            lore.add(TextUtil.parse("<red>This cannot be undone.</red>"));
+            lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+            lore.add(TextUtil.parse("<red><bold>CLICK</bold></red> <gray>» Delete this kit</gray>"));
+            dMeta.lore(lore);
+            delete.setItemMeta(dMeta);
+        }
+        inv.setItem(43, delete);
+
         // Slot 49: back to kit selection.
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta bMeta = back.getItemMeta();
@@ -161,6 +200,51 @@ public class AdminKitRulesGUI implements Listener {
             back.setItemMeta(bMeta);
         }
         inv.setItem(49, back);
+
+        player.openInventory(inv);
+        playClick(player);
+    }
+
+    /** Confirmation screen shown before a kit is permanently deleted. */
+    public void openDeleteConfirm(@NotNull Player player, @NotNull Kit kit) {
+        DeleteConfirmHolder holder = new DeleteConfirmHolder(kit.getId());
+        Inventory inv = Bukkit.createInventory(holder, 27,
+                TextUtil.parse("<dark_red><bold>Delete Kit?</bold></dark_red>"));
+        holder.setInventory(inv);
+        fill(inv);
+
+        ItemStack icon = kit.getIcon().clone();
+        ItemMeta iMeta = icon.getItemMeta();
+        if (iMeta != null) {
+            iMeta.displayName(TextUtil.parse("<gradient:#FF5555:#AA0000><bold>" + kit.getDisplayName() + "</bold></gradient>"));
+            List<Component> lore = new ArrayList<>();
+            lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+            lore.add(TextUtil.parse("<gray>Kit ID: <yellow>" + kit.getId() + "</yellow>"));
+            lore.add(TextUtil.parse("<red>This will permanently remove the kit</red>"));
+            lore.add(TextUtil.parse("<red>and its layout from kits.yml.</red>"));
+            lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+            iMeta.lore(lore);
+            icon.setItemMeta(iMeta);
+        }
+        inv.setItem(13, icon);
+
+        ItemStack confirm = new ItemStack(Material.LIME_CONCRETE);
+        ItemMeta cMeta = confirm.getItemMeta();
+        if (cMeta != null) {
+            cMeta.displayName(TextUtil.parse("<green><bold>Confirm Delete</bold></green>"));
+            cMeta.lore(List.of(TextUtil.parse("<gray>Permanently delete <yellow>" + kit.getId() + "</yellow>.</gray>")));
+            confirm.setItemMeta(cMeta);
+        }
+        inv.setItem(11, confirm);
+
+        ItemStack cancel = new ItemStack(Material.RED_CONCRETE);
+        ItemMeta xMeta = cancel.getItemMeta();
+        if (xMeta != null) {
+            xMeta.displayName(TextUtil.parse("<red><bold>Cancel</bold></red>"));
+            xMeta.lore(List.of(TextUtil.parse("<gray>Keep this kit and go back.</gray>")));
+            cancel.setItemMeta(xMeta);
+        }
+        inv.setItem(15, cancel);
 
         player.openInventory(inv);
         playClick(player);
@@ -223,6 +307,24 @@ public class AdminKitRulesGUI implements Listener {
 
     @EventHandler
     public void onClick(InventoryClickEvent event) {
+        if (event.getInventory().getHolder() instanceof DeleteConfirmHolder deleteHolder) {
+            event.setCancelled(true);
+            if (!(event.getWhoClicked() instanceof Player player)) return;
+            int slot = event.getRawSlot();
+            if (slot == 11) {
+                deleteKit(player, deleteHolder.getKitId());
+            } else if (slot == 15) {
+                Kit kit = plugin.getKitManager().getKit(deleteHolder.getKitId());
+                player.closeInventory();
+                if (kit != null) {
+                    open(player, kit);
+                } else {
+                    plugin.getKitGUI().open(player, true);
+                }
+            }
+            return;
+        }
+
         if (!(event.getInventory().getHolder() instanceof RulesHolder holder)) return;
         event.setCancelled(true);
 
@@ -276,12 +378,37 @@ public class AdminKitRulesGUI implements Listener {
                 playClick(player);
                 open(player, reset);
             }
+            case 43 -> {
+                player.closeInventory();
+                openDeleteConfirm(player, kit);
+            }
             case 49 -> {
                 player.closeInventory();
                 plugin.getKitGUI().open(player, true);
             }
             default -> { }
         }
+    }
+
+    private void deleteKit(@NotNull Player player, @NotNull String kitId) {
+        Kit kit = plugin.getKitManager().getKit(kitId);
+        player.closeInventory();
+        if (kit == null) {
+            plugin.getKitGUI().open(player, true);
+            return;
+        }
+        if (plugin.getKitManager().getAllKits().size() <= 1) {
+            TextUtil.sendPrefixed(player, "<red>You cannot delete the last remaining kit.");
+            open(player, kit);
+            return;
+        }
+        boolean deleted = plugin.getKitManager().deleteKitFromConfig(kit.getId());
+        if (deleted) {
+            TextUtil.sendPrefixed(player, "<red>Deleted kit <gold>" + kit.getId() + "</gold> from kits.yml.");
+        } else {
+            TextUtil.sendPrefixed(player, "<red>Failed to delete kit <gold>" + kit.getId() + "</gold>.");
+        }
+        plugin.getKitGUI().open(player, true);
     }
 
     private int nextCooldown(int current) {
@@ -303,7 +430,8 @@ public class AdminKitRulesGUI implements Listener {
 
     @EventHandler
     public void onDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof RulesHolder) {
+        if (event.getInventory().getHolder() instanceof RulesHolder
+                || event.getInventory().getHolder() instanceof DeleteConfirmHolder) {
             event.setCancelled(true);
         }
     }

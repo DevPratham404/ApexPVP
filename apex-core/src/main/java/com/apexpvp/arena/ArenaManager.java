@@ -329,22 +329,70 @@ public class ArenaManager {
     public void buildArenaPlatform(@NotNull ArenaInstance instance) {
         boolean pasted = false;
         String schemName = instance.getTemplate().getSchematicFile();
-        if (schemName != null) {
-            File schemFile = getSchematicFile(schemName);
-            if (schemFile != null && com.apexpvp.integration.worldedit.WorldEditHook.isAvailable()) {
-                int centerX = (instance.getBounds().getMinX() + instance.getBounds().getMaxX()) / 2;
-                int centerZ = (instance.getBounds().getMinZ() + instance.getBounds().getMaxZ()) / 2;
-                int floorY = instance.getTemplate().getSchematicFloorY();
-                pasted = com.apexpvp.integration.worldedit.WorldEditHook.pasteSchematic(
-                        schemFile, instance.getWorld(), centerX, instance.getOriginY(), centerZ, floorY
-                );
-                if (pasted) {
-                    plugin.getLogger().info("Successfully pasted schematic [" + schemName + "] for instance " + instance.getInstanceIdentifier());
-                }
+        File schemFile = schemName != null ? getSchematicFile(schemName) : null;
+        boolean hasUsableSchematic = schemFile != null && com.apexpvp.integration.worldedit.WorldEditHook.isAvailable();
+
+        if (hasUsableSchematic) {
+            int centerX = (instance.getBounds().getMinX() + instance.getBounds().getMaxX()) / 2;
+            int centerZ = (instance.getBounds().getMinZ() + instance.getBounds().getMaxZ()) / 2;
+            int floorY = instance.getTemplate().getSchematicFloorY();
+
+            // Wipe the whole arena cell first. Without this, leftover blocks from a
+            // previous platform build (notably the old bedrock sub-floor) stay in the
+            // world and show up directly underneath the freshly imported map.
+            clearArenaRegion(instance);
+
+            pasted = com.apexpvp.integration.worldedit.WorldEditHook.pasteSchematic(
+                    schemFile, instance.getWorld(), centerX, instance.getOriginY(), centerZ, floorY
+            );
+            if (pasted) {
+                plugin.getLogger().info("Successfully pasted schematic [" + schemName + "] for instance " + instance.getInstanceIdentifier());
+            } else {
+                plugin.getLogger().warning("Failed to paste schematic [" + schemName + "] for instance "
+                        + instance.getInstanceIdentifier() + ".");
             }
         }
+
         if (!pasted) {
-            generateDefaultPlatform(instance);
+            if (!hasUsableSchematic) {
+                // No schematic (or WorldEdit unavailable): fall back to the built-in platform.
+                generateDefaultPlatform(instance);
+            } else if (plugin.getConfig().getBoolean("arenas.schematic.fallback-to-default-platform", false)) {
+                plugin.getLogger().warning("Falling back to the built-in platform for "
+                        + instance.getInstanceIdentifier() + " (schematic paste failed).");
+                generateDefaultPlatform(instance);
+            } else {
+                // A schematic is configured but could not be pasted. Do NOT build the
+                // bedrock platform on top of it — leave the cleared cell empty so the
+                // admin can fix the schematic and run /arena rebuild.
+                plugin.getLogger().warning("Skipping default platform for " + instance.getInstanceIdentifier()
+                        + ": schematic is configured but could not be pasted. "
+                        + "Fix the file then run /arena rebuild " + instance.getTemplate().getId() + ".");
+            }
+        }
+    }
+
+    /**
+     * Clears the full arena cell (plus a small buffer below and above) to air.
+     * Used before pasting an imported schematic so stale platform blocks, including
+     * a previously generated bedrock sub-floor, can never remain underneath it.
+     */
+    private void clearArenaRegion(@NotNull ArenaInstance instance) {
+        if (!plugin.getConfig().getBoolean("arenas.default-platform.clear-before-paste", true)) {
+            return;
+        }
+        ArenaBounds b = instance.getBounds();
+        int originY = instance.getOriginY();
+        int clearMinY = Math.min(b.getMinY(), originY) - 8;
+        int clearMaxY = Math.max(b.getMaxY(), originY) + 4;
+        boolean cleared = com.apexpvp.integration.worldedit.WorldEditHook.clearRegion(
+                instance.getWorld(),
+                b.getMinX() - 2, clearMinY, b.getMinZ() - 2,
+                b.getMaxX() + 2, clearMaxY, b.getMaxZ() + 2
+        );
+        if (cleared) {
+            plugin.getLogger().info("Cleared arena cell " + instance.getInstanceIdentifier()
+                    + " before pasting schematic.");
         }
     }
 
@@ -371,6 +419,8 @@ public class ArenaManager {
         plugin.getLogger().info("Generating aesthetic platform for arena [" + instance.getInstanceIdentifier() + "] at Y=" + originY + "...");
 
         String theme = instance.getTemplate().getId().toLowerCase();
+        boolean bedrockFoundation = plugin.getConfig()
+                .getBoolean("arenas.default-platform.bedrock-foundation", true);
 
         // Special handling for Sumo ring
         if (theme.contains("sumo")) {
@@ -383,7 +433,8 @@ public class ArenaManager {
                 for (int z = minZ; z <= maxZ; z++) {
                     int distSq = (x - centerX) * (x - centerX) + (z - centerZ) * (z - centerZ);
                     if (distSq <= radiusSq) {
-                        world.getBlockAt(x, originY - 1, z).setType(Material.BEDROCK, false);
+                        world.getBlockAt(x, originY - 1, z).setType(
+                                bedrockFoundation ? Material.BEDROCK : Material.OAK_PLANKS, false);
                         if (distSq >= outerBorderSq) {
                             world.getBlockAt(x, originY, z).setType(Material.OAK_PLANKS, false);
                         } else if (distSq <= 4) {
@@ -486,10 +537,16 @@ public class ArenaManager {
         // Build combat arena
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                // Reinforced bedrock foundation (3 layers) to protect against Crystal PvP explosions
-                world.getBlockAt(x, originY - 1, z).setType(Material.BEDROCK, false);
-                world.getBlockAt(x, originY - 2, z).setType(Material.BEDROCK, false);
-                world.getBlockAt(x, originY - 3, z).setType(Material.BEDROCK, false);
+                // Reinforced foundation to protect against Crystal PvP explosions.
+                // When bedrock is disabled via config, a single themed support layer is
+                // used instead so the underside of the platform still looks clean.
+                if (bedrockFoundation) {
+                    world.getBlockAt(x, originY - 1, z).setType(Material.BEDROCK, false);
+                    world.getBlockAt(x, originY - 2, z).setType(Material.BEDROCK, false);
+                    world.getBlockAt(x, originY - 3, z).setType(Material.BEDROCK, false);
+                } else {
+                    world.getBlockAt(x, originY - 1, z).setType(edgeMat, false);
+                }
 
                 int distEdge = Math.min(Math.min(x - minX, maxX - x), Math.min(z - minZ, maxZ - z));
                 int distCenterSq = (x - centerX) * (x - centerX) + (z - centerZ) * (z - centerZ);
@@ -1215,6 +1272,39 @@ public class ArenaManager {
             config.save(arenasFile);
         } catch (Exception ignored) {}
         return true;
+    }
+
+    /**
+     * Rebuilds every live instance of the given template (or all templates when
+     * {@code templateId} is {@code null}) by re-clearing and re-pasting/regenerating
+     * its platform. Useful for removing stale blocks such as an old bedrock sub-floor
+     * without restarting the server.
+     *
+     * @return the number of instances rebuilt.
+     */
+    public int rebuildArena(@Nullable String templateId) {
+        List<ArenaInstance> targets = new ArrayList<>();
+        if (templateId == null) {
+            for (List<ArenaInstance> list : instances.values()) {
+                targets.addAll(list);
+            }
+        } else {
+            List<ArenaInstance> list = instances.get(templateId.toLowerCase());
+            if (list != null) {
+                targets.addAll(list);
+            }
+        }
+        int rebuilt = 0;
+        for (ArenaInstance instance : targets) {
+            if (instance.getState() == ArenaState.IN_USE || instance.getState() == ArenaState.REGENERATING) {
+                plugin.getLogger().warning("Skipping rebuild of " + instance.getInstanceIdentifier()
+                        + " because it is " + instance.getState().getFriendlyName() + ".");
+                continue;
+            }
+            buildArenaPlatform(instance);
+            rebuilt++;
+        }
+        return rebuilt;
     }
 
     public void reloadTemplates() {

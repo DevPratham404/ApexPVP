@@ -86,6 +86,17 @@ arenas:
   rollback:
     # Max block changes placed back per tick during match cleanup
     blocks-per-tick: 250
+  default-platform:
+    # Lay a 3-layer bedrock sub-floor under built-in (non-schematic) platforms.
+    # Set to false for a clean themed underside without visible bedrock.
+    bedrock-foundation: true
+    # Clear the whole arena cell before pasting an imported schematic so stale
+    # blocks (e.g. an old bedrock sub-floor) can never remain underneath the map.
+    clear-before-paste: true
+  schematic:
+    # If a schematic is configured but fails to paste, build the default platform.
+    # Keep false so a failed import never gets a bedrock slab dumped on top of it.
+    fallback-to-default-platform: false
   scaling:
     auto-scale-enabled: true
     max-instances-per-template: 25

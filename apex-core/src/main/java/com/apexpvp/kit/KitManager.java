@@ -314,6 +314,26 @@ public class KitManager {
         return true;
     }
 
+    /**
+     * Duplicates an existing kit under a new id/name, copying its layout, armor,
+     * offhand, icon, potion effects and rules. The clone is persisted immediately.
+     *
+     * @return {@code true} when the clone was created; {@code false} when the source
+     *         is missing or the target id already exists.
+     */
+    public boolean duplicateKit(@NotNull String sourceId, @NotNull String newId, @NotNull String displayName) {
+        Kit source = kits.get(sourceId.toLowerCase());
+        String key = newId.toLowerCase();
+        if (source == null || kits.containsKey(key)) {
+            return false;
+        }
+        Kit clone = new Kit(key, displayName, source.getIcon(), source.getMainContents(),
+                source.getArmorContents(), source.getOffHand(), source.getPotionEffects(), source.getRules());
+        registerKit(clone);
+        saveKitToConfig(clone);
+        return true;
+    }
+
     public boolean updateKitFromPlayer(@NotNull String kitId, @NotNull org.bukkit.entity.Player player) {
         String key = kitId.toLowerCase();
         Kit existing = kits.get(key);

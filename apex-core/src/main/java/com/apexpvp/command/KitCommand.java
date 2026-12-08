@@ -216,6 +216,38 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 }
                 return true;
             }
+            case "clone", "duplicate", "copy" -> {
+                if (!sender.hasPermission("apexpvp.kit.admin")) {
+                    sender.sendMessage(TextUtil.parse("<red>You do not have permission to clone kits."));
+                    return true;
+                }
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit clone <source> <newId> [displayName]");
+                    return true;
+                }
+                String sourceId = args[1].toLowerCase();
+                String newId = args[2].toLowerCase();
+                Kit source = plugin.getKitManager().getKit(sourceId);
+                if (source == null) {
+                    TextUtil.sendPrefixed(sender, "<red>Source kit '" + sourceId + "' not found.");
+                    return true;
+                }
+                if (plugin.getKitManager().getKit(newId) != null) {
+                    TextUtil.sendPrefixed(sender, "<red>Kit '" + newId + "' already exists.");
+                    return true;
+                }
+                String cloneName = args.length >= 4
+                        ? String.join(" ", Arrays.copyOfRange(args, 3, args.length))
+                        : source.getDisplayName();
+                boolean cloned = plugin.getKitManager().duplicateKit(sourceId, newId, cloneName);
+                if (cloned) {
+                    TextUtil.sendPrefixed(sender, "<green>Cloned kit <yellow>" + sourceId + "</yellow> to <gold>"
+                            + newId + "</gold> (saved to kits.yml).</green>");
+                } else {
+                    TextUtil.sendPrefixed(sender, "<red>Failed to clone kit '" + sourceId + "'.");
+                }
+                return true;
+            }
             case "delete" -> {
                 if (!sender.hasPermission("apexpvp.kit.admin")) {
                     sender.sendMessage(TextUtil.parse("<red>You do not have permission to delete kits."));
@@ -262,7 +294,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 if (sender instanceof Player player) {
                     kitGUI.open(player);
                 } else {
-                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|create|set|get|delete|give>");
+                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|create|clone|set|get|delete|give>");
                 }
                 return true;
             }
@@ -289,6 +321,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
             list.add("editor");
             if (sender.hasPermission("apexpvp.kit.admin")) {
                 list.add("create");
+                list.add("clone");
                 list.add("delete");
                 list.add("give");
                 list.add("set");
@@ -299,6 +332,14 @@ public class KitCommand implements CommandExecutor, TabCompleter {
         }
 
         String sub = args[0].toLowerCase();
+        if (sub.equals("clone") || sub.equals("duplicate") || sub.equals("copy")) {
+            if (args.length == 2) {
+                List<String> kits = new ArrayList<>();
+                for (Kit k : plugin.getKitManager().getAllKits()) kits.add(k.getId());
+                return kits;
+            }
+            return Collections.emptyList();
+        }
         if (sub.equals("delete") || sub.equals("get") || sub.equals("set") || sub.equals("seticon") || sub.equals("editor") || sub.equals("edit")) {
             if (args.length == 2) {
                 List<String> kits = new ArrayList<>();

@@ -2,10 +2,14 @@
 #                       ApexPvP Configuration (Paper 26.3)
 # ==============================================================================
 
+profile:
+  # Maximum time to wait for a player's profile before rejecting the login.
+  # Raise this on SQLite servers under heavy write load.
+  load-timeout-seconds: 15
+
 storage:
   # Supported types: SQLITE, POSTGRESQL, MARIADB, MYSQL
   type: "SQLITE"
-  
   sqlite:
     file: "apex_pvp.db"
     journal-mode: "WAL"
@@ -41,6 +45,8 @@ ranked:
     win-reward: 50.0
     # Enable paying a rankup cost before advancing rank tiers
     require-rankup-fee: false
+    # Cost deducted from the player's Vault balance by /rankup when the fee is enabled
+    rankup-cost: 250.0
   queue:
     initial-search-range: 50
     range-expansion-step: 25
@@ -80,6 +86,17 @@ arenas:
   rollback:
     # Max block changes placed back per tick during match cleanup
     blocks-per-tick: 250
+  default-platform:
+    # Lay a 3-layer bedrock sub-floor under built-in (non-schematic) platforms.
+    # Set to false for a clean themed underside without visible bedrock.
+    bedrock-foundation: true
+    # Clear the whole arena cell before pasting an imported schematic so stale
+    # blocks (e.g. an old bedrock sub-floor) can never remain underneath the map.
+    clear-before-paste: true
+  schematic:
+    # If a schematic is configured but fails to paste, build the default platform.
+    # Keep false so a failed import never gets a bedrock slab dumped on top of it.
+    fallback-to-default-platform: false
   scaling:
     auto-scale-enabled: true
     max-instances-per-template: 25
@@ -97,7 +114,11 @@ match:
     shrink-delay-seconds: 180      # Shrink begins after 3 minutes (180s)
     shrink-duration-seconds: 60   # Contracts to minimum radius over 60 seconds
     minimum-radius: 6             # Final minimum safe circle radius in blocks
-    damage-per-second: 4.0        # 2 hearts/sec applied to players outside safe zone
+    damage-per-second: 2.0        # 1 heart/sec (2.0 HP) applied to players outside safe zone
+  celebration:
+    enabled: true
+    duration-seconds: 5           # Post-match victory cooldown before returning to lobby
+    fireworks: true               # Colorful fireworks spawned around victor
   max-match-duration-seconds: 600 # 10 minute absolute timeout against stalling
 
 # Free-For-All (FFA) Deathmatch

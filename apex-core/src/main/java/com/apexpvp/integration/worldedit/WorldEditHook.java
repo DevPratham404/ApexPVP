@@ -67,6 +67,26 @@ public class WorldEditHook {
     }
 
     /**
+     * Clears every block inside the given cuboid to air.
+     *
+     * <p>Used before pasting a schematic so that stale terrain from a previous
+     * platform build (most notably the old bedrock sub-floor) cannot linger
+     * underneath the imported map and ruin its appearance.</p>
+     *
+     * @return {@code true} when the region was cleared successfully.
+     */
+    public static boolean clearRegion(@NotNull World world,
+                                      int minX, int minY, int minZ,
+                                      int maxX, int maxY, int maxZ) {
+        if (!isAvailable()) return false;
+        try {
+            return WorldEditAdapter.clearRegion(world, minX, minY, minZ, maxX, maxY, maxZ);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
      * Inner adapter isolating WorldEdit/FAWE class references.
      * Only loaded into JVM if isAvailable() evaluates to true.
      */
@@ -155,6 +175,27 @@ public class WorldEditHook {
                         com.sk89q.worldedit.function.operation.Operations.complete(operation);
                         return true;
                     }
+                }
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        static boolean clearRegion(@NotNull World world,
+                                   int minX, int minY, int minZ,
+                                   int maxX, int maxY, int maxZ) {
+            try {
+                com.sk89q.worldedit.world.World weWorld = com.sk89q.worldedit.bukkit.BukkitAdapter.adapt(world);
+                com.sk89q.worldedit.math.BlockVector3 a = com.sk89q.worldedit.math.BlockVector3.at(
+                        Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ));
+                com.sk89q.worldedit.math.BlockVector3 b = com.sk89q.worldedit.math.BlockVector3.at(
+                        Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ));
+                com.sk89q.worldedit.regions.Region region = new com.sk89q.worldedit.regions.CuboidRegion(a, b);
+                try (com.sk89q.worldedit.EditSession editSession =
+                             com.sk89q.worldedit.WorldEdit.getInstance().newEditSession(weWorld)) {
+                    editSession.setBlocks(region,
+                            com.sk89q.worldedit.world.block.BlockTypes.AIR.getDefaultState());
+                    return true;
                 }
             } catch (Throwable ignored) {
                 return false;

@@ -1,44 +1,56 @@
 # ApexPvP
 
-![Paper](https://img.shields.io/badge/Paper-26.3+-blue?style=flat-square)
+![Paper](https://img.shields.io/badge/Paper-26.3%2B-blue?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-25-orange?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-lightgrey?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
 
 **A complete competitive PvP engine for Paper servers.** Duels, ranked matchmaking, parties, FFA, practice bots, spectator betting, custom schematic arenas, and a full in-game admin editor — no YAML editing required.
 
-Built for **Paper 26.3** · Java 25 · Citizens required for practice bots.
+Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + WorldEdit optional but recommended.
+
+> **New here?** Jump straight to [Quick Start (5 minutes)](#quick-start-5-minutes). It walks you from a fresh server to your first working duel.
 
 ---
 
 ## Table of Contents
 
-1. [Feature Highlights](#feature-highlights)
+1. [What Is ApexPvP?](#what-is-apexpvp)
 2. [Requirements](#requirements)
-3. [Installation](#installation)
-4. [Quick Start](#quick-start)
-5. [Game Modes & How to Use](#game-modes--how-to-use)
-   - [Player Hub — `/duels`](#player-hub--duels)
+3. [Quick Start (5 minutes)](#quick-start-5-minutes)
+4. [Installation (detailed)](#installation-detailed)
+5. [First-Time Setup Walkthrough](#first-time-setup-walkthrough)
+6. [Player Guide](#player-guide)
+   - [The Player Hub — `/duels`](#the-player-hub--duels)
    - [Casual Duels & Item Escrow](#casual-duels--item-escrow)
    - [Ranked Matchmaking](#ranked-matchmaking)
    - [Parties & Team Scrimmages](#parties--team-scrimmages)
    - [Free-For-All (FFA)](#free-for-all-ffa)
-   - [Practice Bots — Solo & Team](#practice-bots--solo--team)
-   - [Live Spectating & Betting](#live-spectating--betting)
+   - [Practice Bots](#practice-bots)
+   - [Spectating & Betting](#spectating--betting)
    - [Kits & Editors](#kits--editors)
-   - [Arenas & Safe Zones](#arenas--safe-zones)
-   - [Admin In-Game Editor](#admin-in-game-editor)
    - [Stats & Leaderboards](#stats--leaderboards)
-6. [Command Reference](#command-reference)
-7. [Permissions](#permissions)
-8. [Configuration Reference](#configuration-reference)
-9. [Database & Storage](#database--storage)
-10. [Building from Source](#building-from-source)
-11. [Troubleshooting](#troubleshooting)
+7. [Admin Guide](#admin-guide)
+   - [Admin Editor](#admin-editor)
+   - [Arena Manager](#arena-manager)
+   - [Creating an Arena (Wizard)](#creating-an-arena-wizard)
+   - [Importing Schematic Arenas](#importing-schematic-arenas)
+   - [Clean Imports — No Hidden Bedrock](#clean-imports--no-hidden-bedrock)
+   - [Per-Arena Settings](#per-arena-settings)
+   - [Kit Management](#kit-management)
+8. [Command Reference](#command-reference)
+9. [Permissions](#permissions)
+10. [Configuration Reference](#configuration-reference)
+11. [Database & Storage](#database--storage)
+12. [Building from Source](#building-from-source)
+13. [Troubleshooting & FAQ](#troubleshooting--faq)
+14. [License](#license)
 
 ---
 
-## Feature Highlights
+## What Is ApexPvP?
+
+ApexPvP turns a Paper server into a fully featured competitive PvP network node. Everything is driven by **clickable GUIs**, so players and admins rarely need commands.
 
 | Area | What it does |
 | :--- | :--- |
@@ -52,7 +64,9 @@ Built for **Paper 26.3** · Java 25 · Citizens required for practice bots.
 | **13 combat kits** | Nodebuff, Crystal, Mace, SMP, Gapple, Boxing, Combo, Sumo, BuildUHC, Debuff, Custom, Spear, Soup. |
 | **Per-player layouts** | Players can rearrange their own hotbar per kit without changing the server default. |
 | **Admin kit editor** | Edits the **global** kit for everyone, with safe item transfer and icon selection. |
+| **Kit management** | Clone a kit and its layout with `/kit clone`, or delete one safely from the Kit Settings screen (confirmation + last-kit guard). |
 | **Schematic arenas** | WorldEdit-importable maps, grid instancing, auto-scaling, block rollback, per-arena regeneration. |
+| **Clean imports** | Arena cells are wiped before every paste, so stale bedrock sub-floors never linger under imported maps. `/arena rebuild` fixes existing instances without a restart. |
 | **Arena manager GUI** | Browse, inspect, import, reload, and permanently delete prebuilt or imported arenas from one screen. |
 | **Safe zones** | Shrinking world border with damage outside, configurable timings and anti-stall timeout. |
 | **Persistence** | SQLite out of the box; MySQL, MariaDB, and PostgreSQL supported. |
@@ -61,57 +75,264 @@ Built for **Paper 26.3** · Java 25 · Citizens required for practice bots.
 
 ## Requirements
 
-| Requirement | Notes |
+| Requirement | Needed for | Notes |
+| :--- | :--- | :--- |
+| **Paper 26.3+** | Everything | ApexPvP uses modern Paper/Bukkit APIs. Spigot is not supported. |
+| **Java 25** | Everything | The plugin is compiled for Java 25. Older Java will refuse to load it. |
+| **Citizens 2** | Everything | **Hard dependency** — the plugin will not enable without it. Practice bots use it. |
+| **Vault + an economy plugin** | Coins, fees, betting | Recommended. Without it, paid features are disabled. |
+| **WorldEdit / FastAsyncWorldEdit** | Schematic arenas | Recommended. Required for importing `.schem` / `.schematic` maps. |
+| **PlaceholderAPI** | Placeholders | Optional. Registers an `apexpvp` expansion. |
+
+### Where to download each piece
+
+- **Paper** — <https://papermc.io/downloads/paper> (choose a 26.3 build)
+- **Java 25** — <https://adoptium.net/> (Temurin 25)
+- **Citizens** — <https://www.spigotmc.org/resources/citizens.13811/> or <https://ci.citizensnpcs.co/>
+- **Vault** — <https://www.spigotmc.org/resources/vault.34315/>
+- **Economy plugin** — EssentialsX, CMI, or any Vault-compatible economy
+- **FastAsyncWorldEdit** — <https://modrinth.com/plugin/fastasyncworldedit/> (prefer the Paper jar)
+- **PlaceholderAPI** — <https://www.spigotmc.org/resources/placeholderapi.6245/>
+
+> **Important:** Citizens is a hard dependency. Install it **before** starting the server with ApexPvP, or the plugin will fail to enable.
+
+---
+
+## Quick Start (5 minutes)
+
+This is the shortest path from a fresh Paper server to a working duel. For explanations of each step, see [Installation (detailed)](#installation-detailed).
+
+### 1. Install Paper and Java 25
+
+Make sure your server starts with Java 25:
+
+```bash
+java -version
+```
+
+It should report version `25`.
+
+### 2. Put the plugins in `plugins/`
+
+Copy these jars into your server's `plugins/` folder:
+
+```text
+plugins/
+├── ApexPvP.jar              ← from this project / release folder
+├── Citizens.jar
+├── Vault.jar
+├── EssentialsX.jar          ← or another Vault economy plugin
+├── FastAsyncWorldEdit.jar   ← optional, for schematic arenas
+└── PlaceholderAPI.jar       ← optional
+```
+
+### 3. Start the server once
+
+```bash
+java -Xms2G -Xmx4G -jar paper.jar --nogui
+```
+
+Wait for `Done!`. ApexPvP creates its data folder:
+
+```text
+plugins/ApexPvP/
+├── config.yml
+├── kits.yml
+├── arenas.yml
+├── messages.yml
+├── apex_pvp.db          ← SQLite database (default)
+├── maps/
+└── schematics/
+```
+
+### 4. Give yourself admin
+
+As server console/OP:
+
+```text
+op <yourUsername>
+```
+
+OPs automatically receive `apexpvp.admin`. If you use a permissions plugin (LuckPerms, etc.), grant `apexpvp.admin` instead.
+
+### 5. Open the player hub
+
+In-game:
+
+```text
+/duels
+```
+
+You should see the duelling dashboard. If it opens, the install worked.
+
+### 6. Open the admin editor
+
+```text
+/apex editor
+```
+
+From here you can manage arenas and kits. That's it — you're live.
+
+> **Next:** follow the [First-Time Setup Walkthrough](#first-time-setup-walkthrough) to configure your lobby, arenas, and kits properly.
+
+---
+
+## Installation (detailed)
+
+### Step 1 — Get a Paper 26.3 server
+
+1. Create a server folder, e.g. `~/servers/apexpvp`.
+2. Download Paper 26.3 from <https://papermc.io/downloads/paper>.
+3. Save it as `paper.jar` in that folder.
+4. Accept the EULA: open `eula.txt` and set `eula=true` after the first run.
+
+### Step 2 — Install Java 25
+
+Download Temurin 25 from <https://adoptium.net/> and install it.
+
+Start your server with the correct Java:
+
+```bash
+java -Xms2G -Xmx4G -jar paper.jar --nogui
+```
+
+If your system has multiple Java versions, point the launcher at Java 25 explicitly.
+
+### Step 3 — Install the required plugins
+
+Place these in `plugins/` **before first start**:
+
+| File | Why |
 | :--- | :--- |
-| **Paper 26.3+** | Uses modern Paper/Bukkit APIs. |
-| **Java 25** | Toolchain is configured for Java 25. |
-| **Citizens 2** | Required (practice bots depend on it). |
-| **Vault + an economy plugin** | Required for coins, entry fees, betting, and rankup costs. |
-| **WorldEdit / FastAsyncWorldEdit** | Optional but needed for creating/importing schematic arenas. |
-| **PlaceholderAPI** | Optional; registers an `apexpvp` expansion. |
+| `ApexPvP.jar` | The plugin itself |
+| `Citizens.jar` | Required hard dependency |
+| `Vault.jar` | Economy bridge |
+| An economy plugin (e.g. `EssentialsX.jar`) | Actually holds player balance |
+| `FastAsyncWorldEdit.jar` | Required for schematic arenas |
+| `PlaceholderAPI.jar` | Optional placeholders |
 
-> If Citizens is missing, the plugin still loads but the Practice module is disabled.
+### Step 4 — Install ApexPvP
 
----
+Copy `ApexPvP.jar` into `plugins/`.
 
-## Installation
+- Main plugin jar: `ApexPvP.jar`
+- Optional Velocity proxy jar: `ApexPvP-Velocity.jar` (only if you run a Velocity network)
 
-1. Drop `ApexPvP.jar` into `plugins/`.
-2. Install Citizens and Vault + an economy provider.
-3. Start the server once to generate `plugins/ApexPvP/`:
-   - `config.yml`
-   - `kits.yml`
-   - `arenas.yml`
-   - `messages.yml`
-   - `apex_pvp.db` (if using SQLite)
-   - `maps/` and `schematics/` folders
-4. Configure the server to your liking, then `/apex reload` or restart.
-5. Give staff `apexpvp.admin` (OPs have it by default).
+You may rename the jar; it must remain a single `.jar` file.
 
----
+### Step 5 — First start
 
-## Quick Start
+Start the server. Look for these lines in the console:
 
-| Goal | Command |
+```text
+[ApexPvP] ApexPvP Core v1.0.0-SNAPSHOT initialized successfully!
+[ApexPvP] Storage: SQLite
+[ApexPvP] Arenas: ... instances across ... templates
+[ApexPvP] Kits: ... loaded kits
+[ApexPvP] Citizens: ENABLED
+[ApexPvP] Vault: HOOKED
+[ApexPvP] FAWE: HOOKED
+```
+
+If you see `Citizens: DISABLED` or the plugin fails to enable, install Citizens and restart.
+
+### Step 6 — Verify
+
+| Check | Expected result |
 | :--- | :--- |
-| Open the player hub | `/duels` |
-| Challenge a player | `/duel <player>` |
-| Wager items in escrow | `/duel <player> item` |
-| Open ranked matchmaking | `/ranked` |
-| Open the party menu | `/party` or `/team` |
-| Join FFA matchmaking | `/ffa` |
-| Practice against bots | `/practice` |
-| Spectate a live match | `/spec` |
-| Customise a kit hotbar | `/kiteditor <kit>` |
-| Open the admin editor | `/apex editor` |
+| `/duels` | Player hub opens |
+| `/kits` | Kit showcase opens |
+| `/apex editor` | Admin editor opens (requires admin) |
+| `/arena list` | Lists built-in arenas |
+
+If any of these fail, see [Troubleshooting & FAQ](#troubleshooting--faq).
 
 ---
 
-## Game Modes & How to Use
+## First-Time Setup Walkthrough
 
-### Player Hub — `/duels`
+Follow these steps once, in order. This gives you a clean, production-ready setup.
 
-`/duels` opens a 36-slot dashboard that links to every player-facing feature:
+### 1. Set your lobby / return spawn
+
+ApexPvP sends players back to a lobby after matches when `teleport-to-lobby` is enabled per arena. Set a lobby spawn with your lobby plugin or Essentials:
+
+```text
+/setspawn
+```
+
+(Exact command depends on your lobby/economy plugin.)
+
+### 2. Confirm your economy works
+
+```text
+/balance
+```
+
+If this fails, Vault is not connected to an economy plugin. Fix that first, because entry fees, rewards, betting, and rankups all depend on it.
+
+### 3. Check the built-in arenas
+
+```text
+/arena list
+```
+
+The plugin ships with built-in arena templates: `colosseum`, `temple`, `netherforge`, `cybervoid`, `desertdune`, `frostpeak`, `sumo`.
+
+Built-in arenas use generated platforms. To use a real map, import a schematic (Step 5).
+
+### 4. Create or import an arena
+
+You have two options:
+
+- **Create from scratch** with the guided wizard: `/arena create`
+- **Import a schematic** from the GUI: `/apex editor` → **Manage Arenas** → **Import Arena**
+
+See [Creating an Arena (Wizard)](#creating-an-arena-wizard) and [Importing Schematic Arenas](#importing-schematic-arenas) for the full walkthrough.
+
+### 5. Configure spawn points
+
+After creating/importing an arena, open its detail editor and set:
+
+- Team 1–4 spawns
+- Spectator spawn
+- FFA spawn
+
+You can set these in the GUI, or with:
+
+```text
+/arena setspawn <template> <a|b|c|d|spec|ffa>
+```
+
+### 6. Customise your kits
+
+Open the admin kit editor:
+
+```text
+/kits editor
+```
+
+Pick a kit to see its **Kit Settings** screen (rules), then **Edit Kit Globally** to change its items and layout.
+
+Player-facing hotbar layouts are separate — see [Kits & Editors](#kits--editors).
+
+### 7. Test everything
+
+1. `/duels` → start a casual duel against a friend or a practice bot.
+2. `/ranked` → queue for a ranked match.
+3. `/ffa` → join a free-for-all.
+4. `/spec` → spectate a live match.
+5. `/kiteditor` → rearrange your hotbar.
+
+If all five work, the server is fully configured.
+
+---
+
+## Player Guide
+
+### The Player Hub — `/duels`
+
+`/duels` opens a 36-slot dashboard linking to every player-facing feature:
 
 - Matchmaking shortcuts (solo and team)
 - Your ELO, rank, streak, win rate, and total record
@@ -147,10 +368,9 @@ Built for **Paper 26.3** · Java 25 · Citizens required for practice bots.
 
 **Progression**
 
-- 18 ranks across 6 tiers × 3 sub-ranks:
-  - Copper → Iron → Gold → Diamond → Emerald → Netherite
+- 18 ranks across 6 tiers × 3 sub-ranks: Copper → Iron → Gold → Diamond → Emerald → Netherite
 - Default starting ELO: **800**
-- K-factor: **32** (or dynamic K by match count when `dynamic-k-factor: true`)
+- K-factor: **32**, or dynamic K by match count when `dynamic-k-factor: true`
 - Win rewards and entry fees are configurable
 - Automatic promotion when ELO crosses a threshold
 - If `require-rankup-fee: true`, promotion waits for a manual `/rankup`, which charges `rankup-cost` (default **250**)
@@ -171,18 +391,11 @@ Built for **Paper 26.3** · Java 25 · Citizens required for practice bots.
 /party ffa [kit]            → kit picker → map picker → all-vs-all
 ```
 
-The party GUI is a **54-slot roster** with space for 21 member heads, plus:
+The party GUI is a **54-slot roster** with space for 21 member heads plus split-scrimmage, party FFA, invite, leave, and disband controls.
 
-- Party split scrimmage
-- Party FFA
-- Invite player
-- Leave / disband
-
-`/team split` and `/team ffa` use the same **kit → map** flow, including a random map option, instead of silently picking the first kit. Only the party leader can start matches.
+`/team split` and `/team ffa` use the same **kit → map** flow, including a random map option. Only the party leader can start matches.
 
 ### Free-For-All (FFA)
-
-`/ffa` opens the **Free-For-All Matchmaking** GUI, laid out like the ranked and practice hubs:
 
 ```text
 /ffa                        → FFA hub GUI
@@ -199,15 +412,13 @@ The party GUI is a **54-slot roster** with space for 21 member heads, plus:
 2. **Party FFA (2–16 Players)** → kit picker → map picker → match
 3. **Leave FFA Queue** appears in the hub while you are waiting
 
-- Default queue size: **4**
+- Default solo queue size: **4**
 - Party FFA supports **2–16** players
 - Players spawn radially around the arena perimeter
 - Entry fees are refunded if the match cannot start
 - `ffa.enabled: false` disables `/ffa` and party FFA
 
-### Practice Bots — Solo & Team
-
-`/practice` opens the **Practice Bot Arena** GUI, laid out like the ranked hub:
+### Practice Bots
 
 ```text
 /practice                   → practice hub GUI
@@ -232,18 +443,13 @@ Flow:
 
 Each difficulty card shows its CPS range, reach, and heal threshold.
 
-**Solo Practice**
-- 1 player vs 1 Citizens bot
-- Runs in a normal arena instance with full kit and safe-zone rules
+**Solo Practice** — 1 player vs 1 Citizens bot in a normal arena instance with full kit and safe-zone rules.
 
-**Team Practice**
-- Party of **2–4** players, leader-only start
-- Opponent team gets **4 bots** for a 2–3 player party and **5 bots** for a full 4-player party
-- Bots spawn in a ring around the enemy spawn
-- Each bot retargets the **nearest living party member** instead of tunnelling one player
-- Practice fees are charged per member, all-or-nothing, with refunds if a withdrawal fails
+**Team Practice** — a party of **2–4** players (leader-only start). The opponent team gets **4 bots** for a 2–3 player party and **5 bots** for a full 4-player party. Bots spawn in a ring around the enemy spawn and retarget the **nearest living party member** instead of tunnelling one player. Practice fees are charged per member, all-or-nothing, with refunds if a withdrawal fails.
 
-### Live Spectating & Betting
+> Practice requires **Citizens**. Without it, the Practice module is unavailable.
+
+### Spectating & Betting
 
 ```text
 /spec                 → browse live matches
@@ -254,10 +460,7 @@ Each difficulty card shows its CPS range, reach, and heal threshold.
 Flow:
 
 1. `/spec` opens **LiveMatchesGUI**, a paginated list of matches in PREPARING, COUNTDOWN, or ACTIVE.
-2. Selecting a match opens **SpectateMatchGUI**:
-   - Kit, map, state, format, and spectator pool
-   - Per-participant player heads
-   - Spectate / leave toggle
+2. Selecting a match opens **SpectateMatchGUI**: kit, map, state, format, spectator pool, and per-participant player heads.
 3. Clicking a participant during PREPARING or COUNTDOWN opens **SpectateBetGUI**:
    - Presets: **10 / 25 / 50 / 100 / 250 / 500 / 1000**
    - Shows balance, minimum stake, and maximum stake
@@ -286,7 +489,7 @@ Flow:
 /kits editor
 ```
 
-Choosing a kit now opens the **Kit Settings** screen first, with every toggle in one place:
+Choosing a kit opens the **Kit Settings** screen first, with every toggle in one place:
 
 - Allow Building
 - Allow Block Breaking
@@ -302,7 +505,7 @@ Choosing a kit now opens the **Kit Settings** screen first, with every toggle in
 - Ender Pearl Cooldown
 - Golden Apple Cooldown
 
-Toggles save instantly to `kits.yml` and apply globally to every queue, duel, party match, and practice bot using that kit. **Edit Kit Globally** opens the item/layout editor; **Reset Rules** restores the safe defaults.
+Toggles save instantly to `kits.yml` and apply globally to every queue, duel, party match, and practice bot using that kit. **Edit Kit Globally** opens the item/layout editor; **Reset Rules** restores safe defaults; **Delete Kit** removes the kit after a confirmation screen (the last remaining kit is protected).
 
 **Player hotbar editor**
 
@@ -315,7 +518,7 @@ Toggles save instantly to `kits.yml` and apply globally to every queue, duel, pa
 - Does **not** change the global kit
 - All item-extraction paths (number keys, drops, offhand, drag, double-click) are blocked
 - The **Kit Layout Editor** button in `/duels` opens this same personal picker
-- Admin permissions do **not** redirect this flow into the admin kit editor; global editing stays under `/kits editor` or `/apex editor`
+- Admin permissions do **not** redirect this flow into the admin editor; global editing stays under `/kits editor` or `/apex editor`
 
 **Admin kit editor**
 
@@ -327,6 +530,9 @@ Toggles save instantly to `kits.yml` and apply globally to every queue, duel, pa
 - Free two-way item transfer between player inventory and kit slots
 - Snapshot, clear, and icon controls
 - Held item is used as the icon when available; otherwise the editor prompts for one
+- **Delete Kit** button (slot 43) opens a confirmation screen before removing the kit
+- The last remaining kit cannot be deleted, preventing an empty kit list
+- **`/kits clone`** duplicates a kit including its layout, armor, offhand, icon, effects, and rules
 
 **Kit commands**
 
@@ -334,6 +540,7 @@ Toggles save instantly to `kits.yml` and apply globally to every queue, duel, pa
 /kits                    → kit showcase GUI
 /kits list
 /kits create <id> [name]
+/kits clone <source> <newId> [name]   → duplicate a kit and its layout
 /kits set <id>           → save held inventory as the kit
 /kits seticon <id>       → set icon (held item or prompt)
 /kits delete <id>
@@ -341,133 +548,20 @@ Toggles save instantly to `kits.yml` and apply globally to every queue, duel, pa
 /kits editor [id]        → global admin editor
 ```
 
-### Arenas & Safe Zones
-
-**Arena templates** shipped: `colosseum`, `temple`, `netherforge`, `cybervoid`, `desertdune`, `frostpeak`, `sumo`.
-
-**Admin commands**
+### Stats & Leaderboards
 
 ```text
-/arena list
-/arena create                     → start the guided arena wizard
-/arena wizard                     → alias for the guided wizard
-/arena wand                       → receive the blaze-rod selection wand
-/arena create <id> [displayName] [radius]   → legacy one-shot creation
-/arena import <file> <id> [displayName]
-/arena tp <template> [instanceIndex]
-/arena setspawn <template> <a|b|c|d|spec|ffa>
-/arena toggle <template>
-/arena seticon <template> [material]
-/arena prebuilt [enable|disable|toggle|status]
-/arena reload
+/stats [player]                 → ELO, rank, per-kit stats
+/top [elo|wins|streak|<kit>]    → top-10 leaderboards
 ```
 
-**Admin arena manager**
+Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate saves are avoided with dirty tracking.
 
-Open `/apex editor` → **Manage Arenas** (or `/arena list`). The 54-slot manager keeps a consistent bottom toolbar:
+---
 
-| Slot | Button | Action |
-| :--- | :--- | :--- |
-| 45 | **Back** | Return to the admin hub |
-| 47 | **Prebuilt Arenas** | Enable/disable every built-in arena at once |
-| 48 | **Import Arena** | Open the schematic browser |
-| 49 | **Create New Arena** | Start the guided creation wizard |
-| 50 | **Delete Arena** | Enter delete mode |
-| 51 | **Reload** | Reload `arenas.yml` and refresh instances |
+## Admin Guide
 
-Arena tiles keep their map icon and status glow. Left-click opens the detail editor; right-click quick-toggles enabled/maintenance.
-
-**Deleting an arena permanently**
-
-Click **Delete Arena** to switch the whole menu into delete mode (red border). Then **Shift-Click** an arena tile to remove it permanently:
-
-- Works for both **prebuilt** and **imported** arenas.
-- Removes the template from `arenas.yml`, releases its instances and chunk tickets, and updates the manager immediately.
-- Imported **schematic files are kept** on disk, so you can re-import them later.
-- Deleting a prebuilt arena is persistent; it will not reappear after a restart.
-- Click **Exit Delete Mode** (slot 50) to return without deleting anything.
-
-**Guided arena creation**
-
-Run `/arena create` (no arguments) or `/arena wizard`, or click **+ Create New Arena** in the admin arena list. The wizard walks you through:
-
-1. **Area** — use the blaze-rod wand (left-click corner 1, right-click corner 2), an existing WorldEdit selection, or type `x1 y1 z1 x2 y2 z2`, then type `confirm`.
-2. **Team 1 spawn** — stand at the location and type `here` (or shift-right-click with the wand, or type `x y z`).
-3. **Team 2 spawn** — same process.
-4. **Team 3 spawn** — same process.
-5. **Team 4 spawn** — same process.
-6. **Spectator spawn** — same process.
-7. **Name** — type the arena display name. The arena is created immediately and the detail editor opens.
-
-Type `skip` at a spawn step to use the arena centre, or `cancel` at any time to abort without saving. The final detail editor exposes every arena toggle: building, block breaking, hunger, mob spawning, natural regeneration, fall damage, regeneration, post-match return, map icon, allowed modes, and all six spawn points. Allowed modes open their own kit-toggle page, and match/safe-zone values open their own settings page.
-
-**Per-arena match & safe-zone settings**
-
-Every arena has its own **Match & Safe Zone** page inside the detail editor. These values override the global `config.yml` defaults for that arena only:
-
-| Setting | Cycle values |
-| :--- | :--- |
-| **Safe Zone** | On / Off |
-| **Match Duration** | 2m → 5m → 10m → 15m → 20m → 30m |
-| **Border Shrink Delay** | 30s → 60s → 90s → 120s → 180s → 240s → 300s → 600s |
-| **Shrink Duration** | 15s → 30s → 45s → 60s → 90s → 120s → 180s |
-| **Min Safe Radius** | 2 → 4 → 6 → 8 → 10 → 12 → 16 → 20 blocks |
-| **Outside Damage** | 0.5 → 1 → 2 → 3 → 4 → 5 → 8 → 10 ❤/sec |
-
-Click a setting to cycle it; **Reset Match Settings** restores the engine defaults. The page is reached from the **Match & Safe Zone** comparator in the main arena editor.
-
-**Per-arena allowed game modes**
-
-The **Allowed Game Modes** book in the main arena editor opens a dedicated kit list instead of cycling a hard-coded preset:
-
-- Every kit from `kits.yml` appears as its own tile with the kit's real icon.
-- Each tile is a toggle: click to **enable** or **disable** that mode for this arena only.
-- Enabled kits glow; disabled kits keep their icon and show a red status line.
-- **Allow All Modes** (lime dye) clears the restriction and allows every kit.
-- **Back** returns to the arena editor.
-- The arena editor tile summarises the current state as `ALL MODES ALLOWED`, `NO MODES ALLOWED`, or the enabled kit ids.
-
-If every kit is disabled, the arena stores a `__none__` marker so it stays locked instead of silently reverting to "all modes allowed". An empty list always means **all modes allowed**.
-
-**Importing schematic arenas (GUI)**
-
-The admin arena list has a separate **⇩ Import Arena** button next to **+ Create New Arena**. It opens a schematic browser that scans both `plugins/ApexPvP/maps/` and `plugins/ApexPvP/schematics/`:
-
-- The list shows every `.schem` / `.schematic` file with folder, size, dimensions, height, and which arena currently uses it.
-- Left-click a file to open its action screen: **Import as New Arena**, **Re-read File Info**, **Delete Schematic File**, and **Back**.
-- **Import** closes the GUI and prompts for an arena display name in chat. A unique id is generated automatically, the template is created, and the arena detail editor opens for spawns and feature toggles.
-- **Delete** is blocked while any arena references the file and requires **Shift-Click** to confirm.
-- **Reload Files** in the list rescans the folders after you copy in a new schematic.
-- Type `cancel` during the name prompt to abort. Starting the creation wizard automatically cancels a pending import prompt, and vice versa.
-
-The command form is still available for scripting:
-
-```text
-/arena import <file> <id> [displayName]
-```
-
-**Grid instancing**
-
-- Arena origin: `X = templateId × arenas.grid-spacing`, `Z = instanceIndex × grid-spacing`
-- Default spacing: **1000** blocks
-- Idle instances are auto-scaled and cleaned up
-- `/arena tp <template> [instanceIndex]` lets admins inspect a specific instance
-
-**Rollback & regeneration**
-
-- Block changes are tracked and rolled back on cleanup (`blocks-per-tick` budget)
-- `regeneration: false` releases an arena without restoring blocks
-- `teleport-to-lobby` sends players back to the configured lobby spawn
-
-**Safe zone**
-
-- World border shrinks after `shrink-delay-seconds`
-- Contracts to `minimum-radius` over `shrink-duration-seconds`
-- Players outside take `damage-per-second`
-- `max-match-duration-seconds` forces a draw to prevent stalling
-- Each arena can override every value from **Match & Safe Zone** in its detail editor; unconfigured arenas inherit the global `config.yml` defaults
-
-### Admin In-Game Editor
+### Admin Editor
 
 ```text
 /apex editor
@@ -494,16 +588,133 @@ The main editor menu is arranged as:
 | 15 | **Plugin Migration Tool** — scan for legacy plugin data |
 | 22 | **Hot Reload Plugin** — re-read `config.yml`, `kits.yml`, `messages.yml`, and `arenas.yml` |
 
-Every edit is written back to YAML immediately; no manual file editing is required. Imported arenas, kit toggles, map icons, spawns, rules, and per-arena match settings all survive a server restart. Arena ids are never stripped on startup, so imported or renamed arenas (including names that match old built-in ids) are preserved.
+Every edit is written back to YAML immediately; no manual file editing is required. Imported arenas, kit toggles, map icons, spawns, rules, and per-arena match settings all survive a restart. Arena ids are never stripped on startup, so imported or renamed arenas are preserved.
 
-### Stats & Leaderboards
+### Arena Manager
+
+Open `/apex editor` → **Manage Arenas** (or `/arena list`). The 54-slot manager keeps a consistent bottom toolbar:
+
+| Slot | Button | Action |
+| :--- | :--- | :--- |
+| 45 | **Back** | Return to the admin hub |
+| 47 | **Prebuilt Arenas** | Enable/disable every built-in arena at once |
+| 48 | **Import Arena** | Open the schematic browser |
+| 49 | **Create New Arena** | Start the guided creation wizard |
+| 50 | **Delete Arena** | Enter delete mode |
+| 51 | **Reload** | Reload `arenas.yml` and refresh instances |
+
+Arena tiles keep their map icon and status glow. Left-click opens the detail editor; right-click quick-toggles enabled/maintenance.
+
+**Deleting an arena permanently**
+
+Click **Delete Arena** to switch the menu into delete mode (red border). Then **Shift-Click** an arena tile to remove it permanently:
+
+- Works for both **prebuilt** and **imported** arenas.
+- Removes the template from `arenas.yml`, releases its instances and chunk tickets, and updates the manager immediately.
+- Imported **schematic files are kept** on disk, so you can re-import them later.
+- Deleting a prebuilt arena is persistent; it will not reappear after a restart.
+- Click **Exit Delete Mode** (slot 50) to return without deleting anything.
+
+### Creating an Arena (Wizard)
+
+Run `/arena create` (no arguments), `/arena wizard`, or click **+ Create New Arena** in the admin arena list. The wizard walks you through:
+
+1. **Area** — use the blaze-rod wand (left-click corner 1, right-click corner 2), an existing WorldEdit selection, or type `x1 y1 z1 x2 y2 z2`, then type `confirm`.
+2. **Team 1 spawn** — stand at the location and type `here` (or shift-right-click with the wand, or type `x y z`).
+3. **Team 2 spawn** — same process.
+4. **Team 3 spawn** — same process.
+5. **Team 4 spawn** — same process.
+6. **Spectator spawn** — same process.
+7. **Name** — type the arena display name. The arena is created immediately and the detail editor opens.
+
+Type `skip` at a spawn step to use the arena centre, or `cancel` at any time to abort without saving. The final detail editor exposes every arena toggle, spawn point, map icon, allowed modes, and match/safe-zone settings.
+
+### Importing Schematic Arenas
+
+The admin arena list has a separate **⇩ Import Arena** button next to **+ Create New Arena**. It opens a schematic browser that scans both `plugins/ApexPvP/maps/` and `plugins/ApexPvP/schematics/`:
+
+- The list shows every `.schem` / `.schematic` file with folder, size, dimensions, height, and which arena currently uses it.
+- Left-click a file to open its action screen: **Import as New Arena**, **Re-read File Info**, **Delete Schematic File**, and **Back**.
+- **Import** closes the GUI and prompts for an arena display name in chat. A unique id is generated automatically, the template is created, and the arena detail editor opens for spawns and feature toggles.
+- **Delete** is blocked while any arena references the file and requires **Shift-Click** to confirm.
+- **Reload Files** in the list rescans the folders after you copy in a new schematic.
+- Type `cancel` during the name prompt to abort. Starting the creation wizard automatically cancels a pending import prompt, and vice versa.
+
+The command form is still available for scripting:
 
 ```text
-/stats [player]                 → ELO, rank, per-kit stats
-/top [elo|wins|streak|<kit>]    → top-10 leaderboards
+/arena import <file> <id> [displayName]
 ```
 
-Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate saves are avoided with dirty tracking.
+> **Requires WorldEdit / FastAsyncWorldEdit.** Schematic files belong in `plugins/ApexPvP/maps/` or `plugins/ApexPvP/schematics/`.
+
+### Clean Imports — No Hidden Bedrock
+
+Imported maps are pasted into a dedicated void world. Before every paste the plugin **clears the entire arena cell** (including a buffer below and above the map), so stale blocks from a previous platform build — most commonly the built-in **bedrock sub-floor** — can no longer remain underneath an imported arena and ruin its look.
+
+- `arenas.default-platform.clear-before-paste: true` (default) wipes the cell before pasting.
+- If a schematic is configured but **fails to paste**, the plugin no longer dumps the built-in bedrock platform on top of it; it logs a warning and leaves the cell clear. Set `arenas.schematic.fallback-to-default-platform: true` if you want the old fallback.
+- The built-in platform's 3-layer bedrock foundation is configurable via `arenas.default-platform.bedrock-foundation` (set it to `false` for a clean themed underside with no visible bedrock).
+- Fix an arena that already has leftover blocks **without restarting**:
+
+```text
+/arena rebuild <template>     → clear & re-paste one arena
+/arena rebuild all            → rebuild every arena instance
+```
+
+`/arena rebuild` skips arenas that are currently in use or regenerating.
+
+### Per-Arena Settings
+
+Every arena has its own **Match & Safe Zone** page inside the detail editor. These values override the global `config.yml` defaults for that arena only:
+
+| Setting | Cycle values |
+| :--- | :--- |
+| **Safe Zone** | On / Off |
+| **Match Duration** | 2m → 5m → 10m → 15m → 20m → 30m |
+| **Border Shrink Delay** | 30s → 60s → 90s → 120s → 180s → 240s → 300s → 600s |
+| **Shrink Duration** | 15s → 30s → 45s → 60s → 90s → 120s → 180s |
+| **Min Safe Radius** | 2 → 4 → 6 → 8 → 10 → 12 → 16 → 20 blocks |
+| **Outside Damage** | 0.5 → 1 → 2 → 3 → 4 → 5 → 8 → 10 ❤/sec |
+
+Click a setting to cycle it; **Reset Match Settings** restores engine defaults. The page is reached from the **Match & Safe Zone** comparator in the main arena editor.
+
+**Per-arena allowed game modes**
+
+The **Allowed Game Modes** book in the main arena editor opens a dedicated kit list:
+
+- Every kit from `kits.yml` appears as its own tile with the kit's real icon.
+- Each tile is a toggle: click to **enable** or **disable** that mode for this arena only.
+- Enabled kits glow; disabled kits keep their icon and show a red status line.
+- **Allow All Modes** (lime dye) clears the restriction and allows every kit.
+- **Back** returns to the arena editor.
+- The arena editor tile summarises the state as `ALL MODES ALLOWED`, `NO MODES ALLOWED`, or the enabled kit ids.
+
+If every kit is disabled, the arena stores a `__none__` marker so it stays locked instead of silently reverting to "all modes allowed". An empty list always means **all modes allowed**.
+
+### Kit Management
+
+**Clone a kit (including its whole layout)**
+
+```text
+/kit clone <source> <newId> [displayName]
+```
+
+Copies the source kit's hotbar layout, armor, offhand, icon, potion effects, and rules. The clone is saved to `kits.yml` immediately.
+
+**Delete a kit**
+
+- From the **Kit Settings** screen: click **Delete Kit** (slot 43) → **Confirm Delete**.
+- From the command line: `/kit delete <id>`.
+- The **last remaining kit cannot be deleted**, so the server always has at least one kit.
+
+**Edit a kit's global items**
+
+```text
+/kits editor → pick kit → Edit Kit Globally
+```
+
+Use the editor to move items between your inventory and the kit slots, then save. This changes the kit for **every** player.
 
 ---
 
@@ -552,7 +763,26 @@ Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate sa
 | `/apex leave` | `apexpvp.admin`/player | Forfeit match |
 | `/apex reload` | `apexpvp.reload` | Reload configs, kits, arenas, queue |
 | `/arena <...>` | `apexpvp.arena.admin` | Arena commands |
-| `/kits create\|set\|seticon\|delete\|give\|editor` | `apexpvp.kit.admin` | Kit admin |
+| `/arena rebuild <template\|all>` | `apexpvp.arena.admin` | Clear and re-paste arena cells |
+| `/kits create\|clone\|set\|seticon\|delete\|give\|editor` | `apexpvp.kit.admin` | Kit administration |
+
+**Arena admin commands**
+
+```text
+/arena list
+/arena create                     → start the guided arena wizard
+/arena wizard                     → alias for the guided wizard
+/arena wand                       → receive the blaze-rod selection wand
+/arena create <id> [displayName] [radius]   → legacy one-shot creation
+/arena import <file> <id> [displayName]
+/arena tp <template> [instanceIndex]
+/arena setspawn <template> <a|b|c|d|spec|ffa>
+/arena toggle <template>
+/arena seticon <template> [material]
+/arena prebuilt [enable|disable|toggle|status]
+/arena reload
+/arena rebuild <template|all>
+```
 
 ---
 
@@ -578,11 +808,15 @@ Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate sa
 | `apexpvp.reload` | op | `/apex reload` |
 | `apexpvp.admin` | op | Master admin; includes the admin children above |
 
+> OPs receive `apexpvp.admin` automatically. With a permissions plugin, grant `apexpvp.admin` to your staff group.
+
 ---
 
 ## Configuration Reference
 
 `plugins/ApexPvP/config.yml`
+
+Most servers can keep the defaults. Use the in-game editors to change kits and arenas; edit `config.yml` only for engine-wide behaviour.
 
 ### Storage
 
@@ -653,6 +887,9 @@ Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate sa
 | `arenas.world-name` | `apex_arenas` | Void arena world |
 | `arenas.grid-spacing` | `1000` | Instance grid spacing |
 | `arenas.rollback.blocks-per-tick` | `250` | Rollback budget |
+| `arenas.default-platform.bedrock-foundation` | `true` | 3-layer bedrock sub-floor under built-in platforms (`false` = clean themed underside) |
+| `arenas.default-platform.clear-before-paste` | `true` | Wipe the arena cell before pasting an imported schematic |
+| `arenas.schematic.fallback-to-default-platform` | `false` | Build the default platform when a schematic paste fails |
 | `arenas.scaling.auto-scale-enabled` | `true` | Auto-create instances |
 | `arenas.scaling.max-instances-per-template` | `25` | Instance cap |
 | `arenas.scaling.idle-cleanup-timeout-minutes` | `15` | Idle cleanup |
@@ -673,11 +910,22 @@ Profiles are cached, saved asynchronously, and flushed on shutdown. Duplicate sa
 | `proxy.velocity-support` | `false` | Enable Velocity heartbeat |
 | `proxy.server-id` | `pvp-node-01` | Reported server id |
 
+### Example: clean imported arenas, no visible bedrock
+
+```yaml
+arenas:
+  default-platform:
+    bedrock-foundation: false      # clean themed underside for built-in platforms
+    clear-before-paste: true       # wipe the cell before pasting imports
+  schematic:
+    fallback-to-default-platform: false   # never drop a bedrock platform on a failed import
+```
+
 ---
 
 ## Database & Storage
 
-Tables created automatically:
+ApexPvP creates its tables automatically. No manual SQL is required.
 
 | Table | Purpose |
 | :--- | :--- |
@@ -690,9 +938,19 @@ Tables created automatically:
 - Profiles load asynchronously on login and save asynchronously.
 - Dirty profiles are flushed on shutdown and every 5 minutes.
 
+**Switching to MySQL / MariaDB / PostgreSQL**
+
+1. Create an empty database and user.
+2. Set `storage.type` and fill in `storage.remote.*` in `config.yml`.
+3. Restart the server.
+
+Your SQLite file is not migrated automatically; start fresh or import the data yourself.
+
 ---
 
 ## Building from Source
+
+Requirements: **JDK 25** and the Gradle wrapper (included).
 
 ```bash
 ./gradlew --offline check        # compile + full test suite
@@ -707,24 +965,48 @@ apex-core/build/libs/apex-core-1.0.0-SNAPSHOT.jar
 
 Deploy that jar as `plugins/ApexPvP.jar` (or any single plugin jar name) and restart.
 
+**Velocity proxy jar (optional)**
+
+```bash
+./gradlew --offline :apex-velocity:shadowJar
+```
+
+Then place the resulting `apex-velocity` jar on your Velocity proxy.
+
 ---
 
-## Troubleshooting
+## Troubleshooting & FAQ
 
 | Symptom | Fix |
 | :--- | :--- |
-| Practice module disabled | Install **Citizens 2** and restart. |
-| Economy commands do nothing | Install **Vault** and an economy plugin. |
+| Plugin fails to enable / `Citizens: DISABLED` | Install **Citizens 2** in `plugins/` and restart. Citizens is a hard dependency. |
+| `UnsupportedClassVersionError` | You are running Java older than 25. Install **Java 25** and start the server with it. |
+| Economy commands do nothing | Install **Vault** and a Vault-compatible economy plugin. |
 | Arena creation fails | Install **WorldEdit/FastAsyncWorldEdit** and make a valid selection. |
-| Players stuck after a match | Check the console for rollback errors; `/apex reload`, then restart. |
+| Import says file not found | Put the `.schem`/`.schematic` in `plugins/ApexPvP/maps/` or `plugins/ApexPvP/schematics/`, then click **Reload Files**. |
+| Bedrock visible under an imported arena | Run `/arena rebuild <template>`. New imports are auto-cleaned; set `arenas.default-platform.clear-before-paste: true`. |
+| An imported arena is empty after a failed paste | The schematic could not be read. Fix the file, then run `/arena rebuild <template>`. Check the console warning. |
+| Players stuck after a match | Check the console for rollback errors; run `/apex reload`, then restart. |
 | Bets rejected | Check `duels.betting.enabled`, `min-stake`, `max-stake`, and the player's balance. |
 | Rank promotion not happening | If `require-rankup-fee: true`, the player must run `/rankup` and pay `rankup-cost`. |
-| Profile load kicks | Raise `profile.load-timeout-seconds` on busy SQLite servers. |
-| Port already in use | Another server is bound to 25565; run Paper with `--port <port>`. |
+| Profile load kicks on login | Raise `profile.load-timeout-seconds` on busy SQLite servers. |
+| Port already in use | Another server is bound to that port; run Paper with `--port <port>`. |
+| `/kits editor` opens the layout editor instead of settings | Use `/kits editor` from the kit showcase and pick a kit; the settings screen opens first. Personal layouts are `/kiteditor`. |
+
+**Useful diagnostics**
+
+```text
+/apex reload        → re-read configs, kits, arenas
+/arena list         → confirm templates and instances loaded
+/arena rebuild all  → regenerate every arena cell
+```
 
 ---
 
 ## License
 
 Released under the **MIT License** — see [`LICENSE`](LICENSE).
-# ApexPVP
+
+---
+
+<p align="center"><strong>ApexPvP</strong> — built for competitive Paper servers.</p>
