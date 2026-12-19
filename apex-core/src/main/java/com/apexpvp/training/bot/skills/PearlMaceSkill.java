@@ -24,8 +24,20 @@ public final class PearlMaceSkill implements CombatSkill {
 
     @Override
     public boolean canExecute(@NotNull BotContext ctx) {
-        return ctx.hasPearl() && ctx.hasMace() && !ctx.hasWindCharge()
-                && ctx.dist() >= 2.5 && ctx.dist() <= 14.0;
+        if (!ctx.hasPearl() || !ctx.hasMace()) {
+            return false;
+        }
+        if (!ctx.runtime().canThrowAggressivePearl()) {
+            return false;
+        }
+        if (ctx.botHealth() < 12.0 && !ctx.runtime().hasOffhandTotem()) {
+            return false;
+        }
+        boolean windReady = ctx.hasWindCharge() && !ctx.runtime().isWindChargeOnCooldown();
+        if (windReady) {
+            return false;
+        }
+        return ctx.dist() >= 4.5 && ctx.dist() <= 14.0;
     }
 
     @Override
@@ -48,7 +60,7 @@ public final class PearlMaceSkill implements CombatSkill {
             }
             Location aim = target.getLocation().clone().add(0.0, 1.8, 0.0);
             runtime.setAimPoint(aim);
-            if (runtime.throwPearlAt(aim)) {
+            if (runtime.throwPearlAt(aim, HybridCombatRuntime.PearlIntent.PEARL_MACE)) {
                 throwTick = ctx.tick();
                 runtime.setModuleState("THROW_PEARL_UP");
             }

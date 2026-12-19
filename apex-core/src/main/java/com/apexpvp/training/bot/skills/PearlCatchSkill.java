@@ -87,7 +87,7 @@ public final class PearlCatchSkill implements CombatSkill {
                 // Counter-pearl toward the opponent's landing / follow-up point.
                 Location aim = target.getLocation().clone()
                         .add(0.0, target.getHeight() * 0.5, 0.0);
-                runtime.throwPearlAt(aim);
+                runtime.throwPearlAt(aim, HybridCombatRuntime.PearlIntent.PEARL_CATCH);
                 runtime.lockHotbar();
                 runtime.setModuleState("COUNTER_PEARL");
                 return;
@@ -121,6 +121,10 @@ public final class PearlCatchSkill implements CombatSkill {
         double bestDist = 24.0 * 24.0;
         for (Entity entity : bot.getNearbyEntities(24.0, 24.0, 24.0)) {
             if (!(entity instanceof EnderPearl pearl) || !pearl.isValid() || pearl.isDead()) {
+                continue;
+            }
+            // PEARL_CATCH stays enabled only for an enemy pearl actively in the air.
+            if (pearl.isOnGround()) {
                 continue;
             }
             try {

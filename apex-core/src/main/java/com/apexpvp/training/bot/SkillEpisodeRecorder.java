@@ -21,9 +21,13 @@ public final class SkillEpisodeRecorder {
 
     public static final String HEADER = "kit,tier,bucket,state_features,chosen_skill,"
             + "valid_mask,reward,damage_dealt,damage_taken,shield_break_bonus,"
-            + "mace_smash_bonus,waste_penalty,ticks";
+            + "mace_smash_bonus,heal_bonus,waste_penalty,ticks";
+
+    /** Hard cap on per-episode waste penalty so one failed macro cannot dominate. */
+    public static final double MAX_WASTE_PENALTY = 4.0;
 
     private static final int QUEUE_CAPACITY = 4096;
+    private static final Object FILE_OPEN_LOCK = new Object();
 
     private final Path path;
     private final ArrayBlockingQueue<String> queue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
@@ -40,15 +44,43 @@ public final class SkillEpisodeRecorder {
 
     /**
      * Episode reward:
-     * {@code damageDealt*1.5 - damageTaken*1.2 + shieldBreakBonus + maceSmashBonus - wastePenalty}.
+     * {@code damageDealt*1.5 - damageTaken*1.2 + shieldBreakBonus + maceSmashBonus
+     * + healBonus - clampedWastePenalty}.
      */
     public static double computeReward(double damageDealt,
                                        double damageTaken,
                                        double shieldBreakBonus,
                                        double maceSmashBonus,
                                        double wastePenalty) {
+        return computeReward(damageDealt, damageTaken, shieldBreakBonus,
+                maceSmashBonus, 0.0, wastePenalty);
+    }
+
+    public static double computeReward(double damageDealt,
+                                       double damageTaken,
+                                       double shieldBreakBonus,
+                                       double maceSmashBonus,
+                                       double healBonus,
+                                       double wastePenalty) {
         return damageDealt * 1.5 - damageTaken * 1.2
-                + shieldBreakBonus + maceSmashBonus - wastePenalty;
+                + shieldBreakBonus + maceSmashBonus + healBonus
+                - clampWaste(wastePenalty);
+    }
+
+    /** Small positive reward per HP actually restored during RETREAT_HEAL. */
+    public static double healBonusForHpGain(double hpGain) {
+        if (!Double.isFinite(hpGain) || hpGain <= 0.0) {
+            return 0.0;
+        }
+        return Math.min(2.0, hpGain * 0.5);
+    }
+
+    /** Clamps waste to a non-negative, bounded per-episode penalty. */
+    public static double clampWaste(double wastePenalty) {
+        if (!Double.isFinite(wastePenalty) || wastePenalty <= 0.0) {
+            return 0.0;
+        }
+        return Math.min(wastePenalty, MAX_WASTE_PENALTY);
     }
 
     /** Enqueues one episode; drops silently when the bounded queue is full. */
@@ -63,6 +95,7 @@ public final class SkillEpisodeRecorder {
                           double damageTaken,
                           double shieldBreakBonus,
                           double maceSmashBonus,
+                          double healBonus,
                           double wastePenalty,
                           int ticks) {
         StringBuilder mask = new StringBuilder();
@@ -76,10 +109,10 @@ public final class SkillEpisodeRecorder {
             mask.append(CombatSkillId.ORDERED[i].name());
         }
         String row = String.format(Locale.ROOT,
-                "%s,%s,%s,%s,%s,%s,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%d",
+                "%s,%s,%s,%s,%s,%s,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d",
                 csv(kit), csv(tier), csv(bucket), csv(stateFeatures), chosenSkill.name(),
                 csv(mask.toString()), reward, damageDealt, damageTaken,
-                shieldBreakBonus, maceSmashBonus, wastePenalty, ticks);
+                shieldBreakBonus, maceSmashBonus, healBonus, wastePenalty, ticks);
         if (!queue.offer(row)) {
             dropped++;
             return false;
@@ -107,17 +140,19 @@ public final class SkillEpisodeRecorder {
     private void runWriter() {
         BufferedWriter out = null;
         try {
-            Path parent = path.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            boolean fresh = !Files.exists(path) || Files.size(path) == 0L;
-            out = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-            if (fresh) {
-                out.write(HEADER);
-                out.newLine();
-                out.flush();
+            synchronized (FILE_OPEN_LOCK) {
+                Path parent = path.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                boolean fresh = !Files.exists(path) || Files.size(path) == 0L;
+                out = Files.newBufferedWriter(path, StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                if (fresh) {
+                    out.write(HEADER);
+                    out.newLine();
+                    out.flush();
+                }
             }
             while (running || !queue.isEmpty()) {
                 String row = queue.poll(250, TimeUnit.MILLISECONDS);

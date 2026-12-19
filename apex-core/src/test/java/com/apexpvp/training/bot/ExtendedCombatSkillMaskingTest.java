@@ -9,6 +9,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
@@ -60,6 +61,12 @@ class ExtendedCombatSkillMaskingTest {
                 when(runtime.tick()).thenReturn(5L);
                 when(runtime.distanceToTarget()).thenAnswer(inv -> dist);
                 when(runtime.currentObservation()).thenReturn(new float[RecorderSchema.OBSERVATION_COUNT]);
+                when(runtime.canThrowDefensivePearl()).thenReturn(true);
+                when(runtime.canThrowAggressivePearl()).thenReturn(true);
+                when(runtime.isWindChargeOnCooldown()).thenReturn(false);
+                when(runtime.hasOffhandTotem()).thenReturn(false);
+                when(runtime.isRetreatingOrHealing()).thenReturn(false);
+                when(runtime.hasLineOfSightToTarget()).thenReturn(true);
                 when(runtime.isTargetGrounded()).thenAnswer(inv -> targetGrounded);
                 when(runtime.targetBlocking()).thenAnswer(inv -> targetBlocking);
                 when(runtime.targetMainHandType()).thenAnswer(inv -> targetMain);
@@ -72,9 +79,12 @@ class ExtendedCombatSkillMaskingTest {
                 when(bot.getWorld()).thenReturn(world);
                 when(bot.getInventory()).thenReturn(inv);
                 when(bot.getFallDistance()).thenReturn(0f);
+                when(bot.getVelocity()).thenReturn(new Vector(0.0, 0.2, 0.0));
                 when(target.getHealth()).thenAnswer(inv -> targetHp);
                 when(target.isBlocking()).thenAnswer(inv -> targetBlocking);
                 when(target.getLocation()).thenReturn(new Location(world, 1, 64, 1));
+                when(target.getHeight()).thenReturn(1.8);
+                when(target.getVelocity()).thenReturn(new Vector(0.2, 0.0, 0.1));
                 when(target.getWorld()).thenReturn(world);
                 when(world.getBlockAt(anyInt(), anyInt(), anyInt())).thenReturn(baseBlock);
                 when(baseBlock.getType()).thenReturn(Material.OBSIDIAN);
@@ -209,7 +219,11 @@ class ExtendedCombatSkillMaskingTest {
         c.mats.add(Material.END_CRYSTAL);
         c.dist(9.0);
         assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
+        c.dist(4.5);
+        assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
         c.dist(4.0);
+        assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
+        c.dist(3.0);
         assertFalse(new PearlFlashComboSkill().canExecute(c.build()));
         c.dist(9.0);
         c.mats.remove(Material.END_CRYSTAL);
@@ -355,6 +369,104 @@ class ExtendedCombatSkillMaskingTest {
         assertTrue(SkillConditions.weaponPriority(Material.TRIDENT, false)
                 > SkillConditions.weaponPriority(Material.MACE, false));
         assertTrue(SkillConditions.weaponPriority(Material.MACE, false) > 0);
+    }
+
+    @Test
+    void safePearlEscapeMasksAboveNineHpAndDuringHundredTickCooldown() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.ENDER_PEARL);
+        c.dist(3.0);
+        c.hp = 9.0;
+        assertTrue(new SafePearlEscapeSkill().canExecute(c.build()));
+        c.hp = 9.5;
+        assertFalse(new SafePearlEscapeSkill().canExecute(c.build()));
+        c.hp = 5.0;
+        c.dist(5.0);
+        assertFalse(new SafePearlEscapeSkill().canExecute(c.build()));
+        c.dist(4.9);
+        assertTrue(new SafePearlEscapeSkill().canExecute(c.build()));
+        when(c.runtime.canThrowDefensivePearl()).thenReturn(false);
+        assertFalse(new SafePearlEscapeSkill().canExecute(c.build()));
+    }
+
+    @Test
+    void pearlFlashComboAllowsHealthyOrTotemAnchorAtFourPointFive() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.ENDER_PEARL);
+        c.mats.add(Material.RESPAWN_ANCHOR);
+        c.mats.add(Material.GLOWSTONE);
+        c.dist(4.5);
+        c.hp = 14.0;
+        assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
+        c.hp = 8.0;
+        assertFalse(new PearlFlashComboSkill().canExecute(c.build()));
+        when(c.runtime.hasOffhandTotem()).thenReturn(true);
+        assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
+        when(c.runtime.hasOffhandTotem()).thenReturn(false);
+        c.hp = 14.0;
+        c.dist(3.9);
+        assertFalse(new PearlFlashComboSkill().canExecute(c.build()));
+        when(c.runtime.isRetreatingOrHealing()).thenReturn(true);
+        assertTrue(new PearlFlashComboSkill().canExecute(c.build()));
+        when(c.runtime.isRetreatingOrHealing()).thenReturn(false);
+    }
+
+    @Test
+    void pearlMaceHonorsFourPointFiveMinAndWindChargeCooldown() {
+        Ctx c = mace();
+        c.mats.add(Material.ENDER_PEARL);
+        c.hp = 14.0;
+        c.dist(4.5);
+        assertTrue(new PearlMaceSkill().canExecute(c.build()));
+        c.dist(4.4);
+        assertFalse(new PearlMaceSkill().canExecute(c.build()));
+        c.dist(6.0);
+        c.mats.add(Material.WIND_CHARGE);
+        assertFalse(new PearlMaceSkill().canExecute(c.build()));
+        when(c.runtime.isWindChargeOnCooldown()).thenReturn(true);
+        assertTrue(new PearlMaceSkill().canExecute(c.build()));
+        c.hp = 7.0;
+        when(c.runtime.isWindChargeOnCooldown()).thenReturn(false);
+        c.mats.remove(Material.WIND_CHARGE);
+        assertFalse(new PearlMaceSkill().canExecute(c.build()));
+        when(c.runtime.hasOffhandTotem()).thenReturn(true);
+        assertTrue(new PearlMaceSkill().canExecute(c.build()));
+    }
+
+    @Test
+    void windLaunchSmashForcesForwardSprintAirSteering() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.WIND_CHARGE);
+        c.mats.add(Material.MACE);
+        c.botGrounded = false;
+        c.dist(4.0);
+        when(c.runtime.throwWindCharge(org.mockito.ArgumentMatchers.anyFloat(), org.mockito.ArgumentMatchers.anyFloat())).thenReturn(true);
+        org.mockito.Mockito.doReturn(true).when(c.runtime).swapToMaterial(Material.WIND_CHARGE);
+        WindLaunchSmashSkill skill = new WindLaunchSmashSkill();
+        BotContext ctx = c.build();
+        skill.start(ctx);
+        skill.tick(ctx);
+        skill.tick(ctx);
+        org.mockito.Mockito.verify(c.runtime).setMovementOverride(1, 0, true, false, false);
+        org.mockito.Mockito.verify(c.runtime, org.mockito.Mockito.atLeastOnce())
+                .setAimPoint(any(Location.class));
+    }
+
+    @Test
+    void windBurstChainForcesForwardSprintAirSteering() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.MACE);
+        c.botGrounded = false;
+        c.dist(4.0);
+        when(c.runtime.lastMaceSmashTick()).thenReturn(2L);
+        when(c.runtime.tick()).thenReturn(5L);
+        WindBurstChainSkill skill = new WindBurstChainSkill();
+        BotContext ctx = c.build();
+        skill.start(ctx);
+        skill.tick(ctx);
+        org.mockito.Mockito.verify(c.runtime).setMovementOverride(1, 0, true, false, false);
+        org.mockito.Mockito.verify(c.runtime, org.mockito.Mockito.atLeastOnce())
+                .setAimPoint(any(Location.class));
     }
 
     @Test

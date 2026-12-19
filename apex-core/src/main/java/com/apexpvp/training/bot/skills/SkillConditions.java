@@ -66,12 +66,20 @@ public final class SkillConditions {
         if (obs == null || obs.length < 58) {
             return "mid_grounded_clear";
         }
-        double dx = obs[0];
-        double dz = obs[2];
+        return bucketFor(obs[0], obs[2], obs[18] > 0.5f, obs[33] > 0.5f);
+    }
+
+    /**
+     * Explicit bucket helper shared with episode logging so the recorded bucket
+     * always matches the rounded state_features stored in the same row.
+     */
+    @NotNull
+    public static String bucketFor(double dx, double dz,
+                                   boolean enemyGround, boolean enemyBlocking) {
         double dist = Math.sqrt(dx * dx + dz * dz);
         String range = dist < 4.0 ? "close" : (dist <= 7.0 ? "mid" : "far");
-        String air = obs[18] > 0.5f ? "grounded" : "airborne";
-        String block = obs[33] > 0.5f ? "blocking" : "clear";
+        String air = enemyGround ? "grounded" : "airborne";
+        String block = enemyBlocking ? "blocking" : "clear";
         return range + "_" + air + "_" + block;
     }
 }

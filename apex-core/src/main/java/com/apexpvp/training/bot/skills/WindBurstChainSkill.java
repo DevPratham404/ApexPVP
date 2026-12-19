@@ -1,6 +1,7 @@
 package com.apexpvp.training.bot.skills;
 
 import com.apexpvp.training.bot.HybridCombatRuntime;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -43,11 +44,23 @@ public final class WindBurstChainSkill implements CombatSkill {
             runtime.swapToMaterial(Material.MACE);
         }
         runtime.lockHotbar();
-        runtime.setAimPoint(target.getLocation().clone()
-                .add(0.0, target.getHeight() * 0.5, 0.0));
-        int forward = dist > 1.1 ? 1 : 0;
-        runtime.setMovementOverride(forward, 0, true, bot.isOnGround() && dist <= 3.2, false);
         boolean descending = bot.getVelocity().getY() <= 0.05 || bot.isOnGround();
+        boolean landed = bot.isOnGround() && bot.getFallDistance() <= 0.05f;
+        double leadTicks = SkillSupport.leadTicks(dist);
+        org.bukkit.util.Vector enemyVel = target.getVelocity();
+        Location predicted = target.getLocation().clone().add(
+                enemyVel.getX() * leadTicks,
+                descending ? 0.2 : target.getHeight() * 0.5,
+                enemyVel.getZ() * leadTicks);
+        runtime.setAimPoint(predicted);
+        if (landed) {
+            runtime.setMovementOverride(dist > 1.2 ? 1 : 0, 0, true, false, false);
+            runtime.setModuleState(dist > 3.5 ? "SHORT_APPROACH" : "LANDED");
+            return;
+        }
+        // Force forward sprint-steering toward the predicted hitbox while
+        // airborne so the chain keeps closing into Mace reach.
+        runtime.setMovementOverride(1, 0, true, false, false);
         if (bot.getFallDistance() > 1.5f && dist <= 3.2 && descending) {
             runtime.setModuleState("CHAIN_SMASH");
             runtime.queueAttack();

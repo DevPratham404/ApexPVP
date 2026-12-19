@@ -25,6 +25,19 @@ class SkillEpisodeRecorderTest {
     }
 
     @Test
+    void wastePenaltyIsCappedAndHealBonusRewardsHpGain() {
+        assertEquals(-SkillEpisodeRecorder.MAX_WASTE_PENALTY,
+                SkillEpisodeRecorder.computeReward(0.0, 0.0, 0.0, 0.0, 51.0), 1e-9);
+        assertEquals(-4.0,
+                SkillEpisodeRecorder.computeReward(0.0, 0.0, 0.0, 0.0, 4.0), 1e-9);
+        assertEquals(1.5,
+                SkillEpisodeRecorder.computeReward(0.0, 0.0, 0.0, 0.0, 1.5, 0.0), 1e-9);
+        assertEquals(1.25, SkillEpisodeRecorder.healBonusForHpGain(2.5), 1e-9);
+        assertEquals(2.0, SkillEpisodeRecorder.healBonusForHpGain(20.0), 1e-9);
+        assertEquals(0.0, SkillEpisodeRecorder.healBonusForHpGain(0.0), 1e-9);
+    }
+
+    @Test
     void recordWritesAsyncRow() throws Exception {
         Path dir = Files.createTempDirectory("skill-episodes-test");
         Path csv = dir.resolve("skill_episodes.csv");
@@ -35,7 +48,7 @@ class SkillEpisodeRecorderTest {
             mask[CombatSkillId.CREATE_SPACE.ordinal()] = true;
             assertTrue(recorder.record("mace", "HT1", "close_grounded_clear",
                     "dx:0;dz:2", CombatSkillId.WIND_LAUNCH_SMASH, mask,
-                    6.85, 4.0, 2.0, 2.0, 1.5, 0.25, 12));
+                    6.85, 4.0, 2.0, 2.0, 1.5, 0.0, 0.25, 12));
         } finally {
             recorder.close();
         }

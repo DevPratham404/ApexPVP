@@ -128,9 +128,11 @@ public final class MaceCombatModule implements KitCombatModule {
             runtime.requestSprint();
             runtime.setModuleState("FALLBACK");
             double dy = target.getLocation().getY() - bot.getLocation().getY();
-            if (dy > 1.5 && runtime.hasMaterial(Material.ENDER_PEARL) && tick >= nextPearlTick) {
+            if (dy > 1.5 && runtime.hasMaterial(Material.ENDER_PEARL) && tick >= nextPearlTick
+                    && runtime.canThrowAggressivePearl()) {
                 if (runtime.swapToMaterial(Material.ENDER_PEARL)) {
-                    runtime.throwPearlAt(target.getLocation().clone().add(0.0, 1.0, 0.0));
+                    runtime.throwPearlAt(target.getLocation().clone().add(0.0, 1.0, 0.0),
+                            HybridCombatRuntime.PearlIntent.PEARL_MACE);
                     nextPearlTick = tick + 80;
                     return false;
                 }

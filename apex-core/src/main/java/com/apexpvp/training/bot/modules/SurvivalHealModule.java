@@ -52,7 +52,7 @@ public final class SurvivalHealModule implements KitCombatModule {
                 runtime.setModuleState("WATER");
                 runtime.suppressAttack();
                 runtime.markRetreating(true, false);
-                retreatMovement(runtime, dist);
+                retreatMovement(runtime, bot, dist);
                 return true;
             }
         }
@@ -63,17 +63,23 @@ public final class SurvivalHealModule implements KitCombatModule {
                 && bot.getActiveItemHand() == EquipmentSlot.HAND
                 && HybridCombatRuntime.isConsumable(active.getType());
         if (consuming) {
+            if (runtime.shouldStopHealingConsume(bot)) {
+                runtime.cancelHealConsume(bot);
+                runtime.setModuleState("HEAL_CANCEL");
+                return true;
+            }
             runtime.lockHotbar();
             runtime.suppressAttack();
             runtime.markRetreating(true, true);
-            retreatMovement(runtime, dist);
+            retreatMovement(runtime, bot, dist);
             runtime.setModuleState("HEAL");
             return true;
         }
 
         double hp = bot.getHealth();
         if (hp <= runtime.tier().healThreshold()
-                && hp < HybridCombatRuntime.maxHealth(bot) - 0.01) {
+                && hp < HybridCombatRuntime.maxHealth(bot) - 0.01
+                && !runtime.isHealThreatened(bot)) {
             Material heal = chooseHeal(runtime);
             if (heal != null) {
                 if (heal == Material.SPLASH_POTION) {
@@ -82,7 +88,7 @@ public final class SurvivalHealModule implements KitCombatModule {
                         runtime.lockHotbar();
                         runtime.suppressAttack();
                         runtime.markRetreating(true, true);
-                        retreatMovement(runtime, dist);
+                        retreatMovement(runtime, bot, dist);
                         runtime.setModuleState("HEAL");
                         return true;
                     }
@@ -91,7 +97,7 @@ public final class SurvivalHealModule implements KitCombatModule {
                     runtime.startUsingMainHand();
                     runtime.suppressAttack();
                     runtime.markRetreating(true, true);
-                    retreatMovement(runtime, dist);
+                    retreatMovement(runtime, bot, dist);
                     runtime.setModuleState("HEAL");
                     return true;
                 }
@@ -99,7 +105,7 @@ public final class SurvivalHealModule implements KitCombatModule {
             // No healing item available: enforce retreat spacing so the bot
             // creates distance instead of walking into the opponent.
             runtime.markRetreating(true, false);
-            retreatMovement(runtime, dist);
+            retreatMovement(runtime, bot, dist);
             runtime.setModuleState("RETREAT");
             return true;
         }
@@ -109,10 +115,12 @@ public final class SurvivalHealModule implements KitCombatModule {
 
     @Nullable
     private Material chooseHeal(@NotNull HybridCombatRuntime runtime) {
-        Material gapple = runtime.findMaterial(type ->
-                type == Material.ENCHANTED_GOLDEN_APPLE || type == Material.GOLDEN_APPLE);
-        if (gapple != null) {
-            return gapple;
+        if (runtime.canReenterGapple()) {
+            Material gapple = runtime.findMaterial(type ->
+                    type == Material.ENCHANTED_GOLDEN_APPLE || type == Material.GOLDEN_APPLE);
+            if (gapple != null) {
+                return gapple;
+            }
         }
         Material soup = runtime.findMaterial(type ->
                 type == Material.MUSHROOM_STEW || type == Material.RABBIT_STEW
@@ -127,9 +135,16 @@ public final class SurvivalHealModule implements KitCombatModule {
         return runtime.findMaterial(type -> type == Material.POTION);
     }
 
-    private void retreatMovement(@NotNull HybridCombatRuntime runtime, double dist) {
+    private void retreatMovement(@NotNull HybridCombatRuntime runtime,
+                                 @NotNull Player bot,
+                                 double dist) {
+        long tick = runtime.tick();
         int forward = dist < 6.5 ? -1 : 0;
-        runtime.setMovementOverride(forward, 0, true, false, false);
+        // Never freeze while healing: strafe with periodic jump-resets and
+        // micro-strafes across the full consume duration.
+        int strafe = ((tick / 6) % 2 == 0) ? 1 : -1;
+        boolean jumpReset = bot.isOnGround() && tick % 12 == 0;
+        runtime.setMovementOverride(forward, strafe, true, jumpReset, false);
     }
 
     private boolean tickShield(@NotNull HybridCombatRuntime runtime,

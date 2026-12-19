@@ -38,16 +38,29 @@ public final class PearlFlashComboSkill implements CombatSkill {
 
     @Override
     public boolean canExecute(@NotNull BotContext ctx) {
-        if (!ctx.hasPearl() || !ctx.hasMeleeWeapon()) {
+        if (!ctx.hasPearl()) {
             return false;
         }
-        boolean explosive = (ctx.hasObsidianLike() && ctx.hasEndCrystal())
-                || (ctx.hasRespawnAnchor() && ctx.hasGlowstone());
-        if (!explosive) {
+        if (!ctx.runtime().canThrowAggressivePearl()) {
+            return false;
+        }
+        boolean crystalSetup = ctx.hasObsidianLike() && ctx.hasEndCrystal();
+        boolean anchorSetup = ctx.hasRespawnAnchor() && ctx.hasGlowstone();
+        if (!crystalSetup && !anchorSetup) {
+            return false;
+        }
+        if (ctx.botHealth() < 12.0 && !ctx.runtime().hasOffhandTotem()) {
             return false;
         }
         double dist = ctx.dist();
-        return dist >= 5.0 && dist <= 18.0;
+        if (dist > 18.0) {
+            return false;
+        }
+        if (dist >= 4.0) {
+            return true;
+        }
+        // Inside 4 blocks only when retreating, behind cover or healing.
+        return !ctx.hasLineOfSight() || ctx.runtime().isRetreatingOrHealing();
     }
 
     @Override
@@ -83,7 +96,11 @@ public final class PearlFlashComboSkill implements CombatSkill {
                 SkillSupport.aimWithLead(runtime, target, SkillSupport.leadTicks(dist), 0.3);
                 if (runtime.swapToMaterial(Material.ENDER_PEARL)) {
                     Location aim = target.getLocation().clone().add(0.0, 0.8, 0.0);
-                    if (runtime.throwPearlAt(aim)) {
+                    HybridCombatRuntime.PearlIntent intent =
+                            ctx.hasObsidianLike() && ctx.hasEndCrystal()
+                                    ? HybridCombatRuntime.PearlIntent.FLASH_CRYSTAL
+                                    : HybridCombatRuntime.PearlIntent.FLASH_ANCHOR;
+                    if (runtime.throwPearlAt(aim, intent)) {
                         throwTick = ctx.tick();
                         phase = 1;
                         phaseTick = ctx.tick();

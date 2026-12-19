@@ -28,11 +28,11 @@ from typing import Any, Iterable, Sequence
 EXPECTED_COLUMNS = [
     "kit", "tier", "bucket", "state_features", "chosen_skill", "valid_mask",
     "reward", "damage_dealt", "damage_taken", "shield_break_bonus",
-    "mace_smash_bonus", "waste_penalty", "ticks",
+    "mace_smash_bonus", "heal_bonus", "waste_penalty", "ticks",
 ]
 NUMERIC_COLUMNS = [
     "reward", "damage_dealt", "damage_taken", "shield_break_bonus",
-    "mace_smash_bonus", "waste_penalty", "ticks",
+    "mace_smash_bonus", "heal_bonus", "waste_penalty", "ticks",
 ]
 SKILLS = [
     # Original 9.
@@ -63,6 +63,7 @@ class Episode:
     damage_taken: float
     shield_break_bonus: float
     mace_smash_bonus: float
+    heal_bonus: float
     waste_penalty: float
     ticks: int
     raw: list[str]
@@ -205,6 +206,7 @@ def _parse_row(columns: list[str], raw: list[str],
         damage_taken=numeric["damage_taken"],
         shield_break_bonus=numeric["shield_break_bonus"],
         mace_smash_bonus=numeric["mace_smash_bonus"],
+        heal_bonus=numeric["heal_bonus"],
         waste_penalty=numeric["waste_penalty"],
         ticks=max(0, int(numeric["ticks"])),
         raw=[cell.strip() for cell in raw],
@@ -523,7 +525,7 @@ def print_tail(episodes: Sequence[Episode], count: int) -> None:
             f"{episode.skill} | reward={episode.reward:.4f} | "
             f"dealt={episode.damage_dealt:.3f} | taken={episode.damage_taken:.3f} | "
             f"shield={episode.shield_break_bonus:.3f} | mace={episode.mace_smash_bonus:.3f} | "
-            f"waste={episode.waste_penalty:.3f} | ticks={episode.ticks}"
+            f"heal={episode.heal_bonus:.3f} | waste={episode.waste_penalty:.3f} | ticks={episode.ticks}"
         )
         print(f"    features: {episode.state_features}")
 
@@ -589,12 +591,13 @@ def print_suspicious(parsed: ParseResult, episodes: Sequence[Episode]) -> None:
                     - 1.2 * episode.damage_taken
                     + episode.shield_break_bonus
                     + episode.mace_smash_bonus
+                    + episode.heal_bonus
                     - episode.waste_penalty)
         if abs(expected - episode.reward) > 1e-3:
             mismatched_reward += 1
     if mismatched_reward:
         flags.append(f"Reward formula mismatch: {mismatched_reward}/{total} rows differ from "
-                     f"1.5*dealt - 1.2*taken + shieldBreak + maceSmash - wastePenalty.")
+                     f"1.5*dealt - 1.2*taken + shieldBreak + maceSmash + healBonus - wastePenalty.")
 
     overall = _stats_for(episodes)
     if overall["zero_pct"] > 60.0:

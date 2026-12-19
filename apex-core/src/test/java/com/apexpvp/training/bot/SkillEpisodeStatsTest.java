@@ -23,7 +23,7 @@ class SkillEpisodeStatsTest {
                 "dx:1.00;dy:0.00;dz:1.00;dist:1.41",
                 skill, "MELEE_NEUTRAL|" + skill,
                 Double.toString(reward), "1.000", "0.500", "0.000", "0.000",
-                Double.toString(waste), "10");
+                "0.000", Double.toString(waste), "10");
     }
 
     @Test

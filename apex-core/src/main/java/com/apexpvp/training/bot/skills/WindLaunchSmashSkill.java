@@ -81,9 +81,27 @@ public final class WindLaunchSmashSkill implements CombatSkill {
             runtime.swapToMaterial(Material.MACE);
         }
         runtime.lockHotbar();
-        int forward = dist > 1.15 ? 1 : (dist < 0.9 ? -1 : 0);
-        runtime.setMovementOverride(forward, 0, true, false, false);
         boolean descending = bot.getVelocity().getY() <= 0.05 || bot.isOnGround();
+        boolean landed = bot.isOnGround() && bot.getFallDistance() <= 0.05f;
+        long elapsed = launchTick >= 0 ? runtime.tick() - launchTick : 0;
+        if (landed && elapsed >= 4) {
+            // Landing short: immediately drive back into approach instead of stalling.
+            runtime.setMovementOverride(1, 0, true, false, false);
+            runtime.setModuleState(dist > 3.5 ? "SHORT_APPROACH" : "LANDED");
+            return;
+        }
+        // Force forward sprint-steering toward the predicted hitbox instead
+        // of accepting the ONNX forward=0 air drift. Pitch at chest during the
+        // ascent and feet during the descent so horizontal distance closes
+        // before fallDistance drops.
+        double leadTicks = SkillSupport.leadTicks(dist);
+        org.bukkit.util.Vector enemyVel = target.getVelocity();
+        Location predicted = target.getLocation().clone().add(
+                enemyVel.getX() * leadTicks,
+                descending ? 0.2 : target.getHeight() * 0.5,
+                enemyVel.getZ() * leadTicks);
+        runtime.setAimPoint(predicted);
+        runtime.setMovementOverride(1, 0, true, false, false);
         if (bot.getFallDistance() > 1.5f && dist <= 3.2 && descending) {
             runtime.setModuleState("SMASH");
             runtime.queueAttack();

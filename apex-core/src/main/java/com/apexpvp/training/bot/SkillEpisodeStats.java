@@ -29,7 +29,7 @@ public final class SkillEpisodeStats {
     public static final String[] EXPECTED_HEADER = {
             "kit", "tier", "bucket", "state_features", "chosen_skill", "valid_mask",
             "reward", "damage_dealt", "damage_taken", "shield_break_bonus",
-            "mace_smash_bonus", "waste_penalty", "ticks"
+            "mace_smash_bonus", "heal_bonus", "waste_penalty", "ticks"
     };
     public static final int COLUMN_COUNT = EXPECTED_HEADER.length;
     public static final int MIN_RELIABLE_SAMPLES = 20;
@@ -395,7 +395,8 @@ public final class SkillEpisodeStats {
 
     @Nullable
     private static Row parseRow(@NotNull List<String> columns) {
-        if (columns.size() != COLUMN_COUNT) {
+        boolean legacy = columns.size() == COLUMN_COUNT - 1;
+        if (columns.size() != COLUMN_COUNT && !legacy) {
             return null;
         }
         String kit = columns.get(0).trim();
@@ -411,10 +412,13 @@ public final class SkillEpisodeStats {
             double damageTaken = Double.parseDouble(columns.get(8).trim());
             double shieldBreak = Double.parseDouble(columns.get(9).trim());
             double maceSmash = Double.parseDouble(columns.get(10).trim());
-            double wastePenalty = Double.parseDouble(columns.get(11).trim());
-            double ticksRaw = Double.parseDouble(columns.get(12).trim());
+            int healIndex = legacy ? -1 : 11;
+            double healBonus = healIndex < 0 ? 0.0 : Double.parseDouble(columns.get(healIndex).trim());
+            double wastePenalty = Double.parseDouble(columns.get(legacy ? 11 : 12).trim());
+            double ticksRaw = Double.parseDouble(columns.get(legacy ? 12 : 13).trim());
             if (!Double.isFinite(reward) || !Double.isFinite(damageDealt) || !Double.isFinite(damageTaken)
                     || !Double.isFinite(shieldBreak) || !Double.isFinite(maceSmash)
+                    || !Double.isFinite(healBonus)
                     || !Double.isFinite(wastePenalty) || !Double.isFinite(ticksRaw)) {
                 return null;
             }
@@ -427,10 +431,10 @@ public final class SkillEpisodeStats {
     }
 
     private static boolean looksLikeNonFiniteRow(@NotNull List<String> columns) {
-        if (columns.size() != COLUMN_COUNT) {
+        if (columns.size() != COLUMN_COUNT && columns.size() != COLUMN_COUNT - 1) {
             return false;
         }
-        for (int i = 6; i < COLUMN_COUNT; i++) {
+        for (int i = 6; i < columns.size(); i++) {
             String value = columns.get(i) == null ? "" : columns.get(i).trim().toLowerCase(Locale.ROOT);
             if (value.equals("nan") || value.equals("infinity") || value.equals("+infinity")
                     || value.equals("-infinity") || value.equals("inf") || value.equals("-inf")

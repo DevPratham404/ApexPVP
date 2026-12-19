@@ -81,6 +81,31 @@ public final class HybridCombatRuntime {
     private static final int MAX_CONSUME_FALLBACK_TICKS = 40;
     /** Minimum ticks between hotbar swaps unless the currently held slot is empty. */
     private static final int HOTBAR_MIN_SWAP_INTERVAL_TICKS = 7;
+    private static final int AGGRESSIVE_PEARL_COOLDOWN_TICKS = 50;
+    private static final int DEFENSIVE_PEARL_COOLDOWN_TICKS = 100;
+    private static final int GAPPLE_REENTRY_COOLDOWN_TICKS = 40;
+    private static final double RETREAT_HEAL_SAFE_HP = 16.0;
+    private static final double MELEE_THREAT_RANGE = 4.0;
+    private static final int MIN_PASSIVE_MELEE_NEUTRAL_TICKS = 10;
+    private static final double MAX_EPISODE_WASTE_PENALTY = SkillEpisodeRecorder.MAX_WASTE_PENALTY;
+    private static final double AGGRESSIVE_PEARL_SAFE_HP = 12.0;
+
+    /** Exact pearl-throw intents logged as {@code reason=...} in BOTDBG. */
+    public enum PearlIntent {
+        FLASH_CRYSTAL("flash_crystal", true),
+        FLASH_ANCHOR("flash_anchor", true),
+        PEARL_MACE("pearl_mace", true),
+        ESCAPE_LOW_HP("escape_low_hp", false),
+        PEARL_CATCH("pearl_catch", false);
+
+        public final String reason;
+        public final boolean aggressive;
+
+        PearlIntent(String reason, boolean aggressive) {
+            this.reason = reason;
+            this.aggressive = aggressive;
+        }
+    }
 
     private final ApexPvPPlugin plugin;
     private final Match match;
@@ -108,6 +133,7 @@ public final class HybridCombatRuntime {
     private double episodeDamageTaken;
     private double episodeShieldBreakBonus;
     private double episodeMaceSmashBonus;
+    private double episodeHealBonus;
     private double episodeWastePenalty;
     private boolean snapValid;
     private double prevTargetHp;
@@ -146,6 +172,8 @@ public final class HybridCombatRuntime {
     private boolean emergencyOverride;
     private boolean retreating;
     private boolean healing;
+    private boolean wasRetreating;
+    private boolean wasHealing;
     private boolean hotbarLockedThisTick;
     private boolean moduleItemHandled;
     private boolean externalShieldHold;
@@ -172,6 +200,15 @@ public final class HybridCombatRuntime {
     private ItemStack totemGuardOldOffHand;
     private int totemGuardTotemSourceSlot = -1;
     private long activeItemStartTick;
+    private long healReentryUntilTick = Long.MIN_VALUE / 8;
+    private long lastAggressivePearlTick = Long.MIN_VALUE / 8;
+    private long lastDefensivePearlTick = Long.MIN_VALUE / 8;
+    private boolean aggressivePearlNeedsDamage;
+    private double lastAggressivePearlTargetHp;
+    private String lastPearlReason = "none";
+    private long lastWindChargeThrowTick = Long.MIN_VALUE / 8;
+    @Nullable
+    private Material activeHealConsumeType;
     private boolean attackExecutedLastTick;
     private boolean attackExecutedPreviousTick;
     private long attackAttempts;
@@ -218,6 +255,7 @@ public final class HybridCombatRuntime {
                 activeSkill = null;
                 currentSkillId = "";
                 snapValid = false;
+                episodeHealBonus = 0.0;
             }
         } catch (Throwable ignored) {
         }
@@ -315,6 +353,8 @@ public final class HybridCombatRuntime {
     }
 
     private void resetTickPlan() {
+        wasRetreating = retreating;
+        wasHealing = healing;
         movementOverridden = false;
         plannedForward = 0;
         plannedStrafe = 0;
@@ -529,6 +569,7 @@ public final class HybridCombatRuntime {
     public String debugActions() {
         return "wind=" + windChargeThrows
                 + " pearl=" + pearlsThrown
+                + " pearlReason=" + lastPearlReason
                 + " placed=" + blocksPlaced
                 + " crystal=" + crystalsSpawned
                 + " anchor=" + anchorsCharged
@@ -614,12 +655,13 @@ public final class HybridCombatRuntime {
         activeSkill = SkillRegistry.create(id);
         activeSkillStartTick = tickCounter;
         activeValidMask = validMask.clone();
-        activeSkillBucket = selection.bucket();
+        activeSkillBucket = episodeBucket(bot, target);
         activeSkillFeatures = episodeFeatures(bot, target);
         episodeDamageDealt = 0.0;
         episodeDamageTaken = 0.0;
         episodeShieldBreakBonus = 0.0;
         episodeMaceSmashBonus = 0.0;
+        episodeHealBonus = 0.0;
         episodeWastePenalty = 0.0;
         currentSkillId = id.name();
         nextSkillEvalTick = tickCounter + Math.max(1, tier.reactionDelayTicks());
@@ -645,16 +687,31 @@ public final class HybridCombatRuntime {
             return;
         }
         CombatSkillId id = activeSkill.id();
+        int ticks = (int) Math.max(1, tickCounter - activeSkillStartTick);
+        boolean zeroAction = episodeDamageDealt <= 0.0 && episodeDamageTaken <= 0.0
+                && episodeShieldBreakBonus <= 0.0 && episodeMaceSmashBonus <= 0.0
+                && episodeHealBonus <= 0.0;
+        // Passive spacing ticks that immediately re-enter MELEE_NEUTRAL used to
+        // flood the dataset with identical 1-tick zero-reward rows.
+        if (id == CombatSkillId.MELEE_NEUTRAL && zeroAction
+                && ticks < MIN_PASSIVE_MELEE_NEUTRAL_TICKS) {
+            return;
+        }
+        // Round every component first so the logged reward always reproduces
+        // from the CSV columns in ml/inspect_episodes.py.
+        double dealt = round3(episodeDamageDealt);
+        double taken = round3(episodeDamageTaken);
+        double shield = round3(episodeShieldBreakBonus);
+        double mace = round3(episodeMaceSmashBonus);
+        double heal = round3(episodeHealBonus);
+        double waste = round3(SkillEpisodeRecorder.clampWaste(episodeWastePenalty));
         double reward = SkillEpisodeRecorder.computeReward(
-                episodeDamageDealt, episodeDamageTaken,
-                episodeShieldBreakBonus, episodeMaceSmashBonus, episodeWastePenalty);
+                dealt, taken, shield, mace, heal, waste);
         try {
             if (episodeRecorder.record(
                     match.getKit().getId(), tier.id(), activeSkillBucket, activeSkillFeatures,
                     id, activeValidMask, reward,
-                    episodeDamageDealt, episodeDamageTaken,
-                    episodeShieldBreakBonus, episodeMaceSmashBonus, episodeWastePenalty,
-                    (int) Math.max(1, tickCounter - activeSkillStartTick))) {
+                    dealt, taken, shield, mace, heal, waste, ticks)) {
                 episodesRecorded++;
             }
         } catch (Throwable ignored) {
@@ -684,6 +741,7 @@ public final class HybridCombatRuntime {
         episodeDamageTaken = 0.0;
         episodeShieldBreakBonus = 0.0;
         episodeMaceSmashBonus = 0.0;
+        episodeHealBonus = 0.0;
         episodeWastePenalty = 0.0;
     }
 
@@ -696,12 +754,21 @@ public final class HybridCombatRuntime {
         double dmgTaken = Math.max(0.0, prevBotHp - bot.getHealth());
         episodeDamageDealt += dmgDealt;
         episodeDamageTaken += dmgTaken;
-        if (dmgDealt > 0.0 && prevTargetBlocking && prevHoldingAxe) {
-            episodeShieldBreakBonus += 2.0;
+        if (dmgDealt > 0.0) {
+            aggressivePearlNeedsDamage = false;
+            if (prevTargetBlocking && prevHoldingAxe) {
+                episodeShieldBreakBonus += 2.0;
+            }
+            if (prevHoldingMace && (prevFallDistance > 1.5f || !prevBotGround)) {
+                episodeMaceSmashBonus += 2.0;
+            }
         }
-        if (dmgDealt > 0.0 && prevHoldingMace
-                && (prevFallDistance > 1.5f || !prevBotGround)) {
-            episodeMaceSmashBonus += 2.0;
+        if (activeSkill != null && activeSkill.id() == CombatSkillId.RETREAT_HEAL) {
+            double hpGain = Math.max(0.0, bot.getHealth() - prevBotHp);
+            if (hpGain > 0.0) {
+                episodeHealBonus = Math.min(2.0, episodeHealBonus
+                        + SkillEpisodeRecorder.healBonusForHpGain(hpGain));
+            }
         }
         snapValid = false;
     }
@@ -720,9 +787,9 @@ public final class HybridCombatRuntime {
     private static String episodeFeatures(@NotNull Player bot, @NotNull Player target) {
         Location b = bot.getLocation();
         Location t = target.getLocation();
-        double dx = t.getX() - b.getX();
-        double dy = t.getY() - b.getY();
-        double dz = t.getZ() - b.getZ();
+        double dx = round2(t.getX() - b.getX());
+        double dy = round2(t.getY() - b.getY());
+        double dz = round2(t.getZ() - b.getZ());
         double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         return String.format(Locale.ROOT,
                 "dx:%.2f;dy:%.2f;dz:%.2f;dist:%.2f;selfHp:%.1f;enemyHp:%.1f;"
@@ -730,6 +797,22 @@ public final class HybridCombatRuntime {
                 dx, dy, dz, dist, bot.getHealth(), target.getHealth(),
                 bot.isOnGround() ? 1 : 0, target.isOnGround() ? 1 : 0,
                 bot.getFallDistance(), target.isBlocking() ? 1 : 0);
+    }
+
+    private static String episodeBucket(@NotNull Player bot, @NotNull Player target) {
+        Location b = bot.getLocation();
+        Location t = target.getLocation();
+        double dx = round2(t.getX() - b.getX());
+        double dz = round2(t.getZ() - b.getZ());
+        return SkillConditions.bucketFor(dx, dz, target.isOnGround(), target.isBlocking());
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    private static double round3(double value) {
+        return Math.round(value * 1000.0) / 1000.0;
     }
 
     // ------------------------------------------------------------------
@@ -924,6 +1007,7 @@ public final class HybridCombatRuntime {
             return false;
         }
         windChargeThrows++;
+        lastWindChargeThrowTick = tickCounter;
         bot.swingMainHand();
         syncEquipment(bot);
         markItemHandled();
@@ -932,7 +1016,12 @@ public final class HybridCombatRuntime {
 
     /** Launches an Ender Pearl from the currently held slot toward a point. */
     public boolean throwPearlAt(@NotNull Location aimPoint) {
-        if (!isHolding(Material.ENDER_PEARL)) {
+        return throwPearlAt(aimPoint, PearlIntent.PEARL_MACE);
+    }
+
+    /** Context-checked Ender Pearl throw toward an aim point. */
+    public boolean throwPearlAt(@NotNull Location aimPoint, @NotNull PearlIntent intent) {
+        if (!isHolding(Material.ENDER_PEARL) || !canThrowPearl(intent)) {
             return false;
         }
         float[] aim = aimToward(bot.getEyeLocation(), aimPoint);
@@ -943,10 +1032,7 @@ public final class HybridCombatRuntime {
         } catch (Throwable ignored) {
             return false;
         }
-        pearlsThrown++;
-        bot.swingMainHand();
-        syncEquipment(bot);
-        markItemHandled();
+        onPearlThrown(intent);
         return true;
     }
 
@@ -1502,15 +1588,47 @@ public final class HybridCombatRuntime {
 
     private void guardActiveConsumable(@NotNull Player bot) {
         if (!bot.hasActiveItem()) {
+            endHealingConsumeTracking();
             return;
         }
         ItemStack active = bot.getActiveItem();
         Material activeType = active != null ? active.getType() : Material.AIR;
         boolean shieldActive = bot.getActiveItemHand() == EquipmentSlot.OFF_HAND
                 && activeType == Material.SHIELD;
-        if (!shieldActive && isConsumable(activeType) && !needsConsumable(bot, activeType)) {
+        if (shieldActive) {
+            return;
+        }
+        if (!isConsumable(activeType)) {
+            endHealingConsumeTracking();
+            return;
+        }
+        if (bot.getActiveItemHand() == EquipmentSlot.HAND) {
+            if (shouldStopHealingConsume(bot)) {
+                cancelHealConsume(bot);
+                return;
+            }
+            if (!needsConsumable(bot, activeType)) {
+                bot.clearActiveItem();
+                activeItemStartTick = 0;
+                if (isGapple(activeType)) {
+                    markGappleCooldown();
+                }
+                activeHealConsumeType = null;
+                return;
+            }
+            activeHealConsumeType = activeType;
+        } else if (!needsConsumable(bot, activeType)) {
             bot.clearActiveItem();
             activeItemStartTick = 0;
+        }
+    }
+
+    private void endHealingConsumeTracking() {
+        if (activeHealConsumeType != null) {
+            if (isGapple(activeHealConsumeType)) {
+                markGappleCooldown();
+            }
+            activeHealConsumeType = null;
         }
     }
 
@@ -1536,12 +1654,17 @@ public final class HybridCombatRuntime {
         long elapsed = tickCounter - activeItemStartTick;
         if ((elapsed >= 3 && bot.getActiveItemRemainingTime() <= 0)
                 || elapsed >= MAX_CONSUME_FALLBACK_TICKS) {
+            Material consumedType = active.getType();
             try {
                 bot.completeUsingActiveItem();
             } catch (Throwable ignored) {
                 bot.clearActiveItem();
             }
             activeItemStartTick = 0;
+            activeHealConsumeType = null;
+            if (isGapple(consumedType)) {
+                markGappleCooldown();
+            }
         }
     }
 
@@ -1571,8 +1694,9 @@ public final class HybridCombatRuntime {
             return;
         }
 
-        // 1. Eat / drink only while beneficial.
-        if (isConsumable(mainType) && needsConsumable(bot, mainType)) {
+        // 1. Eat / drink only while beneficial and gapple re-entry is ready.
+        if (isConsumable(mainType) && needsConsumable(bot, mainType)
+                && (!isGapple(mainType) || canReenterGapple())) {
             if (!bot.hasActiveItem()) {
                 bot.startUsingItem(EquipmentSlot.HAND);
             } else if (bot.getActiveItemHand() == EquipmentSlot.OFF_HAND) {
@@ -1609,13 +1733,20 @@ public final class HybridCombatRuntime {
             return;
         }
         if (mainStack != null && mainType == Material.ENDER_PEARL) {
-            consumeOne(bot, inv, EquipmentSlot.HAND, mainStack);
-            try {
-                bot.launchProjectile(EnderPearl.class);
-            } catch (Throwable ignored) {
+            // Model-driven pearl throws are routed through the same context
+            // rules as skills so pearls are not wasted blindly.
+            PearlIntent intent = chooseModelPearlIntent(bot, target);
+            if (intent == null) {
+                return;
             }
-            bot.swingMainHand();
-            syncEquipment(bot);
+            if (intent == PearlIntent.ESCAPE_LOW_HP) {
+                float away = (float) wrapDegrees(bot.getLocation().getYaw() + 180.0);
+                throwPearlAlong(away, -20.0f, intent);
+            } else {
+                Location aim = target.getLocation().clone()
+                        .add(0.0, target.getHeight() * 0.5, 0.0);
+                throwPearlAt(aim, intent);
+            }
             return;
         }
         if (mainStack != null && (mainType == Material.SPLASH_POTION || mainType == Material.LINGERING_POTION)) {
@@ -1662,6 +1793,46 @@ public final class HybridCombatRuntime {
                 syncEquipment(bot);
             }
         }
+    }
+
+    @Nullable
+    private PearlIntent chooseModelPearlIntent(@NotNull Player bot, @NotNull Player target) {
+        if (target == null || !target.isValid() || target.isDead()) {
+            return null;
+        }
+        double dist;
+        try {
+            dist = bot.getLocation().distance(target.getLocation());
+        } catch (Throwable ignored) {
+            return null;
+        }
+        double hp = bot.getHealth();
+        if (hp <= 9.0 && dist < 5.0 && canThrowDefensivePearl()) {
+            return PearlIntent.ESCAPE_LOW_HP;
+        }
+        if (!canThrowAggressivePearl()) {
+            return null;
+        }
+        if (hp < AGGRESSIVE_PEARL_SAFE_HP && !hasOffhandTotem()) {
+            return null;
+        }
+        boolean closeOk = dist >= 4.0 && dist <= 18.0;
+        boolean retreatOk = dist < 4.0 && (isRetreatingOrHealing()
+                || (bot.hasLineOfSight(target) == false));
+        if ((closeOk || retreatOk)
+                && (hasMaterial(Material.OBSIDIAN) || hasMaterial(Material.CRYING_OBSIDIAN))
+                && hasMaterial(Material.END_CRYSTAL)) {
+            return PearlIntent.FLASH_CRYSTAL;
+        }
+        if ((closeOk || retreatOk) && hasMaterial(Material.RESPAWN_ANCHOR)
+                && hasMaterial(Material.GLOWSTONE)) {
+            return PearlIntent.FLASH_ANCHOR;
+        }
+        boolean windReady = hasMaterial(Material.WIND_CHARGE) && !isWindChargeOnCooldown();
+        if (hasMaterial(Material.MACE) && !windReady && dist >= 4.5 && dist <= 14.0) {
+            return PearlIntent.PEARL_MACE;
+        }
+        return null;
     }
 
     private boolean tryPlaceCrystal(@NotNull Player bot, @NotNull BotAction action) {
@@ -2022,7 +2193,12 @@ public final class HybridCombatRuntime {
 
     /** Defensive pearl launch along an explicit yaw/pitch (pitch away). */
     public boolean throwPearlAlong(float yaw, float pitch) {
-        if (!isHolding(Material.ENDER_PEARL)) {
+        return throwPearlAlong(yaw, pitch, PearlIntent.ESCAPE_LOW_HP);
+    }
+
+    /** Context-checked Ender Pearl throw along an explicit look direction. */
+    public boolean throwPearlAlong(float yaw, float pitch, @NotNull PearlIntent intent) {
+        if (!isHolding(Material.ENDER_PEARL) || !canThrowPearl(intent)) {
             return false;
         }
         lookImmediate(yaw, (float) clamp(pitch, -90.0, 90.0));
@@ -2032,10 +2208,160 @@ public final class HybridCombatRuntime {
         } catch (Throwable ignored) {
             return false;
         }
+        onPearlThrown(intent);
+        return true;
+    }
+
+    private void onPearlThrown(@NotNull PearlIntent intent) {
         pearlsThrown++;
+        lastPearlReason = intent.reason;
+        if (intent.aggressive) {
+            lastAggressivePearlTick = tickCounter;
+            aggressivePearlNeedsDamage = true;
+            lastAggressivePearlTargetHp = target != null && target.isValid()
+                    ? target.getHealth() : 0.0;
+        } else if (intent == PearlIntent.ESCAPE_LOW_HP) {
+            lastDefensivePearlTick = tickCounter;
+        }
+        double dist = 0.0;
+        double hp = 0.0;
+        try {
+            if (bot != null && target != null && target.isValid()
+                    && bot.getWorld() == target.getWorld()) {
+                dist = bot.getLocation().distance(target.getLocation());
+            }
+            if (bot != null) {
+                hp = bot.getHealth();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (plugin != null && plugin.getLogger() != null) {
+                plugin.getLogger().info("BOTDBG pearl_throw tick=" + tickCounter
+                        + " reason=" + intent.reason
+                        + " dist=" + fmt(dist) + " hp=" + fmt(hp));
+            }
+        } catch (Throwable ignored) {
+        }
         bot.swingMainHand();
         syncEquipment(bot);
         markItemHandled();
+    }
+
+    public boolean canThrowDefensivePearl() {
+        return tickCounter - lastDefensivePearlTick >= DEFENSIVE_PEARL_COOLDOWN_TICKS;
+    }
+
+    public boolean canThrowAggressivePearl() {
+        long since = tickCounter - lastAggressivePearlTick;
+        if (since < AGGRESSIVE_PEARL_COOLDOWN_TICKS) {
+            return false;
+        }
+        // Spam guard: a second aggressive pearl without intervening damage
+        // waits twice the cooldown so pearls are not dumped blindly.
+        return !aggressivePearlNeedsDamage
+                || since >= AGGRESSIVE_PEARL_COOLDOWN_TICKS * 2L;
+    }
+
+    public boolean canThrowPearl(@NotNull PearlIntent intent) {
+        return switch (intent) {
+            case ESCAPE_LOW_HP -> canThrowDefensivePearl();
+            case FLASH_CRYSTAL, FLASH_ANCHOR, PEARL_MACE -> canThrowAggressivePearl();
+            case PEARL_CATCH -> true;
+        };
+    }
+
+    @NotNull
+    public String lastPearlReason() {
+        return lastPearlReason;
+    }
+
+    public boolean isRetreatingOrHealing() {
+        return retreating || healing || wasRetreating || wasHealing;
+    }
+
+    public boolean hasOffhandTotem() {
+        try {
+            ItemStack off = bot.getInventory().getItemInOffHand();
+            return off != null && off.getType() == Material.TOTEM_OF_UNDYING;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public boolean isWindChargeOnCooldown() {
+        return tickCounter - lastWindChargeThrowTick
+                < Math.max(1, tier.windChargeCooldownTicks());
+    }
+
+    public boolean canReenterGapple() {
+        return tickCounter >= healReentryUntilTick;
+    }
+
+    public void markGappleCooldown() {
+        healReentryUntilTick = tickCounter + GAPPLE_REENTRY_COOLDOWN_TICKS;
+    }
+
+    private static boolean isGapple(@Nullable Material type) {
+        return type == Material.GOLDEN_APPLE || type == Material.ENCHANTED_GOLDEN_APPLE;
+    }
+
+    /**
+     * True when an active healing consume must stop immediately: HP reached
+     * the safe threshold (16) or melee threat closed in without cover/pearl.
+     */
+    public boolean shouldStopHealingConsume(@NotNull Player player) {
+        if (!player.hasActiveItem()) {
+            return false;
+        }
+        ItemStack active = player.getActiveItem();
+        if (active == null || player.getActiveItemHand() != EquipmentSlot.HAND
+                || !isConsumable(active.getType())) {
+            return false;
+        }
+        if (player.getHealth() >= RETREAT_HEAL_SAFE_HP - 1e-6) {
+            return true;
+        }
+        return isHealThreatened(player);
+    }
+
+    public boolean isHealThreatened(@NotNull Player player) {
+        if (target == null || !target.isValid() || target.isDead()) {
+            return false;
+        }
+        try {
+            if (player.getWorld() != target.getWorld()) {
+                return false;
+            }
+            double dist = player.getLocation().distance(target.getLocation());
+            if (dist >= MELEE_THREAT_RANGE) {
+                return false;
+            }
+            // Cover (no line of sight) or a pearl to escape makes eating safe.
+            return player.hasLineOfSight(target) && !hasMaterial(Material.ENDER_PEARL);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Stops a heal consume immediately, set re-entry cooldown and force weapon. */
+    public boolean cancelHealConsume(@NotNull Player player) {
+        if (!player.hasActiveItem()) {
+            return false;
+        }
+        ItemStack active = player.getActiveItem();
+        Material type = active != null ? active.getType() : Material.AIR;
+        if (player.getActiveItemHand() != EquipmentSlot.HAND || !isConsumable(type)) {
+            return false;
+        }
+        player.clearActiveItem();
+        activeItemStartTick = 0;
+        activeHealConsumeType = null;
+        if (isGapple(type)) {
+            markGappleCooldown();
+        }
+        restoreBestCombatWeapon(player);
+        lockHotbar();
         return true;
     }
 
@@ -2227,7 +2553,8 @@ public final class HybridCombatRuntime {
 
     private void noteWaste() {
         if (activeSkill != null) {
-            episodeWastePenalty += 0.25;
+            episodeWastePenalty = Math.min(MAX_EPISODE_WASTE_PENALTY,
+                    episodeWastePenalty + 0.25);
         }
     }
 
