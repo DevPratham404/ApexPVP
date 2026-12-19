@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -176,6 +177,68 @@ class HealPearlRuntimeTest {
         double healBonus = Double.parseDouble(cols[11]);
         assertTrue(reward > 0.0);
         assertTrue(healBonus > 0.0);
+    }
+
+    @Test
+    void successfulElytraMaceSmashClearsMaxedWastePenalty() throws Exception {
+        Path tmp = Files.createTempDirectory("apex-runtime-waste");
+        HybridCombatRuntime runtime = newRuntime(tmp);
+        try {
+            Player bot = mock(Player.class);
+            Player target = mock(Player.class);
+            when(bot.getHealth()).thenReturn(20.0);
+            when(bot.isOnGround()).thenReturn(false);
+            when(target.getHealth()).thenReturn(2.0);
+            when(target.isBlocking()).thenReturn(false);
+            set(runtime, "bot", bot);
+            set(runtime, "target", target);
+            set(runtime, "tickCounter", 12L);
+            set(runtime, "snapValid", true);
+            set(runtime, "prevBotHp", 20.0);
+            set(runtime, "prevTargetHp", 20.0);
+            set(runtime, "prevHoldingAxe", false);
+            set(runtime, "prevHoldingMace", true);
+            set(runtime, "prevTargetBlocking", false);
+            set(runtime, "prevFallDistance", 2.5f);
+            set(runtime, "prevBotGround", false);
+            set(runtime, "episodeDamageDealt", 0.0);
+            set(runtime, "episodeDamageTaken", 0.0);
+            set(runtime, "episodeShieldBreakBonus", 0.0);
+            set(runtime, "episodeMaceSmashBonus", 0.0);
+            set(runtime, "episodeHealBonus", 0.0);
+            set(runtime, "episodeWastePenalty", 4.0);
+            set(runtime, "episodeLandedSuccess", false);
+            set(runtime, "activeSkill",
+                    new com.apexpvp.training.bot.skills.ElytraMaceSkill());
+            set(runtime, "activeSkillStartTick", 0L);
+            set(runtime, "activeSkillBucket", "mid_airborne_clear");
+            set(runtime, "activeSkillFeatures", "dx:2.00;dy:0.00;dz:0.00");
+            set(runtime, "activeValidMask",
+                    new boolean[com.apexpvp.training.bot.skills.CombatSkillId.ORDERED.length]);
+            Method update = HybridCombatRuntime.class.getDeclaredMethod(
+                    "updateEpisodeFromPreviousTick", Player.class, Player.class);
+            update.setAccessible(true);
+            update.invoke(runtime, bot, target);
+            // Later setup/whiff ticks must not re-accumulate waste after the hit.
+            Method noteWaste = HybridCombatRuntime.class.getDeclaredMethod("noteWaste");
+            noteWaste.setAccessible(true);
+            noteWaste.invoke(runtime);
+            noteWaste.invoke(runtime);
+            Method record = HybridCombatRuntime.class.getDeclaredMethod("recordActiveEpisode");
+            record.setAccessible(true);
+            record.invoke(runtime);
+            set(runtime, "activeSkill", null);
+        } finally {
+            runtime.shutdown();
+        }
+        Path csv = tmp.resolve("training_data").resolve("skill_episodes.csv");
+        String content = Files.readString(csv, StandardCharsets.UTF_8);
+        String row = content.lines().filter(l -> l.contains("ELYTRA_MACE"))
+                .findFirst().orElseThrow();
+        String[] cols = row.split(",", -1);
+        assertEquals(0.0, Double.parseDouble(cols[12]), 1e-6); // waste_penalty
+        assertEquals(2.0, Double.parseDouble(cols[10]), 1e-6); // mace_smash_bonus
+        assertEquals(18.0, Double.parseDouble(cols[7]), 1e-6); // damage_dealt
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.util.Vector;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -21,6 +23,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -259,6 +262,47 @@ class ExtendedCombatSkillMaskingTest {
     }
 
     @Test
+    void elytraMaceMaskedOnGroundedCloseRangeAndDuringPostAttemptCooldown() {
+        Ctx c = mace();
+        c.mats.add(Material.ELYTRA);
+        c.mats.add(Material.WIND_CHARGE);
+        c.botGrounded = true;
+        c.dist(3.0);
+        assertFalse(new ElytraMaceSkill().canExecute(c.build()));
+        c.dist(6.0);
+        assertTrue(new ElytraMaceSkill().canExecute(c.build()));
+        // Airborne/gliding trigger works even inside the grounded distance band.
+        c.dist(3.0);
+        when(c.bot.isGliding()).thenReturn(true);
+        assertTrue(new ElytraMaceSkill().canExecute(c.build()));
+        when(c.bot.isGliding()).thenReturn(false);
+        c.botGrounded = false;
+        assertTrue(new ElytraMaceSkill().canExecute(c.build()));
+        c.botGrounded = true;
+        c.dist(8.0);
+        when(c.runtime.isSkillOnCooldown(CombatSkillId.ELYTRA_MACE)).thenReturn(true);
+        assertFalse(new ElytraMaceSkill().canExecute(c.build()));
+    }
+
+    @Test
+    void elytraMaceEnteringCooldownMasksNextSelection() {
+        Ctx c = mace();
+        c.mats.add(Material.ELYTRA);
+        c.mats.add(Material.WIND_CHARGE);
+        when(c.runtime.tick()).thenReturn(5L);
+        ElytraMaceSkill skill = new ElytraMaceSkill();
+        BotContext ctx = c.build();
+        skill.start(ctx);
+        when(c.runtime.tick()).thenReturn(200L);
+        assertTrue(skill.isFinished(ctx));
+        org.mockito.Mockito.verify(c.runtime).markSkillCooldown(
+                CombatSkillId.ELYTRA_MACE, ElytraMaceSkill.POST_ATTEMPT_COOLDOWN_TICKS);
+        when(c.runtime.isSkillOnCooldown(CombatSkillId.ELYTRA_MACE)).thenReturn(true);
+        c.dist(8.0);
+        assertFalse(new ElytraMaceSkill().canExecute(c.build()));
+    }
+
+    @Test
     void anchorComboRequiresAnchorGlowstoneAndRange() {
         Ctx c = new Ctx();
         c.mats.add(Material.RESPAWN_ANCHOR);
@@ -270,6 +314,44 @@ class ExtendedCombatSkillMaskingTest {
         c.mats.add(Material.GLOWSTONE);
         c.dist(7.0);
         assertFalse(new AnchorComboSkill().canExecute(c.build()));
+        c.dist(4.6);
+        assertFalse(new AnchorComboSkill().canExecute(c.build()));
+    }
+
+    @Test
+    void anchorComboFailedExitEntersCooldownAndCannotSpam() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.RESPAWN_ANCHOR);
+        c.mats.add(Material.GLOWSTONE);
+        c.dist(3.0);
+        when(c.runtime.tick()).thenReturn(5L);
+        AnchorComboSkill skill = new AnchorComboSkill();
+        BotContext ctx = c.build();
+        skill.start(ctx);
+        // No replaceable placement cell (mock blocks are obsidian): phase fails.
+        skill.tick(ctx);
+        when(c.runtime.tick()).thenReturn(6L);
+        assertTrue(skill.isFinished(ctx));
+        org.mockito.Mockito.verify(c.runtime).markSkillCooldown(
+                CombatSkillId.ANCHOR_COMBO, AnchorComboSkill.FAILURE_COOLDOWN_TICKS);
+        when(c.runtime.isSkillOnCooldown(CombatSkillId.ANCHOR_COMBO)).thenReturn(true);
+        assertFalse(new AnchorComboSkill().canExecute(c.build()));
+    }
+
+    @Test
+    void pearlCatchIsMaskedDuringAttemptCooldown() {
+        Ctx c = new Ctx();
+        c.mats.add(Material.ENDER_PEARL);
+        EnderPearl pearl = mock(EnderPearl.class);
+        when(pearl.isValid()).thenReturn(true);
+        when(pearl.isDead()).thenReturn(false);
+        when(pearl.isOnGround()).thenReturn(false);
+        when(pearl.getLocation()).thenReturn(new Location(c.world, 2, 65, 2));
+        when(c.bot.getNearbyEntities(anyDouble(), anyDouble(), anyDouble()))
+                .thenReturn(List.of(pearl));
+        assertTrue(new PearlCatchSkill().canExecute(c.build()));
+        when(c.runtime.isSkillOnCooldown(CombatSkillId.PEARL_CATCH)).thenReturn(true);
+        assertFalse(new PearlCatchSkill().canExecute(c.build()));
     }
 
     @Test

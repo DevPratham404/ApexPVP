@@ -101,8 +101,9 @@ class SkillSelectorTest {
                 selector.select(new float[RecorderSchema.OBSERVATION_COUNT], mask, ctx);
         assertTrue(selection.validMask()[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()]);
         assertFalse(selection.validMask()[CombatSkillId.CRYSTAL_COMBO.ordinal()]);
-        // HT1 temperature is deterministic; WIND_LAUNCH_SMASH outranks CREATE_SPACE.
-        assertEquals(CombatSkillId.WIND_LAUNCH_SMASH, selection.skillId());
+        // HT1 temperature is deterministic; at close range CREATE_SPACE now
+        // outranks WIND_LAUNCH_SMASH so spacing gets selected before re-launch.
+        assertEquals(CombatSkillId.CREATE_SPACE, selection.skillId());
         assertEquals("rule", selection.source());
     }
 
@@ -149,6 +150,45 @@ class SkillSelectorTest {
         assertEquals("MELEE_NEUTRAL", meta.classes().get(8));
         // Unused local kept intentionally simple.
         assertTrue(legacy.length() > 0);
+    }
+
+    @Test
+    void ruleLogitsPreferWindLaunchOverElytraAndCrystalTechOverAnchor() {
+        SkillSelector selector = new SkillSelector("mace", null,
+                BotTierProfile.HT1, new Random(1), null);
+        BotContext ctx = mock(BotContext.class);
+        when(ctx.tick()).thenReturn(5L);
+        boolean[] maceMask = new boolean[CombatSkillId.ORDERED.length];
+        maceMask[CombatSkillId.ELYTRA_MACE.ordinal()] = true;
+        maceMask[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()] = true;
+        assertEquals(CombatSkillId.WIND_LAUNCH_SMASH,
+                selector.select(new float[RecorderSchema.OBSERVATION_COUNT], maceMask, ctx).skillId());
+
+        boolean[] closeMask = new boolean[CombatSkillId.ORDERED.length];
+        closeMask[CombatSkillId.CREATE_SPACE.ordinal()] = true;
+        closeMask[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()] = true;
+        assertEquals(CombatSkillId.CREATE_SPACE,
+                selector.select(new float[RecorderSchema.OBSERVATION_COUNT], closeMask, ctx).skillId());
+
+        boolean[] crystalMask = new boolean[CombatSkillId.ORDERED.length];
+        crystalMask[CombatSkillId.ANCHOR_COMBO.ordinal()] = true;
+        crystalMask[CombatSkillId.CRYSTAL_COMBO.ordinal()] = true;
+        crystalMask[CombatSkillId.DTAP_CRYSTAL.ordinal()] = true;
+        crystalMask[CombatSkillId.HIT_CRYSTAL.ordinal()] = true;
+        crystalMask[CombatSkillId.PEARL_FLASH_COMBO.ordinal()] = true;
+        CombatSkillId picked = selector.select(
+                new float[RecorderSchema.OBSERVATION_COUNT], crystalMask, ctx).skillId();
+        // Crystal priorities must survive blending: HIT > PEARL_FLASH > DTAP > CRYSTAL.
+        assertEquals(CombatSkillId.HIT_CRYSTAL, picked);
+        crystalMask[CombatSkillId.HIT_CRYSTAL.ordinal()] = false;
+        assertEquals(CombatSkillId.PEARL_FLASH_COMBO, selector.select(
+                new float[RecorderSchema.OBSERVATION_COUNT], crystalMask, ctx).skillId());
+        crystalMask[CombatSkillId.PEARL_FLASH_COMBO.ordinal()] = false;
+        assertEquals(CombatSkillId.DTAP_CRYSTAL, selector.select(
+                new float[RecorderSchema.OBSERVATION_COUNT], crystalMask, ctx).skillId());
+        crystalMask[CombatSkillId.DTAP_CRYSTAL.ordinal()] = false;
+        assertEquals(CombatSkillId.CRYSTAL_COMBO, selector.select(
+                new float[RecorderSchema.OBSERVATION_COUNT], crystalMask, ctx).skillId());
     }
 
     @Test

@@ -19,6 +19,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class PearlCatchSkill implements CombatSkill {
 
+    /** Ticks PEARL_CATCH stays masked after one attempt so counter-pearls cannot loop. */
+    public static final int ATTEMPT_COOLDOWN_TICKS = 40;
+
     @Nullable
     private EnderPearl tracked;
     @Nullable
@@ -34,6 +37,9 @@ public final class PearlCatchSkill implements CombatSkill {
 
     @Override
     public boolean canExecute(@NotNull BotContext ctx) {
+        if (ctx.runtime().isSkillOnCooldown(id())) {
+            return false;
+        }
         if (!ctx.hasPearl() && !ctx.hasWindCharge()) {
             return false;
         }
@@ -68,6 +74,10 @@ public final class PearlCatchSkill implements CombatSkill {
         double landingDist = predicted.distance(botLoc);
         if (!acted) {
             acted = true;
+            // One catch attempt per cooldown window; without this, two bots
+            // counter-pearling each other ping-pong every couple of ticks and
+            // drown out the rest of the mace selector.
+            runtime.markSkillCooldown(id(), ATTEMPT_COOLDOWN_TICKS);
             if (landingDist < 3.5 && ctx.hasWindCharge()) {
                 // Pearl is landing on top of us: reset with a downward launch.
                 if (runtime.swapToMaterial(Material.WIND_CHARGE)) {

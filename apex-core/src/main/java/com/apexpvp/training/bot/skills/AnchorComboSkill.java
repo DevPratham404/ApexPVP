@@ -15,11 +15,16 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class AnchorComboSkill implements CombatSkill {
 
+    /** Ticks ANCHOR_COMBO stays masked after a no-detonation/placement failure. */
+    public static final int FAILURE_COOLDOWN_TICKS = 30;
+    private static final double MAX_PLACEMENT_DIST = 4.5;
+
     private long startTick;
     private long phaseTick = -1;
     private int phase; // 0 place, 1 charge, 2 cover/backstep, 3 detonate, 4 second anchor, 5 done
     private int anchorCount;
     private boolean coverPlaced;
+    private boolean detonated;
     private double targetHpBefore;
     @Nullable
     private Block anchorBlock;
@@ -34,8 +39,11 @@ public final class AnchorComboSkill implements CombatSkill {
 
     @Override
     public boolean canExecute(@NotNull BotContext ctx) {
+        if (ctx.runtime().isSkillOnCooldown(id())) {
+            return false;
+        }
         return ctx.hasRespawnAnchor() && ctx.hasGlowstone()
-                && ctx.dist() <= 6.2 && ctx.dist() >= 1.5;
+                && ctx.dist() <= MAX_PLACEMENT_DIST && ctx.dist() >= 1.5;
     }
 
     @Override
@@ -45,6 +53,7 @@ public final class AnchorComboSkill implements CombatSkill {
         phase = 0;
         anchorCount = 0;
         coverPlaced = false;
+        detonated = false;
         anchorBlock = null;
         device = null;
         targetHpBefore = ctx.target().getHealth();
@@ -136,6 +145,7 @@ public final class AnchorComboSkill implements CombatSkill {
             if ((targetCloser || ctx.tick() - phaseTick > gap + 6) && safe) {
                 double hpBeforeBlast = target.getHealth();
                 runtime.detonateAt(anchorDev, null, 5.0f);
+                detonated = true;
                 // Double-anchor if totem popped (health jumped back near max) or target stayed close.
                 boolean totemPopped = hpBeforeBlast <= 0.5 && target.getHealth() > 0.5
                         && target.getHealth() >= Math.max(hpBeforeBlast, 1.0);
@@ -158,7 +168,11 @@ public final class AnchorComboSkill implements CombatSkill {
 
     @Override
     public boolean isFinished(@NotNull BotContext ctx) {
-        return phase >= 5 || ctx.tick() - startTick > 110 || ctx.dist() > 8.0;
+        boolean done = phase >= 5 || ctx.tick() - startTick > 110 || ctx.dist() > 8.0;
+        if (done && !detonated) {
+            ctx.runtime().markSkillCooldown(id(), FAILURE_COOLDOWN_TICKS);
+        }
+        return done;
     }
 
     @Override

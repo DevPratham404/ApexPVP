@@ -13,6 +13,10 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ElytraMaceSkill implements CombatSkill {
 
+    /** Ticks ELYTRA_MACE stays masked after a dive ends (success or fail). */
+    public static final int POST_ATTEMPT_COOLDOWN_TICKS = 80;
+    private static final double MIN_GROUNDED_LAUNCH_DIST = 6.0;
+
     private long startTick;
     private long boostTick = -1;
     private boolean boosted;
@@ -33,8 +37,17 @@ public final class ElytraMaceSkill implements CombatSkill {
         if (!ctx.hasWindCharge() && !ctx.hasFireworkRocket()) {
             return false;
         }
+        if (ctx.runtime().isSkillOnCooldown(id())) {
+            return false;
+        }
         double dist = ctx.dist();
         if (dist > 18.0) {
+            return false;
+        }
+        // Only take off when there is real distance to close or the bot is
+        // already airborne/gliding; grounded close-range spam is not allowed.
+        boolean airborneTrigger = !ctx.bot().isOnGround() || ctx.bot().isGliding();
+        if (!airborneTrigger && dist < MIN_GROUNDED_LAUNCH_DIST) {
             return false;
         }
         try {
@@ -151,11 +164,13 @@ public final class ElytraMaceSkill implements CombatSkill {
 
     @Override
     public boolean isFinished(@NotNull BotContext ctx) {
-        if (skipped || ctx.tick() - startTick > 110) {
-            return true;
+        boolean done = skipped || ctx.tick() - startTick > 110
+                || (boosted && ctx.tick() - boostTick > 4
+                && ctx.bot().isOnGround() && ctx.bot().getFallDistance() <= 0.05f);
+        if (done) {
+            ctx.runtime().markSkillCooldown(id(), POST_ATTEMPT_COOLDOWN_TICKS);
         }
-        return boosted && ctx.tick() - boostTick > 4
-                && ctx.bot().isOnGround() && ctx.bot().getFallDistance() <= 0.05f;
+        return done;
     }
 
     @Override

@@ -35,6 +35,7 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Random;
 import java.util.function.Predicate;
@@ -135,6 +136,8 @@ public final class HybridCombatRuntime {
     private double episodeMaceSmashBonus;
     private double episodeHealBonus;
     private double episodeWastePenalty;
+    private boolean episodeLandedSuccess;
+    private final EnumMap<CombatSkillId, Long> skillCooldownUntilTick = new EnumMap<>(CombatSkillId.class);
     private boolean snapValid;
     private double prevTargetHp;
     private double prevBotHp;
@@ -501,6 +504,21 @@ public final class HybridCombatRuntime {
         moduleAttackQueued = true;
     }
 
+    /** True while {@code id} is serving its post-attempt/failure cooldown. */
+    public boolean isSkillOnCooldown(@NotNull CombatSkillId id) {
+        Long until = skillCooldownUntilTick.get(id);
+        return until != null && tickCounter < until;
+    }
+
+    /** Masks {@code id} from selection for at least {@code ticks} ticks. */
+    public void markSkillCooldown(@NotNull CombatSkillId id, int ticks) {
+        long until = tickCounter + Math.max(1, ticks);
+        Long previous = skillCooldownUntilTick.get(id);
+        if (previous == null || until > previous) {
+            skillCooldownUntilTick.put(id, until);
+        }
+    }
+
     public void suppressAttack() {
         suppressAttack = true;
     }
@@ -590,9 +608,12 @@ public final class HybridCombatRuntime {
     private boolean tickSkills(@NotNull Player bot, @NotNull Player target) {
         BotContext ctx = new BotContext(this);
         if (activeSkill != null) {
-            boolean can = activeSkill.canExecute(ctx);
-            boolean finished = activeSkill.isFinished(ctx);
-            if (!can || finished) {
+            // A running macro normally re-checks its start gate each tick. A
+            // few combos consume the pearl/crystal/base their gate looks for,
+            // so they keep control until their own isFinished() timeout.
+            boolean preconditionLost = !continuesAfterGateChanges(activeSkill.id())
+                    && !activeSkill.canExecute(ctx);
+            if (preconditionLost || activeSkill.isFinished(ctx)) {
                 finishActiveSkill(bot, target);
             }
         }
@@ -639,6 +660,17 @@ public final class HybridCombatRuntime {
         return false;
     }
 
+    /**
+     * Combos whose start gate depends on a pearl/crystal/base they consume
+     * mid-action. They are bounded by isFinished() timeouts instead.
+     */
+    private static boolean continuesAfterGateChanges(@NotNull CombatSkillId id) {
+        return id == CombatSkillId.PEARL_FLASH_COMBO
+                || id == CombatSkillId.DTAP_CRYSTAL
+                || id == CombatSkillId.HIT_CRYSTAL
+                || id == CombatSkillId.PEARL_MACE;
+    }
+
     private static boolean isReevaluableSkill(@NotNull CombatSkillId id) {
         return id == CombatSkillId.MELEE_NEUTRAL
                 || id == CombatSkillId.CRYSTAL_COMBO
@@ -663,6 +695,7 @@ public final class HybridCombatRuntime {
         episodeMaceSmashBonus = 0.0;
         episodeHealBonus = 0.0;
         episodeWastePenalty = 0.0;
+        episodeLandedSuccess = false;
         currentSkillId = id.name();
         nextSkillEvalTick = tickCounter + Math.max(1, tier.reactionDelayTicks());
         skillMinHoldUntilTick = tickCounter + Math.max(1, tier.reactionDelayTicks());
@@ -695,6 +728,11 @@ public final class HybridCombatRuntime {
         // flood the dataset with identical 1-tick zero-reward rows.
         if (id == CombatSkillId.MELEE_NEUTRAL && zeroAction
                 && ticks < MIN_PASSIVE_MELEE_NEUTRAL_TICKS) {
+            return;
+        }
+        // Failed ANCHOR_COMBO plans that exit within a couple of ticks and did
+        // nothing only add noise; the failure cooldown throttles re-selection.
+        if (id == CombatSkillId.ANCHOR_COMBO && zeroAction && ticks <= 2) {
             return;
         }
         // Round every component first so the logged reward always reproduces
@@ -743,6 +781,7 @@ public final class HybridCombatRuntime {
         episodeMaceSmashBonus = 0.0;
         episodeHealBonus = 0.0;
         episodeWastePenalty = 0.0;
+        episodeLandedSuccess = false;
     }
 
     private void updateEpisodeFromPreviousTick(@NotNull Player bot, @NotNull Player target) {
@@ -756,12 +795,20 @@ public final class HybridCombatRuntime {
         episodeDamageTaken += dmgTaken;
         if (dmgDealt > 0.0) {
             aggressivePearlNeedsDamage = false;
-            if (prevTargetBlocking && prevHoldingAxe) {
+            boolean shieldBreak = prevTargetBlocking && prevHoldingAxe;
+            boolean maceSmash = prevHoldingMace
+                    && (prevFallDistance > 1.5f || !prevBotGround);
+            if (shieldBreak) {
                 episodeShieldBreakBonus += 2.0;
             }
-            if (prevHoldingMace && (prevFallDistance > 1.5f || !prevBotGround)) {
+            if (maceSmash) {
                 episodeMaceSmashBonus += 2.0;
             }
+            // Any landed damage (Mace smash, shield break, crystal/anchor
+            // explosion hit, etc.) is a successful action rather than wasted
+            // setup: clear accumulated penalties and ignore later setup ticks.
+            episodeLandedSuccess = true;
+            episodeWastePenalty = 0.0;
         }
         if (activeSkill != null && activeSkill.id() == CombatSkillId.RETREAT_HEAL) {
             double hpGain = Math.max(0.0, bot.getHealth() - prevBotHp);
@@ -2552,10 +2599,24 @@ public final class HybridCombatRuntime {
     // ------------------------------------------------------------------
 
     private void noteWaste() {
-        if (activeSkill != null) {
+        if (activeSkill != null && !episodeLandedSuccess && !isNormalSetupState(moduleState)) {
             episodeWastePenalty = Math.min(MAX_EPISODE_WASTE_PENALTY,
                     episodeWastePenalty + 0.25);
         }
+    }
+
+    /** Boost/swap/setup phases are normal macro steps, never wasted attempts. */
+    private static boolean isNormalSetupState(@Nullable String state) {
+        if (state == null) {
+            return false;
+        }
+        return switch (state) {
+            case "TAKEOFF_BOOST", "DIVE_TRACK", "CHESTPLATE_SWAP_OR_HOLD",
+                 "AIR_TRACK", "PREP_DASH", "GAP_CLOSE", "PLACE_ANCHOR",
+                 "CHARGE", "CHARGE_ANCHOR", "SAFE_BACKSTEP", "SAFE_ANCHOR_COVER",
+                 "PLACE_OBSIDIAN", "PLACE_CRYSTAL", "AIM_THROW_PEARL", "WAIT_LAND" -> true;
+            default -> false;
+        };
     }
 
     private void syncEquipment(@NotNull Player bot) {
