@@ -28,6 +28,7 @@ public class Kit {
     private final ItemStack offHand;
     private final List<PotionEffect> potionEffects;
     private final KitRules rules;
+    private final KitCapabilities capabilities;
 
     public Kit(@NotNull String id,
                @NotNull String displayName,
@@ -45,6 +46,7 @@ public class Kit {
         this.offHand = offHand != null ? offHand.clone() : null;
         this.potionEffects = Collections.unmodifiableList(new ArrayList<>(potionEffects));
         this.rules = Objects.requireNonNull(rules, "rules cannot be null");
+        this.capabilities = KitCapabilities.infer(this.mainContents, this.offHand);
     }
 
     /**
@@ -205,5 +207,10 @@ public class Kit {
     @NotNull
     public KitRules getRules() {
         return rules;
+    }
+
+    @NotNull
+    public KitCapabilities getCapabilities() {
+        return capabilities;
     }
 }

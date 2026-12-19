@@ -55,6 +55,7 @@ public abstract class Match {
 
     protected long startTime;
     protected long endTime;
+    private volatile int winningTeamIndex = -2;
     private BukkitTask countdownTask;
     private BukkitTask matchTickerTask;
     private BukkitTask celebrationTask;
@@ -522,6 +523,8 @@ public abstract class Match {
             return;
         }
 
+        this.winningTeamIndex = winningTeamIndex;
+
         if (countdownTask != null) {
             countdownTask.cancel();
             countdownTask = null;
@@ -809,5 +812,14 @@ public abstract class Match {
     @Nullable
     public WorldBorder getWorldBorder() {
         return worldBorder;
+    }
+
+    /**
+     * Winning team index captured when the match enters ENDING.
+     *
+     * @return 0 or 1 for a winner, -1 for a draw, -2 if the outcome is not decided yet.
+     */
+    public int getWinningTeamIndex() {
+        return winningTeamIndex;
     }
 }

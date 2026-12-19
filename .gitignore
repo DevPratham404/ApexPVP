@@ -23,3 +23,12 @@ apex2/
 *.zip
 .DS_Store
 *.DS_Store
+
+# Training data output (contains player telemetry)
+training_data/
+
+# Python training pipeline artifacts
+ml/models/
+ml/.venv/
+__pycache__/
+

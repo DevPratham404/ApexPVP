@@ -32,6 +32,7 @@ public class ArenaInstance {
 
     private final AtomicReference<ArenaState> state;
     private final RollbackSnapshot rollbackSnapshot;
+    private final HazardIndex hazardIndex;
     private volatile long lastUsedTimestamp;
     private final boolean dynamic;
 
@@ -87,6 +88,7 @@ public class ArenaInstance {
 
         this.state = new AtomicReference<>(ArenaState.AVAILABLE);
         this.rollbackSnapshot = new RollbackSnapshot();
+        this.hazardIndex = new HazardIndex(world, bounds);
         this.lastUsedTimestamp = System.currentTimeMillis();
     }
 
@@ -97,6 +99,7 @@ public class ArenaInstance {
     public synchronized void applyTemplateUpdate(@NotNull ArenaTemplate updatedTemplate) {
         this.template = Objects.requireNonNull(updatedTemplate, "template cannot be null");
         this.bounds = updatedTemplate.getRelativeBounds().offset(originX, originY, originZ);
+        this.hazardIndex.setBounds(this.bounds);
         this.spawnA = updatedTemplate.getRelativeSpawnA().toLocation(world, originX, originY, originZ);
         this.spawnB = updatedTemplate.getRelativeSpawnB().toLocation(world, originX, originY, originZ);
         ArenaTemplate.SpawnPoint relC = updatedTemplate.getRelativeSpawnC();
@@ -122,6 +125,7 @@ public class ArenaInstance {
         state.set(ArenaState.REGENERATING);
         new ArenaRollbackTask(plugin, this, blocksPerTick, () -> {
             rollbackSnapshot.clear();
+            hazardIndex.rebuild();
             this.lastUsedTimestamp = System.currentTimeMillis();
             state.set(ArenaState.AVAILABLE);
             removeChunkTickets(plugin);
@@ -250,6 +254,11 @@ public class ArenaInstance {
     @NotNull
     public RollbackSnapshot getRollbackSnapshot() {
         return rollbackSnapshot;
+    }
+
+    @NotNull
+    public HazardIndex getHazardIndex() {
+        return hazardIndex;
     }
 
     public long getLastUsedTimestamp() {

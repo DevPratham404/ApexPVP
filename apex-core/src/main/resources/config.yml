@@ -128,4 +128,13 @@ ffa:
   entry-fee: 10.0
   win-reward: 40.0
 
+# Behavior-Cloning Training Data Recorder
+# Records one CSV row per player per tick for human-vs-human 1v1s.
+# Data is written to plugins/ApexPvP/training_data/<kit>/<rank>.csv plus matches.csv.
+training-recorder:
+  enabled: true             # Off on production networks; ON here to collect BC data
+  record-bots: true         # Record /practice bot duels (human rows only)
+  compression-gzip: false   # true writes .csv.gz files instead of .csv
+
+
 

@@ -1,0 +1,114 @@
+package com.apexpvp.training.bot.skills;
+
+import com.apexpvp.training.bot.HybridCombatRuntime;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Jump + look down (75-85 deg) + throw Wind Charge + swap to Mace + track the
+ * target horizontally + falling smash when {@code fallDistance > 1.5}.
+ */
+public final class WindLaunchSmashSkill implements CombatSkill {
+
+    private boolean launched;
+    private long startTick;
+    private long launchTick;
+
+    @Override
+    @NotNull
+    public CombatSkillId id() {
+        return CombatSkillId.WIND_LAUNCH_SMASH;
+    }
+
+    @Override
+    public boolean canExecute(@NotNull BotContext ctx) {
+        // Wind Charge may launch from close range too (grounded-mace fix), as
+        // long as a charge remains and the target is within launch band.
+        // Once launched, keep the macro action alive through the whole arc so
+        // the last Wind Charge still completes its falling smash.
+        if (launched) {
+            return ctx.dist() <= 12.0 || !ctx.bot().isOnGround();
+        }
+        return ctx.hasWindCharge() && ctx.dist() <= 10.5;
+    }
+
+    @Override
+    public void start(@NotNull BotContext ctx) {
+        launched = false;
+        startTick = ctx.tick();
+        launchTick = -1;
+    }
+
+    @Override
+    public void tick(@NotNull BotContext ctx) {
+        HybridCombatRuntime runtime = ctx.runtime();
+        Player bot = ctx.bot();
+        Player target = ctx.target();
+        double dist = ctx.dist();
+
+        if (!launched) {
+            if (!ctx.hasWindCharge() || dist > 10.5) {
+                return;
+            }
+            if (!runtime.swapToMaterial(Material.WIND_CHARGE)) {
+                return;
+            }
+            Location eye = bot.getEyeLocation();
+            Location chest = target.getLocation().clone().add(0.0, target.getHeight() * 0.5, 0.0);
+            float yaw = HybridCombatRuntime.aimToward(eye, chest)[0];
+            float pitch = runtime.tier().windChargePitchDegrees();
+            float chance = Math.max(0.05f, runtime.tier().windChargeChance());
+            float inaccuracy = 1.0f - chance;
+            yaw += (runtime.random().nextFloat() * 2.0f - 1.0f) * inaccuracy * 12.0f;
+            pitch += (runtime.random().nextFloat() * 2.0f - 1.0f) * inaccuracy * 8.0f;
+            pitch = (float) HybridCombatRuntime.clamp(pitch, 75.0, 85.0);
+            if (runtime.throwWindCharge(yaw, pitch)) {
+                launched = true;
+                launchTick = runtime.tick();
+                runtime.setMovementOverride(1, 0, true, true, false);
+                runtime.lockHotbar();
+                runtime.setModuleState("LAUNCH");
+            }
+            return;
+        }
+
+        // Airborne tracking / falling smash.
+        if (runtime.hasMaterial(Material.MACE)
+                && (bot.getFallDistance() > 1.5f || (launchTick >= 0 && runtime.tick() - launchTick > 3))
+                && !runtime.isHolding(Material.MACE)) {
+            runtime.swapToMaterial(Material.MACE);
+        }
+        runtime.lockHotbar();
+        int forward = dist > 1.15 ? 1 : (dist < 0.9 ? -1 : 0);
+        runtime.setMovementOverride(forward, 0, true, false, false);
+        boolean descending = bot.getVelocity().getY() <= 0.05 || bot.isOnGround();
+        if (bot.getFallDistance() > 1.5f && dist <= 3.2 && descending) {
+            runtime.setModuleState("SMASH");
+            runtime.queueAttack();
+        } else if (!bot.isOnGround()) {
+            runtime.setModuleState("WIND_BURST");
+        }
+    }
+
+    @Override
+    public boolean isFinished(@NotNull BotContext ctx) {
+        if (!launched) {
+            return ctx.tick() - startTick > 3;
+        }
+        long elapsed = ctx.tick() - launchTick;
+        if (elapsed > 100) {
+            return true;
+        }
+        // Finished once the launch arc has come back down. Landing close to
+        // the opponent must also release the macro action so the selector can
+        // re-plan (launch again with a remaining charge, CREATE_SPACE, etc.).
+        return elapsed >= 4 && ctx.bot().isOnGround() && ctx.bot().getFallDistance() <= 0.05f;
+    }
+
+    @Override
+    public int priorityHint() {
+        return 50;
+    }
+}

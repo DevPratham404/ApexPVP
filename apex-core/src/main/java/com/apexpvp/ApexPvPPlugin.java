@@ -10,6 +10,7 @@ import com.apexpvp.match.listener.MatchListener;
 import com.apexpvp.profile.ProfileManager;
 import com.apexpvp.profile.listener.ProfileListener;
 import com.apexpvp.util.TextUtil;
+import com.apexpvp.command.ApexBotCommand;
 import com.apexpvp.command.ApexCommand;
 import com.apexpvp.command.ArenaCommand;
 import com.apexpvp.command.BetCommand;
@@ -32,6 +33,9 @@ import com.apexpvp.integration.proxy.VelocityReporter;
 import com.apexpvp.leaderboard.LeaderboardManager;
 import com.apexpvp.party.PartyManager;
 import com.apexpvp.queue.QueueManager;
+import com.apexpvp.training.DuelDataRecorder;
+import com.apexpvp.training.TrainingDataListener;
+import com.apexpvp.training.bot.OnnxBotModelManager;
 import com.apexpvp.ui.bossbar.LobbyBossBarManager;
 import com.apexpvp.ui.gui.KitGUI;
 import com.apexpvp.ui.gui.KitEditorGUI;
@@ -113,6 +117,8 @@ public class ApexPvPPlugin extends JavaPlugin {
     private SpectateBetGUI spectateBetGUI;
     private LobbyBossBarManager lobbyBossBarManager;
     private SpectatorManager spectatorManager;
+    private DuelDataRecorder trainingRecorder;
+    private OnnxBotModelManager botModelManager;
 
     private boolean citizensAvailable;
     private boolean faweAvailable;
@@ -200,6 +206,17 @@ public class ApexPvPPlugin extends JavaPlugin {
         this.spectatorManager = new SpectatorManager(this);
         getServer().getPluginManager().registerEvents(spectatorManager, this);
 
+        // 7b. Behavior-cloning training data recorder (optional, config-gated)
+        this.trainingRecorder = new DuelDataRecorder(this);
+        if (trainingRecorder.isEnabled()) {
+            getServer().getPluginManager().registerEvents(new TrainingDataListener(trainingRecorder), this);
+            trainingRecorder.start();
+        }
+
+        // 7c. Behavior-cloning ONNX bot models (optional; legacy bot fallback)
+        this.botModelManager = new OnnxBotModelManager(this);
+        this.botModelManager.initialize();
+
         // 8. Initialize Escrow, Queue, Duels, and Party Systems
         this.escrowManager = new EscrowManager(this);
         this.queueManager = new QueueManager(this);
@@ -262,11 +279,17 @@ public class ApexPvPPlugin extends JavaPlugin {
         }
 
         // 3. Abort all active matches and restore player inventories
+        if (trainingRecorder != null) {
+            trainingRecorder.shutdown();
+        }
         if (spectatorManager != null) {
             spectatorManager.leaveAllSessions();
         }
         if (matchManager != null) {
             matchManager.shutdown();
+        }
+        if (botModelManager != null) {
+            botModelManager.shutdown();
         }
 
         // 4. Refund active escrows and spectator bets
@@ -405,6 +428,11 @@ public class ApexPvPPlugin extends JavaPlugin {
             getCommand("ffa").setExecutor(ffaCmd);
             getCommand("ffa").setTabCompleter(ffaCmd);
         }
+        if (getCommand("apexbot") != null) {
+            ApexBotCommand botCmd = new ApexBotCommand(this);
+            getCommand("apexbot").setExecutor(botCmd);
+            getCommand("apexbot").setTabCompleter(botCmd);
+        }
     }
 
     @NotNull
@@ -483,6 +511,16 @@ public class ApexPvPPlugin extends JavaPlugin {
     @NotNull
     public MatchManager getMatchManager() {
         return matchManager;
+    }
+
+    @NotNull
+    public DuelDataRecorder getTrainingRecorder() {
+        return trainingRecorder;
+    }
+
+    @Nullable
+    public OnnxBotModelManager getBotModelManager() {
+        return botModelManager;
     }
 
     @NotNull

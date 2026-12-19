@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -204,12 +205,34 @@ public class ArenaManager {
         // A reload must reflect the file exactly; otherwise deleted templates linger.
         templates.clear();
 
+        // Reserve explicit template ids first so templates saved without a
+        // `template-id` (older builds) can be assigned a collision-free id below.
+        Set<Integer> reservedIds = new HashSet<>();
+        int highestId = 0;
+        for (String key : section.getKeys(false)) {
+            ConfigurationSection tSec = section.getConfigurationSection(key);
+            if (tSec == null) continue;
+            int explicitId = tSec.getInt("template-id", 0);
+            if (explicitId > 0) {
+                reservedIds.add(explicitId);
+                highestId = Math.max(highestId, explicitId);
+            }
+        }
+
         for (String key : section.getKeys(false)) {
             ConfigurationSection tSec = section.getConfigurationSection(key);
             if (tSec == null) continue;
 
             try {
-                int templateId = tSec.getInt("template-id");
+                int configuredId = tSec.getInt("template-id", 0);
+                int templateId = configuredId;
+                // A missing id defaults to 0 and used to make every imported/
+                // wizard-created arena share the same grid cell (origin X = 0),
+                // which looked like a random prebuilt arena appearing instead.
+                if (templateId <= 0 || !reservedIds.remove(templateId)) {
+                    templateId = ++highestId;
+                }
+                boolean idChanged = templateId != configuredId;
                 String displayName = tSec.getString("display-name", key);
 
                 // Relative bounds
@@ -274,6 +297,13 @@ public class ArenaManager {
 
                 templates.put(key.toLowerCase(), template);
                 instances.put(key.toLowerCase(), new CopyOnWriteArrayList<>());
+
+                if (idChanged) {
+                    // Persist the repaired id so the arena keeps a stable grid cell.
+                    saveTemplateToConfig(template);
+                    plugin.getLogger().info("Assigned missing template-id " + templateId
+                            + " to arena '" + key + "'.");
+                }
             } catch (Exception e) {
                 plugin.getLogger().log(Level.SEVERE, "Failed to load arena template: " + key, e);
             }
@@ -370,6 +400,9 @@ public class ArenaManager {
                         + "Fix the file then run /arena rebuild " + instance.getTemplate().getId() + ".");
             }
         }
+
+        // Rebuild the block-hazard index once the final platform is in place.
+        instance.getHazardIndex().rebuild();
     }
 
     /**
@@ -1053,6 +1086,7 @@ public class ArenaManager {
         config.set(path + ".spawns.ffa.pitch", ffa.pitch());
 
         config.set(path + ".enabled", template.isEnabled());
+        config.set(path + ".template-id", template.getTemplateId());
         config.set(path + ".prebuilt", template.isPrebuilt());
         // Setting null removes the key so resetting an icon survives a reload too.
         config.set(path + ".icon", template.getIconMaterial());

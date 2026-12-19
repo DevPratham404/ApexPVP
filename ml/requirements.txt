@@ -1,0 +1,6 @@
+# Behavior-cloning training pipeline dependencies (ml/train_bot.py)
+torch>=2.2
+pandas>=2.0
+numpy>=1.24
+onnx>=1.15
+onnxruntime>=1.17

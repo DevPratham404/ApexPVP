@@ -4,6 +4,7 @@ import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.arena.ArenaManager;
 import com.apexpvp.arena.ArenaState;
+import com.apexpvp.arena.BlockPos;
 import com.apexpvp.kit.KitRules;
 import com.apexpvp.match.Match;
 import org.bukkit.block.Block;
@@ -52,6 +53,7 @@ public class BlockTrackerListener implements Listener {
         }
 
         instance.getRollbackSnapshot().recordOriginal(block);
+        instance.getHazardIndex().remove(BlockPos.of(block));
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -77,6 +79,7 @@ public class BlockTrackerListener implements Listener {
 
         // Record the pristine state before the placed block replaced it (e.g., Air, TallGrass)
         instance.getRollbackSnapshot().recordOriginal(event.getBlockReplacedState());
+        instance.getHazardIndex().addIfHazard(block);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -99,6 +102,7 @@ public class BlockTrackerListener implements Listener {
         }
 
         instance.getRollbackSnapshot().recordOriginal(block);
+        instance.getHazardIndex().addIfHazard(block);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -115,6 +119,7 @@ public class BlockTrackerListener implements Listener {
         }
 
         instance.getRollbackSnapshot().recordOriginal(block);
+        instance.getHazardIndex().remove(BlockPos.of(block));
     }
 
     /**
@@ -140,6 +145,7 @@ public class BlockTrackerListener implements Listener {
             ArenaInstance instance = arenaManager.findInstanceAt(block.getLocation());
             if (instance != null && instance.getState() == ArenaState.IN_USE) {
                 instance.getRollbackSnapshot().recordOriginal(block);
+                instance.getHazardIndex().remove(BlockPos.of(block));
             }
         }
     }
@@ -150,6 +156,7 @@ public class BlockTrackerListener implements Listener {
             ArenaInstance instance = arenaManager.findInstanceAt(block.getLocation());
             if (instance != null && instance.getState() == ArenaState.IN_USE) {
                 instance.getRollbackSnapshot().recordOriginal(block);
+                instance.getHazardIndex().remove(BlockPos.of(block));
             }
         }
     }
@@ -160,6 +167,7 @@ public class BlockTrackerListener implements Listener {
         ArenaInstance instance = arenaManager.findInstanceAt(toBlock.getLocation());
         if (instance != null && instance.getState() == ArenaState.IN_USE) {
             instance.getRollbackSnapshot().recordOriginal(toBlock);
+            instance.getHazardIndex().addIfHazard(toBlock);
         }
     }
 
@@ -169,6 +177,7 @@ public class BlockTrackerListener implements Listener {
         ArenaInstance instance = arenaManager.findInstanceAt(block.getLocation());
         if (instance != null && instance.getState() == ArenaState.IN_USE) {
             instance.getRollbackSnapshot().recordOriginal(block);
+            instance.getHazardIndex().remove(BlockPos.of(block));
         }
     }
 
@@ -178,6 +187,7 @@ public class BlockTrackerListener implements Listener {
         ArenaInstance instance = arenaManager.findInstanceAt(block.getLocation());
         if (instance != null && instance.getState() == ArenaState.IN_USE) {
             instance.getRollbackSnapshot().recordOriginal(block);
+            instance.getHazardIndex().remove(BlockPos.of(block));
         }
     }
 
@@ -187,6 +197,7 @@ public class BlockTrackerListener implements Listener {
         ArenaInstance instance = arenaManager.findInstanceAt(block.getLocation());
         if (instance != null && instance.getState() == ArenaState.IN_USE) {
             instance.getRollbackSnapshot().recordOriginal(block);
+            instance.getHazardIndex().addIfHazard(block);
         }
     }
 }

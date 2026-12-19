@@ -13,6 +13,11 @@ softdepend:
   - PlaceholderAPI
   - FastAsyncWorldEdit
 
+# Downloaded by Paper's runtime library loader before the plugin is enabled.
+libraries:
+  - com.microsoft.onnxruntime:onnxruntime:1.24.2
+  - com.google.code.gson:gson:2.11.0
+
 commands:
   duel:
     description: Issue, accept, or decline a 1v1 duel challenge, or open Dueling Hub
@@ -72,6 +77,10 @@ commands:
     description: Join or manage Free-For-All (FFA) deathmatches
     usage: /ffa [queue [kit]|leave|status|party [kit]|<kit>]
     aliases: [freeforall, deathmatch]
+  apexbot:
+    description: Test and inspect Behavior Cloning ONNX practice bots
+    usage: /apexbot <test <kit> [tier]|list|reload>
+    permission: apexpvp.bot.admin
 
 permissions:
   apexpvp.ffa:
@@ -86,6 +95,10 @@ permissions:
       apexpvp.simduel: true
       apexpvp.kit.admin: true
       apexpvp.arena.admin: true
+      apexpvp.bot.admin: true
+  apexpvp.bot.admin:
+    description: Test and manage Behavior Cloning ONNX practice bots
+    default: op
   apexpvp.kit:
     description: Access to /kits menu
     default: true

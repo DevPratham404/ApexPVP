@@ -23,6 +23,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -277,6 +278,11 @@ public class ArenaWizard implements Listener {
         int centerZ = (minZ + maxZ) / 2;
         int height = Math.max(25, maxY - minY);
 
+        // Remember the exact selected cuboid so the blocks can be copied verbatim
+        // into the arena world when the wizard finishes.
+        session.pos1 = new Location(player.getWorld(), minX, minY, minZ);
+        session.pos2 = new Location(player.getWorld(), maxX, maxY, maxZ);
+
         session.relativeBounds = new ArenaBounds(minX - centerX, 0, minZ - centerZ,
                 maxX - centerX, height, maxZ - centerZ);
         session.selectionCenter = new Location(a.getWorld(), centerX, minY, centerZ);
@@ -342,13 +348,40 @@ public class ArenaWizard implements Listener {
         }
 
         String id = uniqueId(displayName);
+
+        if (session.relativeBounds == null || session.pos1 == null || session.pos2 == null
+                || session.pos1.getWorld() == null) {
+            TextUtil.sendPrefixed(player, "<red>Your arena selection is missing. Type <yellow>cancel</yellow> and start again.");
+            return;
+        }
+
+        // Copy the actual selected blocks into a schematic. Without this the new
+        // arena would only ever show the generated fallback platform.
+        File schematic = new File(plugin.getArenaManager().getSchematicsFolder(), id + ".schem");
+        boolean copied = com.apexpvp.integration.worldedit.WorldEditHook.saveRegionAsSchematic(
+                session.pos1.getWorld(),
+                session.pos1.getBlockX(), session.pos1.getBlockY(), session.pos1.getBlockZ(),
+                session.pos2.getBlockX(), session.pos2.getBlockY(), session.pos2.getBlockZ(),
+                schematic);
+        if (!copied) {
+            TextUtil.sendPrefixed(player, "<red>Could not copy the selected blocks. "
+                    + "Make sure WorldEdit or FastAsyncWorldEdit is installed, then try again.");
+            return;
+        }
+        TextUtil.sendPrefixed(player, "<gray>Saved <white>" + (session.pos2.getBlockX() - session.pos1.getBlockX() + 1)
+                + "x" + (session.pos2.getBlockZ() - session.pos1.getBlockZ() + 1)
+                + "</white> arena blocks to <white>" + schematic.getName() + "</white>.");
+
         boolean created = plugin.getArenaManager().createTemplate(
                 id, displayName, session.relativeBounds,
                 session.team1, session.team2, session.team3, session.team4, session.spectator,
-                false, false, true, false, true, true, null
+                false, false, true, false, true, true, schematic.getName()
         );
 
         if (!created) {
+            // Do not leave an orphaned schematic behind.
+            //noinspection ResultOfMethodCallIgnored
+            schematic.delete();
             TextUtil.sendPrefixed(player, "<red>Could not create the arena. Please try a different name.");
             return;
         }

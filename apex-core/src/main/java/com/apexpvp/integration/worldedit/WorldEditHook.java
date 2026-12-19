@@ -87,6 +87,28 @@ public class WorldEditHook {
     }
 
     /**
+     * Copies a cuboid region from any world into a standalone schematic file.
+     *
+     * <p>Used by the arena creation wizard so an arena built in the lobby (or any
+     * other world) is captured and pasted into its dedicated arena cell instead of
+     * being replaced by the generic fallback platform.</p>
+     *
+     * @return {@code true} when the schematic was written successfully.
+     */
+    public static boolean saveRegionAsSchematic(@NotNull World world,
+                                                int minX, int minY, int minZ,
+                                                int maxX, int maxY, int maxZ,
+                                                @NotNull File destination) {
+        if (!isAvailable()) return false;
+        try {
+            return WorldEditAdapter.saveRegionAsSchematic(world, minX, minY, minZ,
+                    maxX, maxY, maxZ, destination);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
      * Inner adapter isolating WorldEdit/FAWE class references.
      * Only loaded into JVM if isAvailable() evaluates to true.
      */
@@ -114,6 +136,58 @@ public class WorldEditHook {
 
             return new ArenaBounds(min.getBlockX(), min.getBlockY(), min.getBlockZ(),
                                    max.getBlockX(), max.getBlockY(), max.getBlockZ());
+        }
+
+        static boolean saveRegionAsSchematic(@NotNull World world,
+                                             int minX, int minY, int minZ,
+                                             int maxX, int maxY, int maxZ,
+                                             @NotNull File destination) {
+            try {
+                com.sk89q.worldedit.world.World weWorld =
+                        com.sk89q.worldedit.bukkit.BukkitAdapter.adapt(world);
+                com.sk89q.worldedit.math.BlockVector3 min = com.sk89q.worldedit.math.BlockVector3.at(
+                        Math.min(minX, maxX), Math.min(minY, maxY), Math.min(minZ, maxZ));
+                com.sk89q.worldedit.math.BlockVector3 max = com.sk89q.worldedit.math.BlockVector3.at(
+                        Math.max(minX, maxX), Math.max(minY, maxY), Math.max(minZ, maxZ));
+                com.sk89q.worldedit.regions.Region region =
+                        new com.sk89q.worldedit.regions.CuboidRegion(min, max);
+
+                com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard clipboard =
+                        new com.sk89q.worldedit.extent.clipboard.BlockArrayClipboard(region);
+                clipboard.setOrigin(region.getMinimumPoint());
+
+                try (com.sk89q.worldedit.EditSession editSession =
+                             com.sk89q.worldedit.WorldEdit.getInstance().newEditSession(weWorld)) {
+                    com.sk89q.worldedit.function.operation.Operations.complete(
+                            new com.sk89q.worldedit.function.operation.ForwardExtentCopy(
+                                    editSession, region, clipboard, region.getMinimumPoint()));
+                }
+
+                com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat format =
+                        com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByExtension("schem");
+                if (format == null) {
+                    format = com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByAlias("schem");
+                }
+                if (format == null) {
+                    format = com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByExtension("schematic");
+                }
+                if (format == null) {
+                    return false;
+                }
+
+                File parent = destination.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    return false;
+                }
+                try (java.io.OutputStream out = new java.io.FileOutputStream(destination);
+                     com.sk89q.worldedit.extent.clipboard.io.ClipboardWriter writer =
+                             format.getWriter(out)) {
+                    writer.write(clipboard);
+                }
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
 
         @Nullable
