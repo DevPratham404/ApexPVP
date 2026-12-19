@@ -287,6 +287,99 @@ public enum BotTierProfile {
         return ordinal() >= HT2.ordinal();
     }
 
+    /** Probability that a tier commits to an advanced setup/trigger. */
+    public float advancedSkillChance() {
+        return switch (this) {
+            case LT5 -> 0.35f;
+            case LT4 -> 0.45f;
+            case LT3 -> 0.55f;
+            case LT2 -> 0.65f;
+            case LT1 -> 0.75f;
+            case HT1 -> 0.88f;
+            case HT2 -> 0.92f;
+            case HT3 -> 0.955f;
+            case HT4 -> 0.98f;
+            case HT5 -> 1.0f;
+        };
+    }
+
+    /** Probability that a shield-raising bot notices an Axe swap and drops shield. */
+    public float antiStunDropChance() {
+        return switch (this) {
+            case LT5 -> 0.25f;
+            case LT4 -> 0.35f;
+            case LT3 -> 0.45f;
+            case LT2 -> 0.55f;
+            case LT1 -> 0.65f;
+            case HT1 -> 0.86f;
+            case HT2 -> 0.92f;
+            case HT3 -> 0.96f;
+            case HT4 -> 0.99f;
+            case HT5 -> 1.0f;
+        };
+    }
+
+    /** Ticks the shield is kept dropped during an anti-stun counter (4-8). */
+    public int antiStunDropTicks() {
+        return switch (this) {
+            case LT5, LT4 -> 8;
+            case LT3, LT2 -> 7;
+            case LT1 -> 6;
+            case HT1, HT2 -> 5;
+            case HT3, HT4, HT5 -> 4;
+        };
+    }
+
+    /** Use ticks to pre-charge a crossbow (kept loaded for the cart shot). */
+    public int crossbowLoadTicks() {
+        return switch (this) {
+            case LT5 -> 34;
+            case LT4 -> 32;
+            case LT3 -> 30;
+            case LT2 -> 28;
+            case LT1 -> 26;
+            case HT1 -> 22;
+            case HT2 -> 21;
+            case HT3 -> 20;
+            case HT4 -> 19;
+            case HT5 -> 18;
+        };
+    }
+
+    /** Ticks to fully draw a bow before release. */
+    public int bowDrawTicks() {
+        return switch (this) {
+            case LT5 -> 26;
+            case LT4 -> 24;
+            case LT3 -> 22;
+            case LT2 -> 20;
+            case LT1 -> 18;
+            case HT1 -> 14;
+            case HT2 -> 13;
+            case HT3 -> 12;
+            case HT4 -> 11;
+            case HT5 -> 10;
+        };
+    }
+
+    /** Target-velocity prediction ticks used for ranged lead. */
+    public double rangedLeadTicks(double dist) {
+        double base = Math.max(0.0, dist) * 0.55;
+        double factor = switch (this) {
+            case LT5 -> 1.35;
+            case LT4 -> 1.28;
+            case LT3 -> 1.20;
+            case LT2 -> 1.12;
+            case LT1 -> 1.06;
+            case HT1 -> 1.0;
+            case HT2 -> 0.98;
+            case HT3 -> 0.96;
+            case HT4 -> 0.94;
+            case HT5 -> 0.92;
+        };
+        return base * factor;
+    }
+
     /** Minimum ticks between fallback sprint-jumps for mace kits with no charges. */
     public int fallbackJumpIntervalTicks() {
         return switch (this) {

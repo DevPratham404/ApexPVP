@@ -25,10 +25,18 @@ from collections import defaultdict
 from pathlib import Path
 
 SKILLS = [
+    # Original 9.
     "WIND_LAUNCH_SMASH", "WIND_BURST_CHAIN", "STUN_SLAM", "PEARL_CATCH",
     "LUNGE_SWAP", "CREATE_SPACE", "CRYSTAL_COMBO", "RETREAT_HEAL",
     "MELEE_NEUTRAL",
+    # Extended 18.
+    "SPEAR_MACE", "ELYTRA_MACE", "PEARL_MACE", "SAFE_PEARL_ESCAPE",
+    "SHIELD_BREAKER", "HIT_SELECT_SPACING", "ANTI_STUN_DROP",
+    "PEARL_FLASH_COMBO", "HIT_CRYSTAL", "DTAP_CRYSTAL", "ANCHOR_COMBO",
+    "CART_COMBO", "INSTA_CART", "CROSSBOW_CART", "WEB_TRAP_LAVA",
+    "WEB_EXPLOSIVE_TRAP", "BOW_CROSSBOW_PRESSURE", "RIPTIDE_DIVE",
 ]
+assert len(SKILLS) == 27
 
 
 def parse_args() -> argparse.Namespace:

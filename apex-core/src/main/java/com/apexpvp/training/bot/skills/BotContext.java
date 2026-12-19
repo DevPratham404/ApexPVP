@@ -125,6 +125,71 @@ public final class BotContext {
                 hasMeleeWeapon());
     }
 
+    public boolean hasSpear() {
+        return runtime.hasMaterialMatching(type -> type.name().endsWith("_SPEAR"));
+    }
+
+    public boolean hasTrident() {
+        return runtime.hasMaterial(Material.TRIDENT);
+    }
+
+    public boolean hasSpearOrTridentAny() {
+        return hasSpear() || hasTrident();
+    }
+
+    public boolean hasElytra() {
+        Player bot = bot();
+        if (bot.getInventory() != null && bot.getInventory().getChestplate() != null
+                && bot.getInventory().getChestplate().getType() == Material.ELYTRA) {
+            return true;
+        }
+        return runtime.hasMaterial(Material.ELYTRA);
+    }
+
+    public boolean hasEndCrystal() { return runtime.hasMaterial(Material.END_CRYSTAL); }
+    public boolean hasObsidianLike() {
+        return runtime.hasMaterial(Material.OBSIDIAN) || runtime.hasMaterial(Material.CRYING_OBSIDIAN);
+    }
+    public boolean hasRespawnAnchor() { return runtime.hasMaterial(Material.RESPAWN_ANCHOR); }
+    public boolean hasGlowstone() { return runtime.hasMaterial(Material.GLOWSTONE); }
+    public boolean hasRail() { return runtime.hasMaterialMatching(type -> type.name().endsWith("_RAIL") || type == Material.RAIL); }
+    public boolean hasTntMinecart() { return runtime.hasMaterial(Material.TNT_MINECART); }
+    public boolean hasCobweb() { return runtime.hasMaterial(Material.COBWEB); }
+    public boolean hasWaterBucket() { return runtime.hasMaterial(Material.WATER_BUCKET); }
+    public boolean hasLavaBucket() { return runtime.hasMaterial(Material.LAVA_BUCKET); }
+    public boolean hasFireworkRocket() { return runtime.hasMaterial(Material.FIREWORK_ROCKET); }
+    public boolean hasCrossbow() { return runtime.hasMaterial(Material.CROSSBOW); }
+    public boolean hasBow() { return runtime.hasMaterial(Material.BOW); }
+    public boolean hasArrow() {
+        return runtime.hasMaterial(Material.ARROW) || runtime.hasMaterial(Material.SPECTRAL_ARROW)
+                || runtime.hasMaterial(Material.TIPPED_ARROW);
+    }
+    public boolean hasFlintAndSteel() { return runtime.hasMaterial(Material.FLINT_AND_STEEL); }
+    public boolean hasFireCharge() { return runtime.hasMaterial(Material.FIRE_CHARGE); }
+    public boolean hasTotem() { return runtime.hasMaterial(Material.TOTEM_OF_UNDYING); }
+    public boolean hasFillerBlock() {
+        return runtime.hasMaterial(Material.COBBLESTONE) || runtime.hasMaterial(Material.STONE)
+                || runtime.hasMaterial(Material.OBSIDIAN) || runtime.hasMaterial(Material.DIRT)
+                || runtime.hasMaterial(Material.NETHERRACK);
+    }
+    public boolean botBlocking() { return bot().isBlocking(); }
+    public boolean botInWaterOrRain() {
+        Player bot = bot();
+        try {
+            if (bot.isInWater()) return true;
+            if (bot.getWorld() != null && bot.getWorld().hasStorm()) return true;
+        } catch (Throwable ignored) {
+        }
+        return observation() != null && observation().length > 54 && observation()[54] > 0.5f;
+    }
+    public Material targetMainHandType() { return runtime.targetMainHandType(); }
+    public boolean targetHoldingAxe() {
+        Material m = runtime.targetMainHandType();
+        return m != null && m.name().endsWith("_AXE");
+    }
+    public double botHealth() { return runtime.bot().getHealth(); }
+    public double botMaxHealth() { return HybridCombatRuntime.maxHealth(runtime.bot()); }
+
     /** Compact bucket used for the online contextual-bandit bias file. */
     @NotNull
     public String stateBucket() {

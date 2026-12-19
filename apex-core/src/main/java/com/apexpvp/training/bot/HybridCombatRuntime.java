@@ -11,6 +11,7 @@ import com.apexpvp.training.bot.skills.BotContext;
 import com.apexpvp.training.bot.skills.CombatSkill;
 import com.apexpvp.training.bot.skills.CombatSkillId;
 import com.apexpvp.training.bot.skills.SkillRegistry;
+import com.apexpvp.training.bot.skills.SkillConditions;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -19,6 +20,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.RespawnAnchor;
+import org.bukkit.entity.Arrow;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Entity;
@@ -165,6 +167,9 @@ public final class HybridCombatRuntime {
     private long sTapUntilTick;
     private long placeCooldownUntilTick;
     private boolean offhandHadTotem;
+    private boolean totemGuardActive;
+    private ItemStack totemGuardOldOffHand;
+    private int totemGuardTotemSourceSlot = -1;
     private long activeItemStartTick;
     private boolean attackExecutedLastTick;
     private boolean attackExecutedPreviousTick;
@@ -223,6 +228,7 @@ public final class HybridCombatRuntime {
         this.tickCounter = tickCounter;
         this.bot = bot;
         recoverIfFallen(bot);
+        updateTotemHazardGuard(bot);
         ensureTotemInOffHand(bot);
         guardActiveConsumable(bot);
         tickActiveItem(bot);
@@ -244,6 +250,7 @@ public final class HybridCombatRuntime {
         resetTickPlan();
         attackExecutedPreviousTick = attackExecutedLastTick;
         attackExecutedLastTick = false;
+        updateTotemHazardGuard(bot);
 
         // Resolve the previous tick's damage against the pre-action snapshot
         // while the previous skill episode is still active.
@@ -558,8 +565,14 @@ public final class HybridCombatRuntime {
         }
 
         if (activeSkill != null) {
-            activeSkill.tick(ctx);
-            if (activeSkill.id() == CombatSkillId.RETREAT_HEAL
+            try {
+                activeSkill.tick(ctx);
+            } catch (Throwable t) {
+                // A failing macro must never leave the bot holding a utility
+                // item: restore the weapon and hand control back to selection.
+                finishActiveSkill(bot, target);
+            }
+            if (activeSkill != null && activeSkill.id() == CombatSkillId.RETREAT_HEAL
                     && ("HEAL".equals(moduleState) || "RETREAT".equals(moduleState)
                     || "WATER".equals(moduleState))) {
                 return true;
@@ -627,6 +640,15 @@ public final class HybridCombatRuntime {
                     episodeDamageDealt, episodeDamageTaken,
                     episodeShieldBreakBonus, episodeMaceSmashBonus, episodeWastePenalty,
                     (int) Math.max(1, tickCounter - activeSkillStartTick));
+        } catch (Throwable ignored) {
+        }
+        // Guaranteed weapon restore before handing control back to the selector.
+        try {
+            restoreBestCombatWeapon(bot);
+            if (totemGuardActive) {
+                // Let the regular totem guard/ensure logic resume cleanly.
+                syncEquipment(bot);
+            }
         } catch (Throwable ignored) {
         }
         activeSkill = null;
@@ -1415,6 +1437,9 @@ public final class HybridCombatRuntime {
      * carried a totem there, so the kit's intended offhand is preserved.
      */
     private void ensureTotemInOffHand(@NotNull Player bot) {
+        if (totemGuardActive) {
+            return;
+        }
         PlayerInventory inv = bot.getInventory();
         ItemStack off = inv.getItemInOffHand();
         boolean offIsTotem = off != null && off.getType() == Material.TOTEM_OF_UNDYING;
@@ -1830,6 +1855,15 @@ public final class HybridCombatRuntime {
                 bot.getActiveItem() != null ? bot.getActiveItem().getType() : Material.AIR))) {
             return "blocked_active_consumable";
         }
+        // Central melee weapon guard: utility/food/throwable items may never be
+        // used for a standard melee swing. Abort this tick and force-swap to the
+        // best weapon (bypasses the 7-tick hotbar hysteresis).
+        ItemStack meleeHeld = bot.getInventory().getItemInMainHand();
+        Material meleeHeldType = meleeHeld == null ? Material.AIR : meleeHeld.getType();
+        if (SkillConditions.blocksMeleeSwing(meleeHeldType)) {
+            restoreBestCombatWeapon(bot);
+            return "blocked_nonweapon_swap(held=" + meleeHeldType.name() + ")";
+        }
         attackAttempts++;
         Location botLoc = bot.getLocation();
         Location targetLoc = target.getLocation();
@@ -1877,6 +1911,288 @@ public final class HybridCombatRuntime {
         attackExecuted++;
         attackExecutedLastTick = true;
         return "executed(cd=" + fmt(cooldown) + ")";
+    }
+
+    // ------------------------------------------------------------------
+    // Extended skill helpers & shared safeguards
+    // ------------------------------------------------------------------
+
+    /**
+     * Force-swaps (bypassing hotbar hysteresis) to the best combat weapon:
+     * airborne MACE, then SWORD > AXE > SPEAR/TRIDENT; Mace is only a grounded
+     * fallback when no better weapon exists.
+     */
+    public boolean restoreBestCombatWeapon(@NotNull Player bot) {
+        boolean airborne = !bot.isOnGround();
+        PlayerInventory inv = bot.getInventory();
+        Material best = null;
+        int bestPriority = -1;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack == null || stack.getType().isAir()) {
+                continue;
+            }
+            int priority = SkillConditions.weaponPriority(stack.getType(), airborne);
+            if (priority > bestPriority) {
+                bestPriority = priority;
+                best = stack.getType();
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        Material target = best;
+        ItemStack current = inv.getItemInMainHand();
+        if (current != null && current.getType() == target) {
+            lockHotbar();
+            return true;
+        }
+        return swapToMaterial(target);
+    }
+
+    /** Swaps the Elytra into the chestplate slot if it is in the inventory. */
+    public boolean equipElytra() {
+        PlayerInventory inv = bot.getInventory();
+        ItemStack chest = inv.getChestplate();
+        if (chest != null && chest.getType() == Material.ELYTRA) {
+            return true;
+        }
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = inv.getItem(slot);
+            if (stack != null && stack.getType() == Material.ELYTRA) {
+                ItemStack elytra = stack.clone();
+                ItemStack oldChest = chest == null ? new ItemStack(Material.AIR) : chest.clone();
+                inv.setItem(slot, oldChest);
+                inv.setChestplate(elytra);
+                syncEquipment(bot);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Consumes and launches a held Firework Rocket as an Elytra boost. */
+    public boolean useFireworkBoost() {
+        if (!isHolding(Material.FIREWORK_ROCKET)) {
+            return false;
+        }
+        PlayerInventory inv = bot.getInventory();
+        ItemStack held = inv.getItemInMainHand();
+        if (held == null || held.getType() != Material.FIREWORK_ROCKET) {
+            return false;
+        }
+        ItemStack one = held.clone();
+        one.setAmount(1);
+        try {
+            bot.boostElytra(one);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        consumeHeldOne();
+        syncEquipment(bot);
+        markItemHandled();
+        return true;
+    }
+
+    /** Defensive pearl launch along an explicit yaw/pitch (pitch away). */
+    public boolean throwPearlAlong(float yaw, float pitch) {
+        if (!isHolding(Material.ENDER_PEARL)) {
+            return false;
+        }
+        lookImmediate(yaw, (float) clamp(pitch, -90.0, 90.0));
+        consumeHeldOne();
+        try {
+            bot.launchProjectile(EnderPearl.class);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        pearlsThrown++;
+        bot.swingMainHand();
+        syncEquipment(bot);
+        markItemHandled();
+        return true;
+    }
+
+    /** Loads/launches a held Bow or Crossbow arrow toward a point. */
+    public boolean shootArrowAt(@NotNull Location aimPoint, boolean crossbow) {
+        Material weapon = crossbow ? Material.CROSSBOW : Material.BOW;
+        if (!isHolding(weapon) || !consumeInventoryItem(Material.ARROW, Material.SPECTRAL_ARROW, Material.TIPPED_ARROW)) {
+            return false;
+        }
+        float[] aim = aimToward(bot.getEyeLocation(), aimPoint);
+        lookImmediate(aim[0], aim[1]);
+        try {
+            Arrow arrow = bot.launchProjectile(Arrow.class);
+            if (arrow != null) {
+                Vector direction = aimPoint.toVector().subtract(bot.getEyeLocation().toVector());
+                if (direction.lengthSquared() > 1e-6) {
+                    direction.normalize().multiply(Math.max(2.2, Math.min(4.0, aimPoint.distance(bot.getEyeLocation()) * 0.25)));
+                    arrow.setVelocity(direction);
+                }
+            }
+        } catch (Throwable ignored) {
+            return false;
+        }
+        bot.swingMainHand();
+        syncEquipment(bot);
+        markItemHandled();
+        return true;
+    }
+
+    private boolean consumeInventoryItem(@NotNull Material... types) {
+        if (bot.getGameMode() == org.bukkit.GameMode.CREATIVE) {
+            return true;
+        }
+        PlayerInventory inv = bot.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack == null || stack.getType().isAir()) {
+                continue;
+            }
+            for (Material type : types) {
+                if (stack.getType() == type) {
+                    if (stack.getAmount() <= 1) {
+                        inv.setItem(i, i == inv.getHeldItemSlot()
+                                ? new ItemStack(Material.AIR) : null);
+                    } else {
+                        stack.setAmount(stack.getAmount() - 1);
+                        inv.setItem(i, stack);
+                    }
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Explosive offhand / Totem double-hand guard: while an opponent-owned End
+     * Crystal, charged Respawn Anchor or TNT Minecart sits within 6 blocks and
+     * the bot carries a Totem, temporarily force the Totem into the offhand.
+     */
+    private void updateTotemHazardGuard(@NotNull Player bot) {
+        boolean hazard = hasNearbyExplosiveHazard(bot);
+        PlayerInventory inv = bot.getInventory();
+        if (hazard) {
+            if (totemGuardActive) {
+                return;
+            }
+            ItemStack off = inv.getItemInOffHand();
+            if (off != null && off.getType() == Material.TOTEM_OF_UNDYING) {
+                totemGuardActive = true;
+                return;
+            }
+            int totemSlot = findInventorySlot(inv, Material.TOTEM_OF_UNDYING);
+            if (totemSlot < 0) {
+                return;
+            }
+            ItemStack totem = inv.getItem(totemSlot);
+            if (totem == null) {
+                return;
+            }
+            totemGuardOldOffHand = off == null ? new ItemStack(Material.AIR) : off.clone();
+            totemGuardTotemSourceSlot = totemSlot;
+            inv.setItemInOffHand(totem.clone());
+            inv.setItem(totemSlot, totemGuardOldOffHand.clone());
+            totemGuardActive = true;
+            syncEquipment(bot);
+            return;
+        }
+        if (!totemGuardActive) {
+            return;
+        }
+        totemGuardActive = false;
+        ItemStack off = inv.getItemInOffHand();
+        boolean offTotem = off != null && off.getType() == Material.TOTEM_OF_UNDYING;
+        ItemStack oldOff = totemGuardOldOffHand;
+        int sourceSlot = totemGuardTotemSourceSlot;
+        if (offTotem && oldOff != null && oldOff.getType() != Material.AIR) {
+            inv.setItemInOffHand(oldOff.clone());
+            int slot = sourceSlot;
+            if (slot < 0 || slot >= 36) {
+                slot = findEmptySlot(inv);
+            }
+            if (slot >= 0) {
+                ItemStack current = inv.getItem(slot);
+                if (current == null || current.getType().isAir()) {
+                    inv.setItem(slot, off.clone());
+                } else {
+                    int empty = findEmptySlot(inv);
+                    if (empty >= 0) {
+                        inv.setItem(empty, off.clone());
+                    }
+                }
+            }
+        } else if (!offTotem && oldOff != null && oldOff.getType() != Material.AIR) {
+            // The temporary Totem popped; restore the original offhand item.
+            inv.setItemInOffHand(oldOff.clone());
+        }
+        totemGuardOldOffHand = null;
+        totemGuardTotemSourceSlot = -1;
+        syncEquipment(bot);
+    }
+
+    private boolean hasNearbyExplosiveHazard(@NotNull Player bot) {
+        Location loc = bot.getLocation();
+        World world = loc.getWorld();
+        if (world == null) {
+            return false;
+        }
+        try {
+            for (Entity entity : world.getNearbyEntities(loc, 6.0, 6.0, 6.0)) {
+                if (entity instanceof EnderCrystal || entity instanceof ExplosiveMinecart) {
+                    if (entity.isValid() && !entity.isDead()
+                            && entity.getLocation().distanceSquared(loc) <= 36.0) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        int bx = loc.getBlockX();
+        int by = loc.getBlockY();
+        int bz = loc.getBlockZ();
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                if (dx * dx + dz * dz > 36) {
+                    continue;
+                }
+                for (int dy = -2; dy <= 3; dy++) {
+                    Block block = world.getBlockAt(bx + dx, by + dy, bz + dz);
+                    if (block.getType() != Material.RESPAWN_ANCHOR) {
+                        continue;
+                    }
+                    try {
+                        if (block.getBlockData() instanceof RespawnAnchor anchor
+                                && anchor.getCharges() > 0) {
+                            return true;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int findInventorySlot(@NotNull PlayerInventory inv, @NotNull Material type) {
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack != null && stack.getType() == type) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int findEmptySlot(@NotNull PlayerInventory inv) {
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack == null || stack.getType().isAir()) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     // ------------------------------------------------------------------

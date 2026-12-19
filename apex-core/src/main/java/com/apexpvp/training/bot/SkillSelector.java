@@ -48,13 +48,37 @@ public final class SkillSelector {
     private static final Map<CombatSkillId, Float> RULE_PRIORITY = new EnumMap<>(CombatSkillId.class);
 
     static {
+        // Safety overrides first.
         RULE_PRIORITY.put(CombatSkillId.RETREAT_HEAL, 100f);
+        RULE_PRIORITY.put(CombatSkillId.SAFE_PEARL_ESCAPE, 98f);
         RULE_PRIORITY.put(CombatSkillId.STUN_SLAM, 85f);
+        RULE_PRIORITY.put(CombatSkillId.ANTI_STUN_DROP, 84f);
         RULE_PRIORITY.put(CombatSkillId.PEARL_CATCH, 75f);
+        // Shield / melee tech.
+        RULE_PRIORITY.put(CombatSkillId.SHIELD_BREAKER, 72f);
+        // Crystal / anchor / pearl-flash tech.
+        RULE_PRIORITY.put(CombatSkillId.PEARL_FLASH_COMBO, 68f);
+        RULE_PRIORITY.put(CombatSkillId.DTAP_CRYSTAL, 67f);
         RULE_PRIORITY.put(CombatSkillId.CRYSTAL_COMBO, 65f);
+        RULE_PRIORITY.put(CombatSkillId.ANCHOR_COMBO, 64f);
+        RULE_PRIORITY.put(CombatSkillId.HIT_CRYSTAL, 62f);
+        // Aerial / mobility tech.
         RULE_PRIORITY.put(CombatSkillId.WIND_BURST_CHAIN, 60f);
+        RULE_PRIORITY.put(CombatSkillId.ELYTRA_MACE, 58f);
+        RULE_PRIORITY.put(CombatSkillId.SPEAR_MACE, 57f);
         RULE_PRIORITY.put(CombatSkillId.WIND_LAUNCH_SMASH, 55f);
+        RULE_PRIORITY.put(CombatSkillId.PEARL_MACE, 53f);
+        // Cart / trap tech.
+        RULE_PRIORITY.put(CombatSkillId.CROSSBOW_CART, 52f);
+        RULE_PRIORITY.put(CombatSkillId.INSTA_CART, 51f);
+        RULE_PRIORITY.put(CombatSkillId.WEB_EXPLOSIVE_TRAP, 50f);
+        RULE_PRIORITY.put(CombatSkillId.CART_COMBO, 49f);
+        // Spacing / lunge / ranged tech.
+        RULE_PRIORITY.put(CombatSkillId.HIT_SELECT_SPACING, 46f);
         RULE_PRIORITY.put(CombatSkillId.LUNGE_SWAP, 45f);
+        RULE_PRIORITY.put(CombatSkillId.RIPTIDE_DIVE, 44f);
+        RULE_PRIORITY.put(CombatSkillId.BOW_CROSSBOW_PRESSURE, 42f);
+        RULE_PRIORITY.put(CombatSkillId.WEB_TRAP_LAVA, 38f);
         RULE_PRIORITY.put(CombatSkillId.CREATE_SPACE, 30f);
         RULE_PRIORITY.put(CombatSkillId.MELEE_NEUTRAL, 20f);
     }
@@ -147,13 +171,18 @@ public final class SkillSelector {
             List<String> classes = new ArrayList<>();
             for (JsonElement el : classesEl.getAsJsonArray()) {
                 String cls = el.getAsString();
-                CombatSkillId.fromName(cls); // validates the class name
-                classes.add(CombatSkillId.fromName(cls).name());
+                CombatSkillId id = CombatSkillId.fromName(cls); // validates the class name
+                if (classes.contains(id.name())) {
+                    throw new IllegalArgumentException("duplicate skill class '" + cls + "'");
+                }
+                classes.add(id.name());
             }
-            if (classes.size() != CombatSkillId.ORDERED.length) {
-                throw new IllegalArgumentException("skill selector must declare exactly "
+            if (classes.isEmpty() || classes.size() > CombatSkillId.ORDERED.length) {
+                throw new IllegalArgumentException("skill selector must declare 1.."
                         + CombatSkillId.ORDERED.length + " classes, found " + classes.size());
             }
+            // Legacy selectors may declare a subset (e.g. the original 9 trained
+            // classes). Unknown/unmapped skills are scored by rule priority.
             int outputDim = output.has("total_dim") ? output.get("total_dim").getAsInt() : classes.size();
             if (outputDim != classes.size()) {
                 throw new IllegalArgumentException("output.total_dim must equal classes size");
@@ -350,11 +379,15 @@ public final class SkillSelector {
             try {
                 float[] normalized = metadata.normalize(rawObs);
                 float[] raw = engine.run(modelKey, normalized);
-                if (raw == null || raw.length < CombatSkillId.ORDERED.length) {
+                if (raw == null || raw.length < metadata.outputDim()) {
                     throw new IOException("empty skill logits");
                 }
-                logits = new float[CombatSkillId.ORDERED.length];
-                for (int i = 0; i < logits.length; i++) {
+                // Start from rule-priority scores for all 27 skills (so the 18
+                // newly added skills have sensible fallback logits), then map
+                // the model's trained class logits by class name. Legacy 9-class
+                // models leave the 18 new skills on their rule scores.
+                logits = ruleLogits();
+                for (int i = 0; i < metadata.outputDim(); i++) {
                     String className = metadata.classes().get(i);
                     int targetIndex = CombatSkillId.fromName(className).ordinal();
                     logits[targetIndex] = raw[i];

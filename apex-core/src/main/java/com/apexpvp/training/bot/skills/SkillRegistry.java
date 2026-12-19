@@ -23,6 +23,28 @@ public final class SkillRegistry {
         FACTORIES.put(CombatSkillId.CRYSTAL_COMBO, CrystalComboSkill::new);
         FACTORIES.put(CombatSkillId.RETREAT_HEAL, RetreatHealSkill::new);
         FACTORIES.put(CombatSkillId.MELEE_NEUTRAL, MeleeNeutralSkill::new);
+        FACTORIES.put(CombatSkillId.SPEAR_MACE, SpearMaceSkill::new);
+        FACTORIES.put(CombatSkillId.ELYTRA_MACE, ElytraMaceSkill::new);
+        FACTORIES.put(CombatSkillId.PEARL_MACE, PearlMaceSkill::new);
+        FACTORIES.put(CombatSkillId.SAFE_PEARL_ESCAPE, SafePearlEscapeSkill::new);
+        FACTORIES.put(CombatSkillId.SHIELD_BREAKER, ShieldBreakerSkill::new);
+        FACTORIES.put(CombatSkillId.HIT_SELECT_SPACING, HitSelectSpacingSkill::new);
+        FACTORIES.put(CombatSkillId.ANTI_STUN_DROP, AntiStunDropSkill::new);
+        FACTORIES.put(CombatSkillId.PEARL_FLASH_COMBO, PearlFlashComboSkill::new);
+        FACTORIES.put(CombatSkillId.HIT_CRYSTAL, HitCrystalSkill::new);
+        FACTORIES.put(CombatSkillId.DTAP_CRYSTAL, DtapCrystalSkill::new);
+        FACTORIES.put(CombatSkillId.ANCHOR_COMBO, AnchorComboSkill::new);
+        FACTORIES.put(CombatSkillId.CART_COMBO, CartComboSkill::new);
+        FACTORIES.put(CombatSkillId.INSTA_CART, InstaCartSkill::new);
+        FACTORIES.put(CombatSkillId.CROSSBOW_CART, CrossbowCartSkill::new);
+        FACTORIES.put(CombatSkillId.WEB_TRAP_LAVA, WebTrapLavaSkill::new);
+        FACTORIES.put(CombatSkillId.WEB_EXPLOSIVE_TRAP, WebExplosiveTrapSkill::new);
+        FACTORIES.put(CombatSkillId.BOW_CROSSBOW_PRESSURE, BowCrossbowPressureSkill::new);
+        FACTORIES.put(CombatSkillId.RIPTIDE_DIVE, RiptideDiveSkill::new);
+        if (FACTORIES.size() != CombatSkillId.ORDERED.length) {
+            throw new IllegalStateException("Skill registry missing entries: "
+                    + FACTORIES.size() + "/" + CombatSkillId.ORDERED.length);
+        }
     }
 
     private SkillRegistry() {

@@ -1,7 +1,9 @@
 package com.apexpvp.training.bot.skills;
 
 import com.apexpvp.training.RecorderSchema;
+import org.bukkit.Material;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /** Pure skill predicate / bucket helpers shared by skills, selector and tests. */
 public final class SkillConditions {
@@ -21,6 +23,38 @@ public final class SkillConditions {
                                               boolean hasWindCharge,
                                               boolean hasSwordOrAxe) {
         return maceKit && grounded && dist < 4.0 && (hasWindCharge || hasSwordOrAxe);
+    }
+
+
+    /**
+     * Central melee guard: items that may only be used/placed/thrown, never
+     * used for a standard melee swing. Bow/Crossbow are allowed to shoot via
+     * the ranged skills but never to melee.
+     */
+    public static boolean blocksMeleeSwing(@Nullable Material type) {
+        if (type == null || type.isAir()) {
+            return false;
+        }
+        return switch (type) {
+            case GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE, WIND_CHARGE, ENDER_PEARL,
+                 POTION, SPLASH_POTION, LINGERING_POTION, MUSHROOM_STEW,
+                 RABBIT_STEW, BEETROOT_SOUP, OBSIDIAN, CRYING_OBSIDIAN, END_CRYSTAL,
+                 RESPAWN_ANCHOR, GLOWSTONE, TOTEM_OF_UNDYING, FIREWORK_ROCKET,
+                 RAIL, POWERED_RAIL, DETECTOR_RAIL, ACTIVATOR_RAIL, TNT_MINECART,
+                 FLINT_AND_STEEL, FIRE_CHARGE, COBWEB, LAVA_BUCKET, WATER_BUCKET,
+                 BUCKET, BOW, CROSSBOW, SHIELD, ELYTRA -> true;
+            default -> type.name().endsWith("_RAIL");
+        };
+    }
+
+    /** Weapon priority index: airborne MACE, then SWORD > AXE > SPEAR/TRIDENT. */
+    public static int weaponPriority(@Nullable Material type, boolean airborne) {
+        if (type == null || type.isAir()) return -1;
+        if (type == Material.MACE) return airborne ? 100 : 25;
+        if (type.name().endsWith("_SWORD")) return 90;
+        if (type.name().endsWith("_AXE")) return 80;
+        if (type == Material.TRIDENT || type.name().endsWith("_SPEAR")) return 70;
+        return -1;
     }
 
     /**

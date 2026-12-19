@@ -52,7 +52,7 @@ class SkillSelectorTest {
         SkillSelector.SkillModelMetadata meta =
                 SkillSelector.SkillModelMetadata.parseJson(metadataJson());
         assertEquals("mace", meta.kit());
-        assertEquals(9, meta.outputDim());
+        assertEquals(CombatSkillId.ORDERED.length, meta.outputDim());
         assertEquals(CombatSkillId.ORDERED.length, meta.classes().size());
         float[] raw = new float[RecorderSchema.OBSERVATION_COUNT];
         raw[0] = 6.0f;
@@ -63,14 +63,18 @@ class SkillSelectorTest {
 
     @Test
     void maskingSetsInvalidLogitsToNegativeInfinity() {
-        float[] logits = {1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f};
-        boolean[] mask = new boolean[9];
+        float[] logits = new float[CombatSkillId.ORDERED.length];
+        for (int i = 0; i < logits.length; i++) {
+            logits[i] = i + 1f;
+        }
+        boolean[] mask = new boolean[CombatSkillId.ORDERED.length];
         mask[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()] = true;
         mask[CombatSkillId.CREATE_SPACE.ordinal()] = true;
         float[] masked = SkillSelector.applyMask(logits, mask);
 
         assertEquals(1f, masked[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()]);
         assertEquals(6f, masked[CombatSkillId.CREATE_SPACE.ordinal()]);
+        assertEquals(Float.NEGATIVE_INFINITY, masked[CombatSkillId.SPEAR_MACE.ordinal()]);
         assertEquals(Float.NEGATIVE_INFINITY,
                 masked[CombatSkillId.MELEE_NEUTRAL.ordinal()]);
         float[] probs = SkillSelector.softmax(masked, 0.85f);
@@ -89,7 +93,7 @@ class SkillSelectorTest {
         BotContext ctx = mock(BotContext.class);
         when(ctx.tick()).thenReturn(5L);
 
-        boolean[] mask = new boolean[9];
+        boolean[] mask = new boolean[CombatSkillId.ORDERED.length];
         mask[CombatSkillId.WIND_LAUNCH_SMASH.ordinal()] = true;
         mask[CombatSkillId.CREATE_SPACE.ordinal()] = true;
         mask[CombatSkillId.MELEE_NEUTRAL.ordinal()] = true;
@@ -100,5 +104,66 @@ class SkillSelectorTest {
         // HT1 temperature is deterministic; WIND_LAUNCH_SMASH outranks CREATE_SPACE.
         assertEquals(CombatSkillId.WIND_LAUNCH_SMASH, selection.skillId());
         assertEquals("rule", selection.source());
+    }
+
+    @Test
+    void legacyNineClassSelectorMetadataIsAcceptedAndMappedByName() {
+        // Old mace selector metadata: only the original 9 class names.
+        String legacy = metadataJson().replace(
+                "\"SPEAR_MACE\",\"ELYTRA_MACE\",\"PEARL_MACE\",\"SAFE_PEARL_ESCAPE\","
+                + "\"SHIELD_BREAKER\",\"HIT_SELECT_SPACING\",\"ANTI_STUN_DROP\","
+                + "\"PEARL_FLASH_COMBO\",\"HIT_CRYSTAL\",\"DTAP_CRYSTAL\",\"ANCHOR_COMBO\","
+                + "\"CART_COMBO\",\"INSTA_CART\",\"CROSSBOW_CART\",\"WEB_TRAP_LAVA\","
+                + "\"WEB_EXPLOSIVE_TRAP\",\"BOW_CROSSBOW_PRESSURE\",\"RIPTIDE_DIVE\",", "");
+        // Easier: build the legacy JSON directly.
+        JsonObject root = new JsonObject();
+        root.addProperty("kit", "mace");
+        JsonArray cols = new JsonArray();
+        for (String c : RecorderSchema.OBSERVATION_COLUMNS) {
+            cols.add(c);
+        }
+        root.add("input_columns", cols);
+        JsonObject scaler = new JsonObject();
+        JsonArray mean = new JsonArray();
+        JsonArray std = new JsonArray();
+        for (int i = 0; i < RecorderSchema.OBSERVATION_COUNT; i++) {
+            mean.add(0.0);
+            std.add(1.0);
+        }
+        scaler.add("mean", mean);
+        scaler.add("std", std);
+        root.add("scaler", scaler);
+        JsonObject output = new JsonObject();
+        output.addProperty("total_dim", 9);
+        JsonArray classes = new JsonArray();
+        for (int i = 0; i < 9; i++) {
+            classes.add(CombatSkillId.ORDERED[i].name());
+        }
+        output.add("classes", classes);
+        root.add("output", output);
+        SkillSelector.SkillModelMetadata meta =
+                SkillSelector.SkillModelMetadata.parseJson(root.toString());
+        assertEquals(9, meta.outputDim());
+        assertEquals(9, meta.classes().size());
+        assertEquals("WIND_LAUNCH_SMASH", meta.classes().get(0));
+        assertEquals("MELEE_NEUTRAL", meta.classes().get(8));
+        // Unused local kept intentionally simple.
+        assertTrue(legacy.length() > 0);
+    }
+
+    @Test
+    void ruleLogitsCoverAllTwentySevenSkillsAndPreferSafety() {
+        SkillSelector selector = new SkillSelector("mace", null,
+                BotTierProfile.HT1, new Random(1), null);
+        BotContext ctx = mock(BotContext.class);
+        when(ctx.tick()).thenReturn(5L);
+        boolean[] mask = new boolean[CombatSkillId.ORDERED.length];
+        // Only new skills valid; rule fallback must rank them by priority.
+        mask[CombatSkillId.SPEAR_MACE.ordinal()] = true;
+        mask[CombatSkillId.ELYTRA_MACE.ordinal()] = true;
+        SkillSelector.Selection selection =
+                selector.select(new float[RecorderSchema.OBSERVATION_COUNT], mask, ctx);
+        assertEquals(CombatSkillId.ELYTRA_MACE, selection.skillId());
+        assertEquals(CombatSkillId.ORDERED.length, selection.probabilities().length);
     }
 }

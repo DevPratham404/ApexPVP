@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.function.Predicate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -76,7 +77,12 @@ class CombatSkillMaskingTest {
     }
 
     @Test
-    void skillIdsCoverAllNineMacroActions() {
-        assertTrue(CombatSkillId.ORDERED.length == 9);
+    void skillIdsCoverAllTwentySevenMacroActions() {
+        assertEquals(27, CombatSkillId.ORDERED.length);
+        // Original 9 indices preserved for existing ONNX selectors.
+        assertEquals(CombatSkillId.WIND_LAUNCH_SMASH, CombatSkillId.ORDERED[0]);
+        assertEquals(CombatSkillId.MELEE_NEUTRAL, CombatSkillId.ORDERED[8]);
+        assertEquals(CombatSkillId.SPEAR_MACE, CombatSkillId.ORDERED[9]);
+        assertEquals(CombatSkillId.RIPTIDE_DIVE, CombatSkillId.ORDERED[26]);
     }
 }

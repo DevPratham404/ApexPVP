@@ -92,6 +92,7 @@ assert len(ALL_COLUMNS) == 86
 
 # CombatSkillId order (index = class id) — must match Java enum ordering.
 SKILLS = [
+    # Original 9.
     "WIND_LAUNCH_SMASH",
     "WIND_BURST_CHAIN",
     "STUN_SLAM",
@@ -101,7 +102,31 @@ SKILLS = [
     "CRYSTAL_COMBO",
     "RETREAT_HEAL",
     "MELEE_NEUTRAL",
+    # Mace / aerial / mobility.
+    "SPEAR_MACE",
+    "ELYTRA_MACE",
+    "PEARL_MACE",
+    "SAFE_PEARL_ESCAPE",
+    # Shield / melee / spacing.
+    "SHIELD_BREAKER",
+    "HIT_SELECT_SPACING",
+    "ANTI_STUN_DROP",
+    # Crystal / pearl-flash / anchor.
+    "PEARL_FLASH_COMBO",
+    "HIT_CRYSTAL",
+    "DTAP_CRYSTAL",
+    "ANCHOR_COMBO",
+    # Cart / trap / utility.
+    "CART_COMBO",
+    "INSTA_CART",
+    "CROSSBOW_CART",
+    "WEB_TRAP_LAVA",
+    "WEB_EXPLOSIVE_TRAP",
+    # Ranged / trident.
+    "BOW_CROSSBOW_PRESSURE",
+    "RIPTIDE_DIVE",
 ]
+assert len(SKILLS) == 27 and len(set(SKILLS)) == 27
 SKILL_INDEX = {name: i for i, name in enumerate(SKILLS)}
 MELEE = SKILL_INDEX["MELEE_NEUTRAL"]
 
@@ -119,6 +144,8 @@ ITEM_WIND_CHARGE = 9
 ITEM_PEARL = 10
 ITEM_GAPPLE = 11
 ITEM_POTION = 12
+ITEM_BOW_CROSSBOW = 13
+ITEM_UTILITY_BUCKET_WEB = 14
 HAZARD_END_CRYSTAL = 1
 HAZARD_TNT_MINECART = 2
 HAZARD_PROJECTILE = 3
@@ -127,6 +154,8 @@ USE_CONSUME = 4
 BLOCK_OBSIDIAN = 2
 BLOCK_RESPAWN_ANCHOR = 3
 BLOCK_RAIL = 4
+BLOCK_COBWEB = 5
+BLOCK_LAVA = 6
 
 
 def future_max(values: np.ndarray, steps: int) -> np.ndarray:
@@ -210,6 +239,13 @@ def label_match(group: pd.DataFrame, lookahead: int) -> np.ndarray:
     dx = col["dx"].astype(np.float64)
     dz = col["dz"].astype(np.float64)
     dist = np.sqrt(dx * dx + dz * dz)
+    self_blocking = col["selfBlocking"].astype(np.float64) > 0.5
+    enemy_main = col["enemyMainItem"].astype(np.int64)
+    self_gliding = col["selfGliding"].astype(np.float64) > 0.5
+    self_riptiding = col["selfRiptiding"].astype(np.float64) > 0.5
+    looking_base = col["lookingAtAnchorOrObsidian"].astype(np.float64) > 0.5
+    enemy_feet_block = col["enemyFeetBlock"].astype(np.int64)
+    self_feet_block = col["selfFeetBlock"].astype(np.int64)
 
     dx_lag = future_at(dist, min(3, lookahead - 1))
 
@@ -268,6 +304,122 @@ def label_match(group: pd.DataFrame, lookahead: int) -> np.ndarray:
     labels[wind_launch_region] = SKILL_INDEX["WIND_LAUNCH_SMASH"]
     labels[stun_region] = SKILL_INDEX["STUN_SLAM"]
     labels[wind_burst_region] = SKILL_INDEX["WIND_BURST_CHAIN"]
+
+    # --- Extended 18 skill heuristics ------------------------------------
+    melee_main = np.isin(main, [ITEM_SWORD, ITEM_AXE])
+    launch = min(12, lookahead - 1)
+    teleport_window = min(55, lookahead - 1)
+
+    # SPEAR_MACE: spear/trident use followed by a Mace hit inside the lunge window.
+    spear_mace_event = spear_use & future_any((main == ITEM_MACE) & attack, launch)
+    spear_mace_region = past_any(spear_mace_event, 3) | future_any(spear_mace_event, 6)
+    labels[spear_mace_region] = SKILL_INDEX["SPEAR_MACE"]
+
+    # ELYTRA_MACE: gliding with a future falling Mace hit / boost use.
+    elytra_event = self_gliding & (
+        future_any((main == ITEM_MACE) & attack, min(18, lookahead - 1))
+        | (self_feet_block == 0) & ~ground & (fall > 0.5)
+    )
+    elytra_region = past_any(elytra_event, 2) | future_any(elytra_event, 8)
+    labels[elytra_region] = SKILL_INDEX["ELYTRA_MACE"]
+
+    # PEARL_MACE: offensive pearl followed by an airborne/falling Mace attack.
+    pearl_mace_event = pearl_use & future_any(
+        (main == ITEM_MACE) & attack & ((fall > 1.0) | ~ground), teleport_window)
+    pearl_mace_region = past_any(pearl_mace_event, 3) | future_any(pearl_mace_event, 8)
+    labels[pearl_mace_region] = SKILL_INDEX["PEARL_MACE"]
+
+    # SAFE_PEARL_ESCAPE: critical-HP pearl while the opponent is in melee range.
+    escape_event = pearl_use & (hp <= 6.0) & (dist < 4.5)
+    escape_region = past_any(escape_event, 2) | future_any(escape_event, 4)
+    labels[escape_region] = SKILL_INDEX["SAFE_PEARL_ESCAPE"]
+
+    # SHIELD_BREAKER: grounded Axe hit on a blocking opponent (not falling).
+    shield_break_event = (main == ITEM_AXE) & attack & blocking & (fall <= 1.0) & ground
+    shield_break_region = past_any(shield_break_event, 3) | future_any(shield_break_event, 5)
+    labels[shield_break_region] = SKILL_INDEX["SHIELD_BREAKER"]
+
+    # HIT_SELECT_SPACING: brief S-tap followed by a sprint W-tap hit.
+    s_tap = (forward < -0.1) & (dist <= 4.0) & (dist >= 1.5) & melee_main & ~blocking
+    hit_select_event = past_any(s_tap, 4) & attack & (forward > 0.1) & melee_main
+    hit_select_region = past_any(hit_select_event, 3) | future_any(hit_select_event, 4)
+    labels[hit_select_region] = SKILL_INDEX["HIT_SELECT_SPACING"]
+
+    # ANTI_STUN_DROP: blocking vs enemy Axe in melee, shield dropped shortly after.
+    axe_threat = self_blocking & (enemy_main == ITEM_AXE) & (dist <= 3.8)
+    anti_stun_event = axe_threat & future_any(~self_blocking, min(8, lookahead - 1))
+    anti_stun_region = past_any(anti_stun_event, 2) | future_any(anti_stun_event, 4)
+    labels[anti_stun_region] = SKILL_INDEX["ANTI_STUN_DROP"]
+
+    # PEARL_FLASH_COMBO: long-range pearl into hit + crystal/anchor follow-up.
+    pearl_flash_event = pearl_use & (dist >= 5.0) & (dist <= 18.0) & future_any(
+        attack & future_any(crystal_event, min(30, lookahead - 1)), teleport_window)
+    pearl_flash_region = past_any(pearl_flash_event, 4) | future_any(pearl_flash_event, 8)
+    labels[pearl_flash_region] = SKILL_INDEX["PEARL_FLASH_COMBO"]
+
+    # HIT_CRYSTAL: melee knockback hit followed quickly by crystal placement.
+    hit_crystal_event = attack & melee_main & (dist >= 2.0) & (dist <= 4.0) & future_any(
+        crystal_item & use, min(10, lookahead - 1))
+    hit_crystal_region = past_any(hit_crystal_event, 3) | future_any(hit_crystal_event, 6)
+    labels[hit_crystal_region] = SKILL_INDEX["HIT_CRYSTAL"]
+
+    # DTAP_CRYSTAL: two quick crystal placements/detonations on an existing base.
+    crystal_use = use & (np.isin(main, [ITEM_END_CRYSTAL]) | (use_block == BLOCK_OBSIDIAN))
+    crystal_use_future = future_any(crystal_use, min(14, lookahead - 1))
+    dtap_event = crystal_use & looking_base & crystal_use_future & crystal_use_future
+    dtap_region = past_any(dtap_event, 6) | future_any(dtap_event, 8)
+    labels[dtap_region] = SKILL_INDEX["DTAP_CRYSTAL"]
+
+    # ANCHOR_COMBO: anchor placement/charge cycle (looking at anchor or charging).
+    anchor_use = use & (looking_base | (use_block == BLOCK_RESPAWN_ANCHOR)) & (
+        (main == ITEM_OBSIDIAN_OR_ANCHOR) | (use_block == BLOCK_RESPAWN_ANCHOR)
+        | (hazard == HAZARD_BLOCK)
+    )
+    anchor_region = past_any(anchor_use, 8) | future_any(anchor_use, 8)
+    labels[anchor_region] = SKILL_INDEX["ANCHOR_COMBO"]
+
+    # CART_COMBO / INSTA_CART / CROSSBOW_CART.
+    rail_place = use & (use_block == BLOCK_RAIL)
+    cart_event = rail_place & future_any(
+        (main == ITEM_MINECART_OR_RAIL) | (hazard == HAZARD_TNT_MINECART),
+        min(20, lookahead - 1))
+    cart_region = past_any(cart_event, 4) | future_any(cart_event, 8)
+    labels[cart_region] = SKILL_INDEX["CART_COMBO"]
+
+    ignite_event = cart_event & (
+        use & np.isin(main, [ITEM_OTHER, ITEM_UTILITY_BUCKET_WEB])
+        | future_any(use & (use_type == USE_ITEM), 8)
+        | ((dist >= 3.0) & (dist <= 6.0) & ground))
+    insta_region = past_any(ignite_event, 3) | future_any(ignite_event, 6)
+    labels[insta_region] = SKILL_INDEX["INSTA_CART"]
+
+    crossbow_cart_event = cart_region & (
+        (main == ITEM_BOW_CROSSBOW) | future_any(main == ITEM_BOW_CROSSBOW, 20))         & (dist >= 4.0) & (dist <= 7.5)
+    crossbow_cart_region = past_any(crossbow_cart_event, 4) | future_any(crossbow_cart_event, 8)
+    labels[crossbow_cart_region] = SKILL_INDEX["CROSSBOW_CART"]
+
+    # WEB_TRAP_LAVA / WEB_EXPLOSIVE_TRAP.
+    web_place = (use & np.isin(use_block, [BLOCK_COBWEB, BLOCK_LAVA])) | (
+        (main == ITEM_UTILITY_BUCKET_WEB) & use) | np.isin(enemy_feet_block, [BLOCK_COBWEB, BLOCK_LAVA])
+    web_region = past_any(web_place, 4) | future_any(web_place, 6)
+    labels[web_region] = SKILL_INDEX["WEB_TRAP_LAVA"]
+
+    web_explosive_event = (use & (use_block == BLOCK_COBWEB)) & future_any(
+        crystal_event | cart_event, min(28, lookahead - 1))
+    web_explosive_region = past_any(web_explosive_event, 4) | future_any(web_explosive_event, 8)
+    labels[web_explosive_region] = SKILL_INDEX["WEB_EXPLOSIVE_TRAP"]
+
+    # BOW_CROSSBOW_PRESSURE: drawing/using a bow or crossbow beyond 6 blocks.
+    ranged_event = (main == ITEM_BOW_CROSSBOW) & (self_using | use) & (dist > 6.0)
+    ranged_region = past_any(ranged_event, 4) | future_any(ranged_event, 6)
+    labels[ranged_region] = SKILL_INDEX["BOW_CROSSBOW_PRESSURE"]
+
+    # RIPTIDE_DIVE: riptiding or trident use followed by a melee/Mace hit.
+    riptide_event = self_riptiding | (
+        (main == ITEM_TRIDENT) & (self_using | use)
+        & future_any(swap_attack, launch))
+    riptide_region = past_any(riptide_event, 4) | future_any(riptide_event, 6)
+    labels[riptide_region] = SKILL_INDEX["RIPTIDE_DIVE"]
     return labels
 
 
