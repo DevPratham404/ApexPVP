@@ -64,6 +64,7 @@ public final class OnnxBotController implements Runnable {
 
     private BukkitTask task;
     private volatile boolean stopped;
+    private volatile boolean paused;
     private long tickCounter;
     private String lastLoggedModule = "";
 
@@ -113,8 +114,23 @@ public final class OnnxBotController implements Runnable {
         this.task = plugin.getServer().getScheduler().runTaskTimer(plugin, this, 1L, 1L);
     }
 
+    /** Temporarily yields this bot's tick task (used when server TPS is low). */
+    public void setPaused(boolean paused) {
+        this.paused = paused;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    /** Number of completed skill episodes from this controller's runtime. */
+    public long episodesRecorded() {
+        return runtime.episodesRecorded();
+    }
+
     public void stop() {
         stopped = true;
+        paused = false;
         lastLoggedModule = "";
         if (task != null) {
             task.cancel();
@@ -142,7 +158,7 @@ public final class OnnxBotController implements Runnable {
 
     @Override
     public void run() {
-        if (stopped || match.getState() != MatchState.ACTIVE || npc == null || !npc.isSpawned()) {
+        if (stopped || paused || match.getState() != MatchState.ACTIVE || npc == null || !npc.isSpawned()) {
             return;
         }
         if (!(npc.getEntity() instanceof Player bot) || !bot.isValid() || bot.isDead()) {

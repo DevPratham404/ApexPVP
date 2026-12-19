@@ -9,6 +9,9 @@ import com.apexpvp.match.types.BotMatch;
 import com.apexpvp.training.bot.BotTierProfile;
 import com.apexpvp.training.bot.OnnxBotController;
 import com.apexpvp.training.bot.OnnxBotModelManager;
+import com.apexpvp.training.bot.SelfPlayConfig;
+import com.apexpvp.training.bot.SelfPlayManager;
+import com.apexpvp.training.bot.SkillEpisodeStats;
 import com.apexpvp.util.TextUtil;
 import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
@@ -26,10 +29,12 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -86,6 +91,8 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
             case "selftest" -> handleSelfTest(sender, args);
             case "list" -> handleList(sender);
             case "reload" -> handleReload(sender);
+            case "selfplay" -> handleSelfPlay(sender, args);
+            case "episodes" -> handleEpisodes(sender, args);
             default -> {
                 sendUsage(sender);
                 yield true;
@@ -384,6 +391,166 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
         plugin.getLogger().info("SELFTEST finished: " + reason);
     }
 
+    private boolean handleSelfPlay(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(TextUtil.parse("<red>Usage: /apexbot selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status>"));
+            return true;
+        }
+        SelfPlayManager manager = plugin.getSelfPlayManager();
+        if (manager == null) {
+            sender.sendMessage(TextUtil.parse("<red>Self-play manager is not initialized."));
+            return true;
+        }
+        String sub = args[1].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "start" -> {
+                if (!plugin.isCitizensAvailable()) {
+                    sender.sendMessage(TextUtil.parse("<red>Citizens 2 API is required for self-play."));
+                    return true;
+                }
+                if (manager.isRunning()) {
+                    sender.sendMessage(TextUtil.parse("<red>A self-play session is already running. Use /apexbot selfplay stop first."));
+                    return true;
+                }
+                List<String> knownKits = new ArrayList<>();
+                for (Kit kit : plugin.getKitManager().getAllKits()) {
+                    knownKits.add(kit.getId());
+                }
+                String[] startArgs = java.util.Arrays.copyOfRange(args, 2, args.length);
+                SelfPlayConfig config;
+                try {
+                    config = SelfPlayConfig.parseStartArgs(startArgs, knownKits);
+                } catch (IllegalArgumentException e) {
+                    sender.sendMessage(TextUtil.parse("<red>" + e.getMessage()));
+                    return true;
+                }
+                try {
+                    manager.start(config);
+                } catch (IllegalStateException e) {
+                    sender.sendMessage(TextUtil.parse("<red>" + e.getMessage()));
+                    return true;
+                }
+                sender.sendMessage(TextUtil.parse("<green>Self-play started: <yellow>"
+                        + String.join(",", config.kits()) + "</yellow> | matches/kit <yellow>"
+                        + config.matchesPerKit() + "</yellow> | total <yellow>" + config.totalMatches()
+                        + "</yellow> | tiers <gold>" + config.tierPair().label()
+                        + "</gold> | maxTicks <yellow>" + config.maxTicks() + "</yellow>."));
+            }
+            case "stop" -> {
+                String summary = manager.stop();
+                for (String line : summary.split("\\R")) {
+                    sender.sendMessage(TextUtil.parse("<yellow>" + line));
+                }
+            }
+            case "status" -> {
+                for (String line : manager.statusLines()) {
+                    sender.sendMessage(TextUtil.parse("<gray>" + line));
+                }
+            }
+            default -> sender.sendMessage(TextUtil.parse(
+                    "<red>Usage: /apexbot selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status>"));
+        }
+        return true;
+    }
+
+    private boolean handleEpisodes(@NotNull CommandSender sender, @NotNull String[] args) {
+        String kitFilter = null;
+        int topN = 27;
+        if (args.length >= 2 && !args[1].isBlank()) {
+            String candidate = args[1].trim();
+            try {
+                int maybeTopN = Integer.parseInt(candidate);
+                topN = Math.max(1, Math.min(200, maybeTopN));
+            } catch (NumberFormatException e) {
+                kitFilter = candidate;
+            }
+        }
+        if (args.length >= 3 && args[2] != null && !args[2].isBlank()) {
+            try {
+                topN = Math.max(1, Math.min(200, Integer.parseInt(args[2].trim())));
+            } catch (NumberFormatException e) {
+                sender.sendMessage(TextUtil.parse("<red>topN must be a positive integer."));
+                return true;
+            }
+        }
+        if (args.length > 3) {
+            sender.sendMessage(TextUtil.parse("<red>Usage: /apexbot episodes [kit] [topN]"));
+            return true;
+        }
+        final String filter = kitFilter;
+        final int limit = topN;
+        final Path csv = plugin.getDataFolder().toPath()
+                .resolve("training_data").resolve("skill_episodes.csv");
+        sender.sendMessage(TextUtil.parse("<gray>Reading <yellow>" + csv.getFileName()
+                + "</yellow> asynchronously..."));
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+            SkillEpisodeStats.Result result = SkillEpisodeStats.read(csv, filter);
+            plugin.getServer().getScheduler().runTask(plugin, () -> sendEpisodeReport(sender, result, limit));
+        });
+        return true;
+    }
+
+    private void sendEpisodeReport(@NotNull CommandSender sender,
+                                   @NotNull SkillEpisodeStats.Result result,
+                                   int topN) {
+        sender.sendMessage(TextUtil.parse("<gold><bold>Skill Episodes</bold></gold> <gray>- "
+                + result.path() + "</gray>"));
+        if (!result.filePresent()) {
+            for (String warning : result.warnings()) {
+                sender.sendMessage(TextUtil.parse("<red>" + warning));
+            }
+            return;
+        }
+        sender.sendMessage(TextUtil.parse(String.format(Locale.ROOT,
+                "<gray>Rows: <yellow>%d</yellow> | File: <yellow>%.1f KB</yellow> (%d bytes)"
+                        + " | Filter: <yellow>%s</yellow>",
+                result.totalRows(), result.fileSizeBytes() / 1024.0, result.fileSizeBytes(),
+                result.kitFilter() == null ? "all" : result.kitFilter())));
+        sender.sendMessage(TextUtil.parse(String.format(Locale.ROOT,
+                "<gray>Malformed: <yellow>%d</yellow> | Non-finite: <yellow>%d</yellow>"
+                        + " | Avg reward: <yellow>%.3f</yellow>"
+                        + " | Positive/Negative/Zero: <green>%d</green>/<red>%d</red>/<gray>%d</gray>",
+                result.malformedRows(), result.nonFiniteRows(), result.avgReward(),
+                result.positiveRows(), result.negativeRows(), result.zeroRows())));
+
+        if (result.kitCounts().size() > 1 || result.kitFilter() == null) {
+            StringBuilder kits = new StringBuilder();
+            result.kitCounts().entrySet().stream()
+                    .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                            .thenComparing(Map.Entry.comparingByKey()))
+                    .forEach(e -> {
+                        if (kits.length() > 0) {
+                            kits.append("<gray>, </gray>");
+                        }
+                        kits.append("<yellow>").append(e.getKey()).append("</yellow><gray>=</gray>")
+                                .append(e.getValue());
+                    });
+            sender.sendMessage(TextUtil.parse("<gray>Kits: "
+                    + (kits.length() == 0 ? "<red>none</red>" : kits.toString()) + "</gray>"));
+        }
+        if (result.skills().isEmpty()) {
+            sender.sendMessage(TextUtil.parse("<red>No valid episode rows to summarize."));
+        } else {
+            sender.sendMessage(TextUtil.parse(String.format(Locale.ROOT,
+                    "<gray>%-26s %6s %6s %9s %9s %9s %7s</gray>",
+                    "skill", "count", "share", "avgReward", "min", "max", "+%")));
+            for (SkillEpisodeStats.SkillSummary s : result.topSkills(topN)) {
+                String color = s.isDominant() ? "<red>" : (s.isLowSample() ? "<yellow>" : "<white>");
+                sender.sendMessage(TextUtil.parse(String.format(Locale.ROOT,
+                        "%s%-26s</> <gray>%6d %5.1f%% %9.3f %9.3f %9.3f %6.1f%%</gray>",
+                        color, s.skill(), s.count(), s.sharePercent(),
+                        s.avgReward(), s.minReward(), s.maxReward(), s.positivePercent())));
+            }
+            if (result.skills().size() > topN) {
+                sender.sendMessage(TextUtil.parse("<gray>... and " + (result.skills().size() - topN)
+                        + " more skills (use topN to show more).</gray>"));
+            }
+        }
+        for (String warning : result.warnings()) {
+            sender.sendMessage(TextUtil.parse("<yellow>Warning: " + warning));
+        }
+    }
+
     private boolean handleList(@NotNull CommandSender sender) {
         OnnxBotModelManager manager = plugin.getBotModelManager();
         if (manager == null) {
@@ -423,6 +590,8 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(TextUtil.parse("<yellow>/apexbot list</yellow> <gray>- show runtime status and loaded models</gray>"));
         sender.sendMessage(TextUtil.parse("<yellow>/apexbot reload</yellow> <gray>- re-scan plugins/ApexPvP/models</gray>"));
         sender.sendMessage(TextUtil.parse("<yellow>/apexbot stop</yellow> <gray>- end your practice match</gray>"));
+        sender.sendMessage(TextUtil.parse("<yellow>/apexbot selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status></yellow> <gray>- bot-vs-bot episode collector</gray>"));
+        sender.sendMessage(TextUtil.parse("<yellow>/apexbot episodes [kit] [topN]</yellow> <gray>- inspect skill_episodes.csv</gray>"));
         sender.sendMessage(TextUtil.parse("<gray>Tiers: LT5, LT4, LT3, LT2, LT1, HT1, HT2, HT3, HT4, HT5</gray>"));
         sender.sendMessage(TextUtil.parse("<gray>Console: /apexbot test <player> <kit> [tier] | /apexbot stop <player></gray>"));
         sender.sendMessage(TextUtil.parse("<gray>Console probe: /apexbot selftest <kit> [tier] [ticks]</gray>"));
@@ -445,7 +614,31 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
             return Collections.emptyList();
         }
         if (args.length == 1) {
-            return matching(List.of("test", "stop", "list", "reload"), args[0]);
+            return matching(List.of("test", "stop", "selftest", "list", "reload", "selfplay", "episodes"), args[0]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("selfplay")) {
+            return matching(List.of("start", "stop", "status"), args[1]);
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("selfplay") && args[1].equalsIgnoreCase("start")) {
+            List<String> kits = new ArrayList<>();
+            kits.add("all");
+            for (Kit kit : plugin.getKitManager().getAllKits()) {
+                kits.add(kit.getId());
+            }
+            return matching(kits, args[2]);
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("selfplay") && args[1].equalsIgnoreCase("start")) {
+            return matching(List.of("20", "100", "HT1:HT1", "HT1:HT3", "mixed"), args[3]);
+        }
+        if (args.length == 5 && args[0].equalsIgnoreCase("selfplay") && args[1].equalsIgnoreCase("start")) {
+            return matching(List.of("HT1:HT1", "HT1:HT3", "mixed"), args[4]);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("episodes")) {
+            List<String> kits = new ArrayList<>();
+            for (Kit kit : plugin.getKitManager().getAllKits()) {
+                kits.add(kit.getId());
+            }
+            return matching(kits, args[1]);
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("test")) {
             List<String> kits = new ArrayList<>();

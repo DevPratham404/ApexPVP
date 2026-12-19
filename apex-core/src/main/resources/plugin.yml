@@ -79,7 +79,7 @@ commands:
     aliases: [freeforall, deathmatch]
   apexbot:
     description: Test and inspect Behavior Cloning ONNX practice bots
-    usage: /apexbot <test <kit> [tier]|list|reload>
+    usage: /apexbot <test <kit> [tier]|selftest <kit> [tier] [ticks]|selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status>|episodes [kit] [topN]|list|reload>
     permission: apexpvp.bot.admin
 
 permissions:

@@ -122,6 +122,7 @@ public final class HybridCombatRuntime {
     private String currentSkillId = "";
 
     private long tickCounter;
+    private long episodesRecorded;
     private Player bot;
     private Player target;
     private float[] currentObs = new float[ObservationExtractor.OBSERVATION_COUNT];
@@ -209,6 +210,17 @@ public final class HybridCombatRuntime {
 
     /** Flushes and closes skill-layer resources when the controller stops. */
     public void shutdown() {
+        // Record the in-flight macro skill before closing the async writer so
+        // /selfplay stop and plugin disable do not discard the final episode.
+        try {
+            if (activeSkill != null) {
+                recordActiveEpisode();
+                activeSkill = null;
+                currentSkillId = "";
+                snapValid = false;
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             skillSelector.close();
         } catch (Throwable ignored) {
@@ -217,6 +229,11 @@ public final class HybridCombatRuntime {
             episodeRecorder.close();
         } catch (Throwable ignored) {
         }
+    }
+
+    /** Number of completed skill episodes successfully enqueued for disk flush. */
+    public long episodesRecorded() {
+        return episodesRecorded;
     }
 
     // ------------------------------------------------------------------
@@ -623,10 +640,8 @@ public final class HybridCombatRuntime {
                 + " skillP=[" + probs + "]";
     }
 
-    private void finishActiveSkill(@NotNull Player bot, @NotNull Player target) {
+    private void recordActiveEpisode() {
         if (activeSkill == null) {
-            snapValid = false;
-            currentSkillId = "";
             return;
         }
         CombatSkillId id = activeSkill.id();
@@ -634,14 +649,25 @@ public final class HybridCombatRuntime {
                 episodeDamageDealt, episodeDamageTaken,
                 episodeShieldBreakBonus, episodeMaceSmashBonus, episodeWastePenalty);
         try {
-            episodeRecorder.record(
+            if (episodeRecorder.record(
                     match.getKit().getId(), tier.id(), activeSkillBucket, activeSkillFeatures,
                     id, activeValidMask, reward,
                     episodeDamageDealt, episodeDamageTaken,
                     episodeShieldBreakBonus, episodeMaceSmashBonus, episodeWastePenalty,
-                    (int) Math.max(1, tickCounter - activeSkillStartTick));
+                    (int) Math.max(1, tickCounter - activeSkillStartTick))) {
+                episodesRecorded++;
+            }
         } catch (Throwable ignored) {
         }
+    }
+
+    private void finishActiveSkill(@NotNull Player bot, @NotNull Player target) {
+        if (activeSkill == null) {
+            snapValid = false;
+            currentSkillId = "";
+            return;
+        }
+        recordActiveEpisode();
         // Guaranteed weapon restore before handing control back to the selector.
         try {
             restoreBestCombatWeapon(bot);

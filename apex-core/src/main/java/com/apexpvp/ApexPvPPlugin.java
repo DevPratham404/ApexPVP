@@ -36,6 +36,7 @@ import com.apexpvp.queue.QueueManager;
 import com.apexpvp.training.DuelDataRecorder;
 import com.apexpvp.training.TrainingDataListener;
 import com.apexpvp.training.bot.OnnxBotModelManager;
+import com.apexpvp.training.bot.SelfPlayManager;
 import com.apexpvp.ui.bossbar.LobbyBossBarManager;
 import com.apexpvp.ui.gui.KitGUI;
 import com.apexpvp.ui.gui.KitEditorGUI;
@@ -84,6 +85,7 @@ public class ApexPvPPlugin extends JavaPlugin {
     private ArenaWizard arenaWizard;
     private KitManager kitManager;
     private MatchManager matchManager;
+    private SelfPlayManager selfPlayManager;
     private EscrowManager escrowManager;
     private QueueManager queueManager;
     private DuelManager duelManager;
@@ -203,6 +205,8 @@ public class ApexPvPPlugin extends JavaPlugin {
         // 7. Initialize Match Lifecycle Engine
         this.matchManager = new MatchManager(this);
         getServer().getPluginManager().registerEvents(new MatchListener(matchManager, this), this);
+        this.selfPlayManager = new SelfPlayManager(this);
+        getServer().getPluginManager().registerEvents(selfPlayManager, this);
         this.spectatorManager = new SpectatorManager(this);
         getServer().getPluginManager().registerEvents(spectatorManager, this);
 
@@ -284,6 +288,9 @@ public class ApexPvPPlugin extends JavaPlugin {
         }
         if (spectatorManager != null) {
             spectatorManager.leaveAllSessions();
+        }
+        if (selfPlayManager != null) {
+            selfPlayManager.shutdown();
         }
         if (matchManager != null) {
             matchManager.shutdown();
@@ -511,6 +518,11 @@ public class ApexPvPPlugin extends JavaPlugin {
     @NotNull
     public MatchManager getMatchManager() {
         return matchManager;
+    }
+
+    @NotNull
+    public SelfPlayManager getSelfPlayManager() {
+        return selfPlayManager;
     }
 
     @NotNull
