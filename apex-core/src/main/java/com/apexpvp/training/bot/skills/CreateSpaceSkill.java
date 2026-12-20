@@ -12,7 +12,10 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class CreateSpaceSkill implements CombatSkill {
 
+    private static final double MIN_WIND_RESET_DIST = 1.0;
+
     private long startTick;
+    private boolean windAttempted;
 
     @Override
     @NotNull
@@ -28,6 +31,7 @@ public final class CreateSpaceSkill implements CombatSkill {
     @Override
     public void start(@NotNull BotContext ctx) {
         startTick = ctx.tick();
+        windAttempted = false;
     }
 
     @Override
@@ -42,19 +46,30 @@ public final class CreateSpaceSkill implements CombatSkill {
             runtime.requestJump();
             runtime.requestSprint();
         }
-        if (ctx.hasWindCharge()) {
+        if (!windAttempted && ctx.hasWindCharge()
+                && bot.isOnGround() && !bot.isGliding()
+                && bot.getFallDistance() <= 0.05f
+                && ctx.dist() >= MIN_WIND_RESET_DIST
+                && !runtime.isWindChargeOnCooldown()
+                && !runtime.isNearArenaCeiling()
+                && !runtime.isNearArenaCorner()) {
             float chance = runtime.tier().windChargeChance();
-            if (runtime.random().nextFloat() <= chance * 0.5f
-                    && runtime.swapToMaterial(Material.WIND_CHARGE)) {
-                Location chest = target.getLocation().clone()
-                        .add(0.0, target.getHeight() * 0.5, 0.0);
-                float yaw = HybridCombatRuntime.aimToward(bot.getEyeLocation(), chest)[0];
-                float pitch = (float) HybridCombatRuntime.clamp(
-                        runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
-                runtime.throwWindCharge(yaw, pitch);
-                runtime.lockHotbar();
-                runtime.setModuleState("WIND_RESET");
-                return;
+            if (runtime.random().nextFloat() <= chance * 0.5f) {
+                // One Wind Charge attempt per CREATE_SPACE invocation; a
+                // failed/blocked throw falls back to the jump without retry.
+                windAttempted = true;
+                if (runtime.swapToMaterial(Material.WIND_CHARGE)) {
+                    Location chest = target.getLocation().clone()
+                            .add(0.0, target.getHeight() * 0.5, 0.0);
+                    float yaw = HybridCombatRuntime.aimToward(bot.getEyeLocation(), chest)[0];
+                    float pitch = (float) HybridCombatRuntime.clamp(
+                            runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
+                    if (runtime.throwWindCharge(yaw, pitch, "create_space")) {
+                        runtime.lockHotbar();
+                        runtime.setModuleState("WIND_RESET");
+                        return;
+                    }
+                }
             }
         }
         runtime.setModuleState("S_TAP_JUMP");

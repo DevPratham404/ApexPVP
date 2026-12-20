@@ -520,14 +520,17 @@ class ExtendedCombatSkillMaskingTest {
         Ctx c = new Ctx();
         c.mats.add(Material.WIND_CHARGE);
         c.mats.add(Material.MACE);
-        c.botGrounded = false;
+        c.botGrounded = true;
         c.dist(4.0);
-        when(c.runtime.throwWindCharge(org.mockito.ArgumentMatchers.anyFloat(), org.mockito.ArgumentMatchers.anyFloat())).thenReturn(true);
+        when(c.runtime.throwWindCharge(org.mockito.ArgumentMatchers.anyFloat(),
+                org.mockito.ArgumentMatchers.anyFloat(),
+                org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
         org.mockito.Mockito.doReturn(true).when(c.runtime).swapToMaterial(Material.WIND_CHARGE);
         WindLaunchSmashSkill skill = new WindLaunchSmashSkill();
         BotContext ctx = c.build();
         skill.start(ctx);
         skill.tick(ctx);
+        c.botGrounded = false;
         skill.tick(ctx);
         org.mockito.Mockito.verify(c.runtime).setMovementOverride(1, 0, true, false, false);
         org.mockito.Mockito.verify(c.runtime, org.mockito.Mockito.atLeastOnce())

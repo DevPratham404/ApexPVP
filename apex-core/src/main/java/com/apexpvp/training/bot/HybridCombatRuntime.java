@@ -210,6 +210,8 @@ public final class HybridCombatRuntime {
     private double lastAggressivePearlTargetHp;
     private String lastPearlReason = "none";
     private long lastWindChargeThrowTick = Long.MIN_VALUE / 8;
+    private String lastWindChargeReason = "none";
+    private long lastElytraEquipTick = Long.MIN_VALUE / 8;
     @Nullable
     private Material activeHealConsumeType;
     private boolean attackExecutedLastTick;
@@ -309,6 +311,7 @@ public final class HybridCombatRuntime {
         attackExecutedPreviousTick = attackExecutedLastTick;
         attackExecutedLastTick = false;
         updateTotemHazardGuard(bot);
+        enforceChestplateGuard(bot);
 
         // Resolve the previous tick's damage against the pre-action snapshot
         // while the previous skill episode is still active.
@@ -353,6 +356,9 @@ public final class HybridCombatRuntime {
         }
         applyFinalMovement(bot, target);
         lastAttackGuard = applyFinalAttack(bot, target);
+        // Global chestplate protection: never remain in an Elytra outside an
+        // active, committed ELYTRA_MACE glide.
+        enforceChestplateGuard(bot);
     }
 
     private void resetTickPlan() {
@@ -586,6 +592,7 @@ public final class HybridCombatRuntime {
     @NotNull
     public String debugActions() {
         return "wind=" + windChargeThrows
+                + " reason=" + lastWindChargeReason
                 + " pearl=" + pearlsThrown
                 + " pearlReason=" + lastPearlReason
                 + " placed=" + blocksPlaced
@@ -763,8 +770,10 @@ public final class HybridCombatRuntime {
             return;
         }
         recordActiveEpisode();
-        // Guaranteed weapon restore before handing control back to the selector.
+        // Guaranteed Chestplate + weapon restore before handing control back
+        // to the selector or another macro skill.
         try {
+            restoreBestChestplate(bot);
             restoreBestCombatWeapon(bot);
             if (totemGuardActive) {
                 // Let the regular totem guard/ensure logic resume cleanly.
@@ -1043,22 +1052,103 @@ public final class HybridCombatRuntime {
 
     /** Throws a wind charge along an explicit look direction and consumes one. */
     public boolean throwWindCharge(float yaw, float pitch) {
+        return throwWindCharge(yaw, pitch, "unspecified");
+    }
+
+    /** Throws a wind charge with a BOTDBG reason, enforcing the shared gate. */
+    public boolean throwWindCharge(float yaw, float pitch, @NotNull String reason) {
+        return throwWindCharge(yaw, pitch, reason, false);
+    }
+
+    /**
+     * Shared Wind Charge throw entry point. All skill and model/fallback
+     * throws pass through here so cooldown, airborne, single-attempt and
+     * purposeful-state gates can never be bypassed.
+     */
+    public boolean throwWindCharge(float yaw, float pitch, @NotNull String reason,
+                                   boolean alreadyThrownThisAttempt) {
         if (!isHolding(Material.WIND_CHARGE)) {
             return false;
         }
+        if (!canThrowWindCharge(alreadyThrownThisAttempt)) {
+            return false;
+        }
+        String safeReason = reason == null || reason.isBlank() ? "unspecified" : reason.trim();
         lookImmediate(yaw, pitch);
-        consumeHeldOne();
         try {
             bot.launchProjectile(WindCharge.class);
         } catch (Throwable ignored) {
             return false;
         }
+        consumeHeldOne();
         windChargeThrows++;
         lastWindChargeThrowTick = tickCounter;
+        lastWindChargeReason = safeReason;
         bot.swingMainHand();
         syncEquipment(bot);
         markItemHandled();
+        try {
+            if (plugin != null && plugin.getLogger() != null) {
+                plugin.getLogger().info("BOTDBG wind_throw tick=" + tickCounter
+                        + " reason=" + safeReason + " count=" + windChargeThrows);
+            }
+        } catch (Throwable ignored) {
+        }
         return true;
+    }
+
+    /** Shared Wind Charge gate (see {@link SkillConditions#canThrowWindCharge}). */
+    public boolean canThrowWindCharge() {
+        return canThrowWindCharge(false);
+    }
+
+    /** Shared Wind Charge gate with per-attempt one-throw enforcement. */
+    public boolean canThrowWindCharge(boolean alreadyThrownThisAttempt) {
+        boolean grounded = false;
+        boolean gliding = false;
+        float fallDistance = 0f;
+        int vanillaCooldown = 0;
+        try {
+            if (bot != null) {
+                grounded = bot.isOnGround();
+                gliding = bot.isGliding();
+                fallDistance = bot.getFallDistance();
+                vanillaCooldown = bot.getCooldown(Material.WIND_CHARGE);
+            }
+        } catch (Throwable ignored) {
+        }
+        long sinceThrow = tickCounter - lastWindChargeThrowTick;
+        boolean recentLaunchOrBurstAirborne = false;
+        try {
+            boolean airborne = !grounded || gliding || fallDistance > 0.05f;
+            long sinceSmash = tickCounter - lastMaceSmashTick;
+            boolean recentWindow = (sinceThrow >= 0
+                    && sinceThrow < SkillConditions.WIND_CHARGE_RECENT_LAUNCH_TICKS)
+                    || (sinceSmash >= 0
+                    && sinceSmash < SkillConditions.WIND_CHARGE_RECENT_LAUNCH_TICKS);
+            recentLaunchOrBurstAirborne = airborne && recentWindow;
+        } catch (Throwable ignored) {
+        }
+        int tierCooldown = tier != null ? tier.windChargeCooldownTicks()
+                : SkillConditions.WIND_CHARGE_MIN_INTERVAL_TICKS;
+        return SkillConditions.canThrowWindCharge(
+                grounded, gliding, fallDistance, sinceThrow, tierCooldown,
+                vanillaCooldown, alreadyThrownThisAttempt,
+                recentLaunchOrBurstAirborne, hasActiveWindSkillCooldown());
+    }
+
+    private boolean hasActiveWindSkillCooldown() {
+        for (java.util.Map.Entry<CombatSkillId, Long> entry : skillCooldownUntilTick.entrySet()) {
+            if (entry.getValue() == null || tickCounter >= entry.getValue()) {
+                continue;
+            }
+            // PEARL_CATCH marks its own attempt cooldown just before using a
+            // Wind Charge reset; every other active skill cooldown blocks.
+            if (entry.getKey() != CombatSkillId.PEARL_CATCH) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Launches an Ender Pearl from the currently held slot toward a point. */
@@ -1770,13 +1860,11 @@ public final class HybridCombatRuntime {
 
         // 3. Throwables that are common in crystal/custom kits.
         if (mainStack != null && mainType == Material.WIND_CHARGE) {
-            consumeOne(bot, inv, EquipmentSlot.HAND, mainStack);
-            try {
-                bot.launchProjectile(WindCharge.class);
-            } catch (Throwable ignored) {
-            }
-            bot.swingMainHand();
-            syncEquipment(bot);
+            // Model-driven Wind Charge throws go through the same shared gate
+            // and reason logging as macro skills; never launch raw.
+            float yaw = bot.getLocation().getYaw();
+            float pitch = bot.getLocation().getPitch();
+            throwWindCharge(yaw, pitch, "model");
             return;
         }
         if (mainStack != null && mainType == Material.ENDER_PEARL) {
@@ -2065,7 +2153,11 @@ public final class HybridCombatRuntime {
         if (type == Material.POTION) {
             return true;
         }
-        return type.isEdible();
+        try {
+            return type.isEdible();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public static boolean needsConsumable(@NotNull Player bot, @Nullable Material type) {
@@ -2194,20 +2286,205 @@ public final class HybridCombatRuntime {
         return swapToMaterial(target);
     }
 
+    /** True when the chest slot currently holds an Elytra. */
+    public static boolean isWearingElytra(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        try {
+            PlayerInventory inv = player.getInventory();
+            ItemStack chest = inv != null ? inv.getChestplate() : null;
+            return chest != null && chest.getType() == Material.ELYTRA;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public boolean isWearingElytra() {
+        return isWearingElytra(bot);
+    }
+
+    /** True when the arena ceiling is close enough that aerial launches are risky. */
+    public boolean isNearArenaCeiling() {
+        try {
+            if (bot == null || match == null || match.getArena() == null) {
+                return false;
+            }
+            ArenaBounds bounds = match.getArena().getBounds();
+            if (bounds == null || bot.getLocation() == null) {
+                return false;
+            }
+            return bot.getLocation().getY() > bounds.getMaxY() - 3.0;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** True when the bot is pinned against two arena walls (a corner). */
+    public boolean isNearArenaCorner() {
+        try {
+            if (bot == null || match == null || match.getArena() == null) {
+                return false;
+            }
+            ArenaBounds bounds = match.getArena().getBounds();
+            if (bounds == null || bot.getLocation() == null) {
+                return false;
+            }
+            Location loc = bot.getLocation();
+            boolean nearX = loc.getX() - bounds.getMinX() <= 1.5
+                    || bounds.getMaxX() - loc.getX() <= 1.5;
+            boolean nearZ = loc.getZ() - bounds.getMinZ() <= 1.5
+                    || bounds.getMaxZ() - loc.getZ() <= 1.5;
+            return nearX && nearZ;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * Force-swaps the best Chestplate from inventory/hotbar into the chest
+     * slot when the bot is currently wearing an Elytra. The Elytra is kept in
+     * the freed inventory slot so it can be re-equipped on a later glide.
+     */
+    public boolean restoreBestChestplate() {
+        return restoreBestChestplate(bot);
+    }
+
+    public boolean restoreBestChestplate(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        PlayerInventory inv;
+        ItemStack chest;
+        try {
+            inv = player.getInventory();
+            if (inv == null) {
+                return false;
+            }
+            chest = inv.getChestplate();
+        } catch (Throwable ignored) {
+            return false;
+        }
+        if (chest == null || chest.getType() != Material.ELYTRA) {
+            return false;
+        }
+        int bestSlot = -1;
+        int bestRank = -1;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = inv.getItem(slot);
+            if (stack == null || stack.getType().isAir()) {
+                continue;
+            }
+            int rank = chestplateRank(stack.getType());
+            if (rank > bestRank) {
+                bestRank = rank;
+                bestSlot = slot;
+            }
+        }
+        if (bestSlot < 0) {
+            return false;
+        }
+        ItemStack stack = inv.getItem(bestSlot);
+        if (stack == null || stack.getType().isAir()) {
+            return false;
+        }
+        ItemStack equipped = stack.clone();
+        equipped.setAmount(1);
+        ItemStack elytra = chest.clone();
+        elytra.setAmount(1);
+        if (stack.getAmount() > 1) {
+            ItemStack remainder = stack.clone();
+            remainder.setAmount(stack.getAmount() - 1);
+            inv.setItem(bestSlot, remainder);
+            int emptySlot = -1;
+            for (int slot = 0; slot < 36; slot++) {
+                ItemStack candidate = inv.getItem(slot);
+                if (candidate == null || candidate.getType().isAir()) {
+                    emptySlot = slot;
+                    break;
+                }
+            }
+            if (emptySlot >= 0) {
+                inv.setItem(emptySlot, elytra);
+            }
+        } else {
+            inv.setItem(bestSlot, elytra);
+        }
+        inv.setChestplate(equipped);
+        syncEquipment(player);
+        return true;
+    }
+
+    private static int chestplateRank(@NotNull Material type) {
+        if (type == Material.NETHERITE_CHESTPLATE) return 60;
+        if (type == Material.DIAMOND_CHESTPLATE) return 50;
+        if (type == Material.IRON_CHESTPLATE) return 40;
+        if (type == Material.CHAINMAIL_CHESTPLATE) return 30;
+        if (type == Material.GOLDEN_CHESTPLATE) return 20;
+        if (type == Material.LEATHER_CHESTPLATE) return 10;
+        return -1;
+    }
+
+    /**
+     * Global chestplate guard: outside an active, committed ELYTRA_MACE glide
+     * (or while grounded/not gliding), immediately restore the best
+     * Chestplate so the bot never trades hits wearing an Elytra.
+     */
+    public boolean enforceChestplateGuard(@Nullable Player player) {
+        if (player == null || !isWearingElytra(player)) {
+            return false;
+        }
+        boolean activeElytra = activeSkill != null
+                && activeSkill.id() == CombatSkillId.ELYTRA_MACE;
+        boolean committedGlide = false;
+        if (activeElytra) {
+            boolean allowedState = "TAKEOFF_BOOST".equals(moduleState)
+                    || "DIVE_TRACK".equals(moduleState)
+                    || "STUN_CHECK".equals(moduleState);
+            boolean airborneOrGliding = false;
+            boolean descending = false;
+            try {
+                airborneOrGliding = !player.isOnGround() || player.isGliding();
+                org.bukkit.util.Vector velocity = player.getVelocity();
+                descending = velocity != null && velocity.getY() <= 0.05;
+            } catch (Throwable ignored) {
+            }
+            boolean takeoffGrace = "TAKEOFF_BOOST".equals(moduleState)
+                    && tickCounter - lastElytraEquipTick <= 8L;
+            // In the dive, once descending, restore the Chestplate immediately.
+            boolean descentProtected = "DIVE_TRACK".equals(moduleState) && descending;
+            committedGlide = allowedState && !descentProtected
+                    && (airborneOrGliding || takeoffGrace);
+        }
+        if (committedGlide) {
+            return false;
+        }
+        return restoreBestChestplate(player);
+    }
+
     /** Swaps the Elytra into the chestplate slot if it is in the inventory. */
     public boolean equipElytra() {
         PlayerInventory inv = bot.getInventory();
         ItemStack chest = inv.getChestplate();
         if (chest != null && chest.getType() == Material.ELYTRA) {
+            lastElytraEquipTick = tickCounter;
             return true;
         }
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inv.getItem(slot);
             if (stack != null && stack.getType() == Material.ELYTRA) {
                 ItemStack elytra = stack.clone();
-                ItemStack oldChest = chest == null ? new ItemStack(Material.AIR) : chest.clone();
-                inv.setItem(slot, oldChest);
+                elytra.setAmount(1);
+                if (stack.getAmount() > 1) {
+                    ItemStack rest = stack.clone();
+                    rest.setAmount(stack.getAmount() - 1);
+                    inv.setItem(slot, rest);
+                } else {
+                    ItemStack oldChest = chest == null ? new ItemStack(Material.AIR) : chest.clone();
+                    inv.setItem(slot, oldChest);
+                }
                 inv.setChestplate(elytra);
+                lastElytraEquipTick = tickCounter;
                 syncEquipment(bot);
                 return true;
             }
@@ -2337,8 +2614,23 @@ public final class HybridCombatRuntime {
     }
 
     public boolean isWindChargeOnCooldown() {
-        return tickCounter - lastWindChargeThrowTick
-                < Math.max(1, tier.windChargeCooldownTicks());
+        int interval = Math.max(SkillConditions.WIND_CHARGE_MIN_INTERVAL_TICKS,
+                tier != null ? tier.windChargeCooldownTicks() : 0);
+        if (tickCounter - lastWindChargeThrowTick < Math.max(1, interval)) {
+            return true;
+        }
+        try {
+            if (bot != null && bot.getCooldown(Material.WIND_CHARGE) > 0) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    @NotNull
+    public String lastWindChargeReason() {
+        return lastWindChargeReason;
     }
 
     public boolean canReenterGapple() {

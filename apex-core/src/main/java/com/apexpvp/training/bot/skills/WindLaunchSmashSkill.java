@@ -12,7 +12,12 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class WindLaunchSmashSkill implements CombatSkill {
 
+    private static final double MIN_WIND_LAUNCH_DIST = 1.5;
+    private static final double MAX_WIND_LAUNCH_DIST = 10.5;
+    private static final int FAILED_ATTEMPT_COOLDOWN_TICKS = 15;
+
     private boolean launched;
+    private boolean windThrowAttempted;
     private long startTick;
     private long launchTick;
 
@@ -31,12 +36,14 @@ public final class WindLaunchSmashSkill implements CombatSkill {
         if (launched) {
             return ctx.dist() <= 12.0 || !ctx.bot().isOnGround();
         }
-        return ctx.hasWindCharge() && ctx.dist() <= 10.5;
+        return ctx.hasWindCharge() && ctx.dist() <= MAX_WIND_LAUNCH_DIST
+                && !ctx.runtime().isWindChargeOnCooldown();
     }
 
     @Override
     public void start(@NotNull BotContext ctx) {
         launched = false;
+        windThrowAttempted = false;
         startTick = ctx.tick();
         launchTick = -1;
     }
@@ -49,10 +56,24 @@ public final class WindLaunchSmashSkill implements CombatSkill {
         double dist = ctx.dist();
 
         if (!launched) {
-            if (!ctx.hasWindCharge() || dist > 10.5) {
+            // At most one Wind Charge attempt per macro invocation. Failed
+            // throws/launches exit cleanly instead of re-throwing next tick.
+            if (windThrowAttempted) {
                 return;
             }
+            if (!ctx.hasWindCharge()
+                    || !bot.isOnGround() || bot.isGliding()
+                    || bot.getFallDistance() > 0.05f
+                    || dist < MIN_WIND_LAUNCH_DIST || dist > MAX_WIND_LAUNCH_DIST
+                    || runtime.isNearArenaCeiling()
+                    || runtime.isNearArenaCorner()) {
+                windThrowAttempted = true;
+                runtime.setModuleState("LAUNCH_ABORT");
+                return;
+            }
+            windThrowAttempted = true;
             if (!runtime.swapToMaterial(Material.WIND_CHARGE)) {
+                runtime.setModuleState("LAUNCH_FAILED");
                 return;
             }
             Location eye = bot.getEyeLocation();
@@ -64,12 +85,14 @@ public final class WindLaunchSmashSkill implements CombatSkill {
             yaw += (runtime.random().nextFloat() * 2.0f - 1.0f) * inaccuracy * 12.0f;
             pitch += (runtime.random().nextFloat() * 2.0f - 1.0f) * inaccuracy * 8.0f;
             pitch = (float) HybridCombatRuntime.clamp(pitch, 75.0, 85.0);
-            if (runtime.throwWindCharge(yaw, pitch)) {
+            if (runtime.throwWindCharge(yaw, pitch, "launch_smash")) {
                 launched = true;
                 launchTick = runtime.tick();
                 runtime.setMovementOverride(1, 0, true, true, false);
                 runtime.lockHotbar();
                 runtime.setModuleState("LAUNCH");
+            } else {
+                runtime.setModuleState("LAUNCH_FAILED");
             }
             return;
         }
@@ -113,6 +136,10 @@ public final class WindLaunchSmashSkill implements CombatSkill {
     @Override
     public boolean isFinished(@NotNull BotContext ctx) {
         if (!launched) {
+            if (windThrowAttempted) {
+                ctx.runtime().markSkillCooldown(id(), FAILED_ATTEMPT_COOLDOWN_TICKS);
+                return true;
+            }
             return ctx.tick() - startTick > 3;
         }
         long elapsed = ctx.tick() - launchTick;

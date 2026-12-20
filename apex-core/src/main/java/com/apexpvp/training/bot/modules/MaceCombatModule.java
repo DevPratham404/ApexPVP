@@ -90,7 +90,11 @@ public final class MaceCombatModule implements KitCombatModule {
 
         // Wind Charge launch in the 4-10 block band, tier-scaled frequency/accuracy.
         if (runtime.countMaterial(Material.WIND_CHARGE) > 0
+                && bot.isOnGround() && !bot.isGliding()
                 && dist >= 4.0 && dist <= 10.0
+                && !runtime.isWindChargeOnCooldown()
+                && !runtime.isNearArenaCeiling()
+                && !runtime.isNearArenaCorner()
                 && tick >= nextLaunchAttemptTick) {
             float chance = runtime.tier().windChargeChance();
             if (runtime.random().nextFloat() <= chance) {
@@ -106,7 +110,7 @@ public final class MaceCombatModule implements KitCombatModule {
                     // Always launch with a downward 75-85 degree pitch so the
                     // Wind Charge burst lands underneath the bot and pops it up.
                     pitch = (float) HybridCombatRuntime.clamp(pitch, 75.0, 85.0);
-                    if (runtime.throwWindCharge(yaw, pitch)) {
+                    if (runtime.throwWindCharge(yaw, pitch, "module_launch")) {
                         runtime.setMovementOverride(1, 0, true, true, false);
                         runtime.lockHotbar();
                         runtime.setModuleState("LAUNCH");

@@ -22,6 +22,7 @@ public final class ElytraMaceSkill implements CombatSkill {
     private boolean boosted;
     private boolean axeSwung;
     private boolean skipped;
+    private boolean aborted;
 
     @Override
     @NotNull
@@ -69,6 +70,7 @@ public final class ElytraMaceSkill implements CombatSkill {
         boostTick = -1;
         boosted = false;
         axeSwung = false;
+        aborted = false;
         skipped = ctx.runtime().random().nextFloat() > ctx.tier().advancedSkillChance();
     }
 
@@ -83,50 +85,78 @@ public final class ElytraMaceSkill implements CombatSkill {
             runtime.setModuleState("SKIP_LOW_TIER");
             return;
         }
-
-        boolean nearCeiling = false;
-        try {
-            ArenaBounds bounds = runtime.match().getArena().getBounds();
-            nearCeiling = bot.getLocation().getY() > bounds.getMaxY() - 3.0;
-        } catch (Throwable ignored) {
+        if (aborted) {
+            runtime.setModuleState("ABORT_TAKEOFF");
+            return;
         }
 
+        boolean nearCeiling = runtime.isNearArenaCeiling();
+
         if (!boosted) {
-            runtime.equipElytra();
+            boolean hasFirework = ctx.hasFireworkRocket();
+            boolean hasWind = ctx.hasWindCharge();
+            // Preconditions are checked before touching the chest slot: a
+            // failed tick-1 takeoff must leave the Chestplate equipped.
+            if (nearCeiling || (!hasFirework && !hasWind)) {
+                abortTakeoff(ctx, runtime, bot);
+                return;
+            }
             if (bot.isOnGround()) {
+                if (ctx.tick() - startTick > 4) {
+                    abortTakeoff(ctx, runtime, bot);
+                    return;
+                }
+                if (hasWind && !hasFirework) {
+                    // Grounded Wind Charge launch commits to the glide: equip
+                    // the Elytra only now and allow at most one throw.
+                    if (!runtime.isWearingElytra() && !runtime.equipElytra()) {
+                        abortTakeoff(ctx, runtime, bot);
+                        return;
+                    }
+                    if (runtime.swapToMaterial(Material.WIND_CHARGE)) {
+                        float yaw = HybridCombatRuntime.aimToward(bot.getEyeLocation(),
+                                target.getLocation().clone().add(0.0, 1.0, 0.0))[0];
+                        float pitch = (float) HybridCombatRuntime.clamp(
+                                runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
+                        if (runtime.throwWindCharge(yaw, pitch, "elytra_takeoff")) {
+                            boosted = true;
+                            boostTick = ctx.tick();
+                            runtime.setMovementOverride(1, 0, true, true, false);
+                            runtime.setModuleState("TAKEOFF_BOOST");
+                            return;
+                        }
+                    }
+                    abortTakeoff(ctx, runtime, bot);
+                    return;
+                }
+                // Firework takeoff: jump while wearing Elytra, then boost once
+                // actually gliding.
+                if (!runtime.isWearingElytra() && !runtime.equipElytra()) {
+                    abortTakeoff(ctx, runtime, bot);
+                    return;
+                }
                 runtime.setMovementOverride(1, 0, true, true, false);
                 runtime.requestJump();
                 runtime.requestSprint();
                 runtime.setModuleState("TAKEOFF_BOOST");
                 return;
             }
-            if (!nearCeiling) {
-                if (ctx.hasFireworkRocket() && bot.isGliding()
-                        && runtime.swapToMaterial(Material.FIREWORK_ROCKET)) {
-                    if (runtime.useFireworkBoost()) {
-                        boosted = true;
-                        boostTick = ctx.tick();
-                        runtime.setModuleState("TAKEOFF_BOOST");
-                        return;
-                    }
+            if (hasFirework && bot.isGliding()
+                    && runtime.swapToMaterial(Material.FIREWORK_ROCKET)) {
+                if (!runtime.isWearingElytra() && !runtime.equipElytra()) {
+                    abortTakeoff(ctx, runtime, bot);
+                    return;
                 }
-                if (ctx.hasWindCharge() && runtime.swapToMaterial(Material.WIND_CHARGE)) {
-                    float yaw = HybridCombatRuntime.aimToward(bot.getEyeLocation(),
-                            target.getLocation().clone().add(0.0, 1.0, 0.0))[0];
-                    float pitch = (float) HybridCombatRuntime.clamp(
-                            runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
-                    if (runtime.throwWindCharge(yaw, pitch)) {
-                        boosted = true;
-                        boostTick = ctx.tick();
-                        runtime.setMovementOverride(1, 0, true, true, false);
-                        runtime.setModuleState("TAKEOFF_BOOST");
-                        return;
-                    }
+                if (runtime.useFireworkBoost()) {
+                    boosted = true;
+                    boostTick = ctx.tick();
+                    runtime.setModuleState("TAKEOFF_BOOST");
+                    return;
                 }
             }
             if (ctx.tick() - startTick > 12) {
-                boosted = true;
-                boostTick = ctx.tick();
+                abortTakeoff(ctx, runtime, bot);
+                return;
             }
             runtime.setModuleState("TAKEOFF_BOOST");
             return;
@@ -138,6 +168,7 @@ public final class ElytraMaceSkill implements CombatSkill {
         if (!axeSwung && ctx.targetBlocking() && ctx.hasAxe() && dist <= 4.2
                 && (bot.getFallDistance() > 0.5f || !bot.isOnGround())) {
             if (runtime.swapToMaterial(type -> type.name().endsWith("_AXE"))) {
+                runtime.restoreBestChestplate(bot);
                 runtime.lockHotbar();
                 runtime.queueAttack();
                 runtime.setModuleState("STUN_CHECK");
@@ -148,26 +179,43 @@ public final class ElytraMaceSkill implements CombatSkill {
             }
         }
 
-        runtime.equipElytra();
         if (ctx.hasMace() && !runtime.isHolding(Material.MACE)) {
             runtime.swapToMaterial(Material.MACE);
         }
         runtime.lockHotbar();
         boolean descending = bot.getVelocity().getY() <= 0.05 || bot.isOnGround();
+        if (descending) {
+            // Restore protection as soon as the dive starts descending so the
+            // bot never trades hits while still wearing an Elytra.
+            runtime.restoreBestChestplate(bot);
+        }
         if (dist <= 3.3 && bot.getFallDistance() > 1.2f && descending) {
             runtime.queueAttack();
             runtime.setModuleState("MACE_SMASH");
-        } else if (bot.isOnGround() && ctx.tick() - boostTick > 3) {
-            runtime.setModuleState("CHESTPLATE_SWAP_OR_HOLD");
+        } else if (bot.isOnGround()) {
+            // Immediately restore the Chestplate on landing.
+            runtime.restoreBestChestplate(bot);
+            runtime.setModuleState(ctx.tick() - boostTick > 3
+                    ? "CHESTPLATE_SWAP_OR_HOLD" : "LANDED");
         }
+    }
+
+    private void abortTakeoff(@NotNull BotContext ctx,
+                              @NotNull HybridCombatRuntime runtime,
+                              @NotNull Player bot) {
+        aborted = true;
+        runtime.restoreBestChestplate(bot);
+        runtime.setModuleState("ABORT_TAKEOFF");
     }
 
     @Override
     public boolean isFinished(@NotNull BotContext ctx) {
-        boolean done = skipped || ctx.tick() - startTick > 110
+        boolean done = skipped || aborted || ctx.tick() - startTick > 110
                 || (boosted && ctx.tick() - boostTick > 4
                 && ctx.bot().isOnGround() && ctx.bot().getFallDistance() <= 0.05f);
         if (done) {
+            // Guaranteed exit/interrupt/landing chest protection.
+            ctx.runtime().restoreBestChestplate(ctx.bot());
             ctx.runtime().markSkillCooldown(id(), POST_ATTEMPT_COOLDOWN_TICKS);
         }
         return done;

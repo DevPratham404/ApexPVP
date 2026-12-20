@@ -86,7 +86,7 @@ public final class PearlCatchSkill implements CombatSkill {
                     float yaw = HybridCombatRuntime.aimToward(bot.getEyeLocation(), chest)[0];
                     float pitch = (float) HybridCombatRuntime.clamp(
                             runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
-                    runtime.throwWindCharge(yaw, pitch);
+                    runtime.throwWindCharge(yaw, pitch, "pearl_catch");
                     runtime.setMovementOverride(-1, 0, true, true, false);
                     runtime.lockHotbar();
                     runtime.setModuleState("WIND_RESET");

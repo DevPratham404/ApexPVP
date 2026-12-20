@@ -8,7 +8,43 @@ import org.jetbrains.annotations.Nullable;
 /** Pure skill predicate / bucket helpers shared by skills, selector and tests. */
 public final class SkillConditions {
 
+    /** Minimum ticks between any two intentional Wind Charge throws. */
+    public static final int WIND_CHARGE_MIN_INTERVAL_TICKS = 24;
+    /** Window after a launch/smash during which the bot counts as busy airborne. */
+    public static final int WIND_CHARGE_RECENT_LAUNCH_TICKS = 50;
+
     private SkillConditions() {
+    }
+
+    /**
+     * Shared Wind Charge gate: only throw while grounded and stationary enough
+     * for a purposeful launch/reset, never during the item cooldown or the
+     * minimum re-throw interval, never after this attempt already threw one,
+     * and never while rising/airborne from a recent launch/Wind Burst or while
+     * another wind-skill cooldown is active.
+     */
+    public static boolean canThrowWindCharge(boolean grounded,
+                                             boolean gliding,
+                                             float fallDistance,
+                                             long ticksSinceLastThrow,
+                                             int tierCooldownTicks,
+                                             int vanillaItemCooldownTicks,
+                                             boolean alreadyThrownThisAttempt,
+                                             boolean recentLaunchOrBurstAirborne,
+                                             boolean otherSkillCooldownActive) {
+        if (!grounded || gliding || fallDistance > 0.05f) {
+            return false;
+        }
+        if (alreadyThrownThisAttempt || recentLaunchOrBurstAirborne
+                || otherSkillCooldownActive) {
+            return false;
+        }
+        int interval = Math.max(WIND_CHARGE_MIN_INTERVAL_TICKS,
+                Math.max(1, tierCooldownTicks));
+        if (ticksSinceLastThrow >= 0L && ticksSinceLastThrow < interval) {
+            return false;
+        }
+        return vanillaItemCooldownTicks <= 0;
     }
 
     /**

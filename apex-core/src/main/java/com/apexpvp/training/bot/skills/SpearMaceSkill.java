@@ -88,7 +88,7 @@ public final class SpearMaceSkill implements CombatSkill {
                         ctx.target().getLocation().clone().add(0.0, 1.0, 0.0))[0];
                 float pitch = (float) HybridCombatRuntime.clamp(
                         runtime.tier().windChargePitchDegrees(), 75.0, 85.0);
-                if (runtime.throwWindCharge(yaw, pitch)) {
+                if (runtime.throwWindCharge(yaw, pitch, "spear_mace")) {
                     windPopped = true;
                     runtime.setMovementOverride(1, 0, true, true, false);
                     runtime.lockHotbar();
