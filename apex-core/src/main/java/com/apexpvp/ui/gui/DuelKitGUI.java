@@ -83,8 +83,8 @@ public class DuelKitGUI implements Listener {
     }
 
     public void open(@NotNull Player challenger, @NotNull Player target, double stake) {
-        Collection<Kit> allKits = plugin.getKitManager().getAllKits();
-        int size = allKits.size() > 7 ? 36 : 27;
+        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        int size = 54;
 
         DuelKitGUIHolder holder = new DuelKitGUIHolder(target.getUniqueId(), target.getName(), stake);
         Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse("<dark_gray>Duel <gold>" + target.getName() + "</gold> » Select Kit"));
@@ -103,14 +103,8 @@ public class DuelKitGUI implements Listener {
         }
 
         // Layout kits in centered or sequential slots
-        int[] displaySlots;
-        if (allKits.size() <= 5) {
-            displaySlots = new int[]{11, 12, 13, 14, 15};
-        } else if (allKits.size() <= 7) {
-            displaySlots = new int[]{10, 11, 12, 13, 14, 15, 16};
-        } else {
-            displaySlots = new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
-        }
+        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
 
         int slotIdx = 0;
         for (Kit kit : allKits) {

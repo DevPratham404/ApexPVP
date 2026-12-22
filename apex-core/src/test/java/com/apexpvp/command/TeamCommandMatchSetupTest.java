@@ -74,6 +74,7 @@ class TeamCommandMatchSetupTest {
     @DisplayName("Explicit kit skips step one and opens the map selection GUI")
     void testExplicitKitOpensArenaSelect() {
         Kit kit = mock(Kit.class);
+        when(kit.isEnabled()).thenReturn(true);
         when(kitManager.getKit("nodebuff")).thenReturn(kit);
 
         assertTrue(teamCommand.onCommand(leader, command, "team",

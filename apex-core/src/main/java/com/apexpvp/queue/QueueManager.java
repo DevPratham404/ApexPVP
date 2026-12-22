@@ -89,6 +89,11 @@ public class QueueManager implements Runnable {
     public boolean queuePlayer(@NotNull Player player, @NotNull Kit kit) {
         UUID uuid = player.getUniqueId();
 
+        if (!kit.isEnabled()) {
+            TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kit.getId() + "</gold>' is currently disabled.");
+            return false;
+        }
+
         // Prevent queueing if already in a match or queue
         if (plugin.getMatchManager().isInMatch(player)) {
             TextUtil.sendPrefixed(player, "<red>You cannot join matchmaking while inside an active match!");
@@ -249,6 +254,11 @@ public class QueueManager implements Runnable {
     public boolean queueFfaPlayer(@NotNull Player player, @NotNull Kit kit) {
         UUID uuid = player.getUniqueId();
 
+        if (!kit.isEnabled()) {
+            TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kit.getId() + "</gold>' is currently disabled.");
+            return false;
+        }
+
         if (plugin.getMatchManager().isInMatch(player)) {
             TextUtil.sendPrefixed(player, "<red>You cannot join matchmaking while inside an active match!");
             return false;
@@ -394,7 +404,7 @@ public class QueueManager implements Runnable {
                 }
 
                 Kit kit = plugin.getKitManager().getKit(kitId);
-                if (kit == null) {
+                if (kit == null || !kit.isEnabled()) {
                     removeTicket(candidate1);
                     refundTicketFees(candidate1);
                     removeTicket(candidate2);
@@ -483,7 +493,7 @@ public class QueueManager implements Runnable {
 
             while (list.size() >= targetFfaSize) {
                 Kit kit = plugin.getKitManager().getKit(kitId);
-                if (kit == null) {
+                if (kit == null || !kit.isEnabled()) {
                     for (UUID uuid : list) {
                         refundFee(uuid);
                     }

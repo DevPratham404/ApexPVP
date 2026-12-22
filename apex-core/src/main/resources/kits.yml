@@ -506,3 +506,421 @@ kits:
       33: "MUSHROOM_STEW:1"
       34: "MUSHROOM_STEW:1"
       35: "MUSHROOM_STEW:1"
+
+  # ============================================================================
+  # Kits matching the MCPVP network kit roster
+  # ============================================================================
+  sword:
+    display-name: "<gradient:#FFDA55:#FFAA00>Sword</gradient>"
+    icon: DIAMOND_SWORD
+    enabled: true
+    rules:
+      allow-build: false
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=4,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3
+      '1': GOLDEN_APPLE:64
+      '2': ENDER_PEARL:16
+      '3': POTION:1:POTION=STRONG_SWIFTNESS
+      '4': POTION:1:POTION=LONG_FIRE_RESISTANCE
+      '5': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '6': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '7': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '8': COOKED_BEEF:64
+
+  uhc:
+    display-name: "<gradient:#FFAA00:#FF5555>UHC</gradient>"
+    icon: BOW
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=3,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=3,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=3,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=3,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=4,unbreaking=3
+      '1': BOW:1:ENCHANTS=power=3,punch=1,unbreaking=3
+      '2': ARROW:64
+      '3': GOLDEN_APPLE:16
+      '4': WATER_BUCKET
+      '5': LAVA_BUCKET
+      '6': COBBLESTONE:64
+      '7': OAK_PLANKS:64
+      '8': DIAMOND_PICKAXE:1:ENCHANTS=efficiency=3,unbreaking=3
+      '9': GOLDEN_CARROT:64
+      '10': COBWEB:16
+      '11': WATER_BUCKET
+      '12': LAVA_BUCKET
+      '13': ARROW:64
+
+  shield:
+    display-name: "<gradient:#AAAAAA:#FFFFFF>Shield</gradient>"
+    icon: SHIELD
+    enabled: true
+    rules:
+      allow-build: false
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=4,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4
+    offhand: SHIELD:1:ENCHANTS=unbreaking=3
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3
+      '1': DIAMOND_AXE:1:ENCHANTS=sharpness=5,unbreaking=3
+      '2': BOW:1:ENCHANTS=power=3,unbreaking=3
+      '3': ARROW:64
+      '4': GOLDEN_APPLE:64
+      '5': ENDER_PEARL:16
+      '6': COBWEB:16
+      '7': POTION:1:POTION=STRONG_SWIFTNESS
+      '8': COOKED_BEEF:64
+      '9': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '10': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '11': SHIELD:1:ENCHANTS=unbreaking=3
+
+  diamond-smp:
+    display-name: "<gradient:#55FFFF:#00AAFF>Diamond SMP</gradient>"
+    icon: DIAMOND_CHESTPLATE
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4,mending=1
+    offhand: TOTEM_OF_UNDYING
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3,mending=1
+      '1': DIAMOND_PICKAXE:1:ENCHANTS=efficiency=5,unbreaking=3,mending=1
+      '2': ENDER_PEARL:16
+      '3': GOLDEN_APPLE:64
+      '4': TOTEM_OF_UNDYING:1
+      '5': COBWEB:64
+      '6': OBSIDIAN:64
+      '7': WATER_BUCKET
+      '8': LAVA_BUCKET
+      '9': BOW:1:ENCHANTS=power=4,punch=2,unbreaking=3
+      '10': ARROW:64
+      '11': EXPERIENCE_BOTTLE:64
+      '12': TOTEM_OF_UNDYING:1
+      '13': OBSIDIAN:64
+      '14': ENDER_PEARL:16
+      '15': GOLDEN_APPLE:64
+
+  early-game:
+    display-name: "<gradient:#AAFFAA:#55FF55>Early Game</gradient>"
+    icon: IRON_SWORD
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: IRON_HELMET:1:ENCHANTS=protection=2,unbreaking=3
+      chestplate: IRON_CHESTPLATE:1:ENCHANTS=protection=2,unbreaking=3
+      leggings: IRON_LEGGINGS:1:ENCHANTS=protection=2,unbreaking=3
+      boots: IRON_BOOTS:1:ENCHANTS=protection=2,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': IRON_SWORD:1:ENCHANTS=sharpness=3,unbreaking=3
+      '1': BOW:1:ENCHANTS=power=2,unbreaking=3
+      '2': ARROW:32
+      '3': GOLDEN_APPLE:8
+      '4': ENDER_PEARL:4
+      '5': COBBLESTONE:64
+      '6': OAK_PLANKS:64
+      '7': WATER_BUCKET
+      '8': COOKED_BEEF:64
+      '9': IRON_PICKAXE:1:ENCHANTS=efficiency=3,unbreaking=3
+      '10': IRON_AXE:1:ENCHANTS=sharpness=3,unbreaking=3
+      '11': COBWEB:8
+
+  end-game:
+    display-name: "<gradient:#FF00AA:#AA00FF>End Game</gradient>"
+    icon: END_CRYSTAL
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: NETHERITE_HELMET:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      chestplate: NETHERITE_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      leggings: NETHERITE_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      boots: NETHERITE_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4,mending=1
+    offhand: TOTEM_OF_UNDYING
+    main-items:
+      '0': NETHERITE_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3,mending=1
+      '1': END_CRYSTAL:64
+      '2': OBSIDIAN:64
+      '3': RESPAWN_ANCHOR:64
+      '4': GLOWSTONE:64
+      '5': ENDER_PEARL:16
+      '6': ENCHANTED_GOLDEN_APPLE:16
+      '7': TOTEM_OF_UNDYING:1
+      '8': NETHERITE_PICKAXE:1:ENCHANTS=efficiency=5,unbreaking=3,mending=1
+      '9': EXPERIENCE_BOTTLE:64
+      '10': END_CRYSTAL:64
+      '11': OBSIDIAN:64
+      '12': RESPAWN_ANCHOR:64
+      '13': GLOWSTONE:64
+      '14': TOTEM_OF_UNDYING:1
+      '15': ENDER_PEARL:16
+      '16': ENCHANTED_GOLDEN_APPLE:16
+      '17': COBWEB:64
+
+  late-game:
+    display-name: "<gradient:#FFAA00:#AA00AA>Late Game</gradient>"
+    icon: NETHERITE_CHESTPLATE
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: NETHERITE_HELMET:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      chestplate: NETHERITE_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      leggings: NETHERITE_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3,mending=1
+      boots: NETHERITE_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4,mending=1
+    offhand: TOTEM_OF_UNDYING
+    main-items:
+      '0': NETHERITE_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3,mending=1
+      '1': NETHERITE_PICKAXE:1:ENCHANTS=efficiency=5,unbreaking=3,mending=1
+      '2': ENDER_PEARL:16
+      '3': ENCHANTED_GOLDEN_APPLE:16
+      '4': TOTEM_OF_UNDYING:1
+      '5': COBWEB:64
+      '6': EXPERIENCE_BOTTLE:64
+      '7': WATER_BUCKET
+      '8': LAVA_BUCKET
+      '9': BOW:1:ENCHANTS=power=4,punch=2,unbreaking=3
+      '10': ARROW:64
+      '11': TOTEM_OF_UNDYING:1
+      '12': ENDER_PEARL:16
+      '13': ENCHANTED_GOLDEN_APPLE:16
+      '14': OBSIDIAN:64
+
+  cart:
+    display-name: "<gradient:#AAAAAA:#FFAA00>Cart</gradient>"
+    icon: MINECART
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=3,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=3,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=3,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=3,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': IRON_SWORD:1:ENCHANTS=sharpness=4,unbreaking=3
+      '1': BOW:1:ENCHANTS=power=3,punch=2,unbreaking=3
+      '2': ARROW:64
+      '3': TNT_MINECART:16
+      '4': MINECART:16
+      '5': ACTIVATOR_RAIL:64
+      '6': RAIL:64
+      '7': FLINT_AND_STEEL:1:ENCHANTS=unbreaking=3
+      '8': GOLDEN_APPLE:16
+      '9': COBBLESTONE:64
+      '10': OAK_PLANKS:64
+      '11': WATER_BUCKET
+      '12': ARROW:64
+
+  creeper:
+    display-name: "<gradient:#55FF55:#00AA00>Creeper</gradient>"
+    icon: CREEPER_HEAD
+    enabled: true
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      allow-mobs: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=3,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=3,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=3,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=3,unbreaking=3,feather_falling=4
+    offhand: SHIELD:1:ENCHANTS=unbreaking=3
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=4,fire_aspect=2,unbreaking=3
+      '1': CREEPER_SPAWN_EGG:16
+      '2': FLINT_AND_STEEL:1:ENCHANTS=unbreaking=3
+      '3': BOW:1:ENCHANTS=power=3,unbreaking=3
+      '4': ARROW:64
+      '5': GOLDEN_APPLE:16
+      '6': ENDER_PEARL:8
+      '7': COBWEB:32
+      '8': COOKED_BEEF:64
+      '9': TNT:16
+      '10': OBSIDIAN:32
+
+  pot:
+    display-name: "<gradient:#FF5555:#FFAA00>Pot</gradient>"
+    icon: POTION
+    enabled: true
+    rules:
+      allow-build: false
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+      remove-empty-bottles: true
+    armor:
+      helmet: DIAMOND_HELMET:1:ENCHANTS=protection=4,unbreaking=3
+      chestplate: DIAMOND_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3
+      leggings: DIAMOND_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3
+      boots: DIAMOND_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': DIAMOND_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3
+      '1': ENDER_PEARL:16
+      '2': POTION:1:POTION=STRONG_SWIFTNESS
+      '3': POTION:1:POTION=LONG_FIRE_RESISTANCE
+      '4': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '5': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '6': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '7': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '8': COOKED_BEEF:64
+      '9': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '10': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '11': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '12': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '13': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '14': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '15': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '16': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '17': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '18': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '19': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '20': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '21': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '22': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '23': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '24': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '25': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '26': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '27': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '28': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '29': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '30': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '31': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '32': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '33': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '34': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '35': SPLASH_POTION:1:POTION=STRONG_HEALING
+
+  netherite-pot:
+    display-name: "<gradient:#FFFFFF:#AA00FF>Netherite Pot</gradient>"
+    icon: NETHERITE_SWORD
+    enabled: true
+    rules:
+      allow-build: false
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+      remove-empty-bottles: true
+    armor:
+      helmet: NETHERITE_HELMET:1:ENCHANTS=protection=4,unbreaking=3
+      chestplate: NETHERITE_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3
+      leggings: NETHERITE_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3
+      boots: NETHERITE_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4
+    offhand: TOTEM_OF_UNDYING
+    main-items:
+      '0': NETHERITE_SWORD:1:ENCHANTS=sharpness=5,fire_aspect=2,unbreaking=3
+      '1': ENDER_PEARL:16
+      '2': POTION:1:POTION=STRONG_SWIFTNESS
+      '3': POTION:1:POTION=LONG_FIRE_RESISTANCE
+      '4': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '5': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '6': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '7': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '8': COOKED_BEEF:64
+      '9': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '10': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '11': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '12': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '13': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '14': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '15': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '16': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '17': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '18': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '19': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '20': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '21': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '22': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '23': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '24': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '25': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '26': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '27': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '28': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '29': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '30': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '31': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '32': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '33': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '34': SPLASH_POTION:1:POTION=STRONG_HEALING
+      '35': SPLASH_POTION:1:POTION=STRONG_HEALING
+
+  bow:
+    display-name: "<gradient:#FFAA00:#55FF55>Bow</gradient>"
+    icon: BOW
+    enabled: true
+    rules:
+      allow-build: false
+      allow-hunger: true
+      combo-mode: false
+      sumo-mode: false
+    armor:
+      helmet: LEATHER_HELMET:1:ENCHANTS=protection=4,unbreaking=3
+      chestplate: LEATHER_CHESTPLATE:1:ENCHANTS=protection=4,unbreaking=3
+      leggings: LEATHER_LEGGINGS:1:ENCHANTS=protection=4,unbreaking=3
+      boots: LEATHER_BOOTS:1:ENCHANTS=protection=4,unbreaking=3,feather_falling=4
+    offhand: ''
+    main-items:
+      '0': BOW:1:ENCHANTS=power=5,punch=2,flame=1,infinity=1,unbreaking=3
+      '1': ARROW:64
+      '2': DIAMOND_SWORD:1:ENCHANTS=sharpness=4,unbreaking=3
+      '3': GOLDEN_APPLE:16
+      '4': ENDER_PEARL:8
+      '5': POTION:1:POTION=STRONG_SWIFTNESS
+      '6': COOKED_BEEF:64
+      '7': ARROW:64
+      '8': SPECTRAL_ARROW:64

@@ -61,8 +61,8 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
             }
             String kitName = args[0].toLowerCase();
             Kit kit = plugin.getKitManager().getKit(kitName);
-            if (kit == null) {
-                TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kitName + "</gold>' not found.");
+            if (kit == null || !kit.isEnabled()) {
+                TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kitName + "</gold>' " + (kit == null ? "not found." : "is currently disabled."));
                 return true;
             }
             plugin.getQueueManager().queuePlayer(player, kit);
@@ -84,8 +84,8 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
                 }
                 String kitName = args[1].toLowerCase();
                 Kit kit = plugin.getKitManager().getKit(kitName);
-                if (kit == null) {
-                    TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kitName + "</gold>' not found.");
+                if (kit == null || !kit.isEnabled()) {
+                    TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + kitName + "</gold>' " + (kit == null ? "not found." : "is currently disabled."));
                     return true;
                 }
                 plugin.getQueueManager().queuePlayer(player, kit);
@@ -112,8 +112,12 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
             default -> {
                 // If user typed a kit directly e.g. /ranked spear
                 Kit kit = plugin.getKitManager().getKit(sub);
-                if (kit != null) {
+                if (kit != null && kit.isEnabled()) {
                     plugin.getQueueManager().queuePlayer(player, kit);
+                    return true;
+                }
+                if (kit != null) {
+                    TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + sub + "</gold>' is currently disabled.");
                     return true;
                 }
 
@@ -140,7 +144,7 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
             if (args.length == 1) {
                 List<String> kits = new ArrayList<>();
                 for (Kit k : plugin.getKitManager().getAllKits()) {
-                    kits.add(k.getId());
+                    if (k.isEnabled()) kits.add(k.getId());
                 }
                 return kits;
             }
@@ -150,7 +154,7 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> list = new ArrayList<>(List.of("menu", "queue", "join", "leave", "status"));
             for (Kit k : plugin.getKitManager().getAllKits()) {
-                list.add(k.getId());
+                if (k.isEnabled()) list.add(k.getId());
             }
             return list;
         }
@@ -158,7 +162,7 @@ public class RankedCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && (args[0].equalsIgnoreCase("queue") || args[0].equalsIgnoreCase("join"))) {
             List<String> kits = new ArrayList<>();
             for (Kit k : plugin.getKitManager().getAllKits()) {
-                kits.add(k.getId());
+                if (k.isEnabled()) kits.add(k.getId());
             }
             return kits;
         }

@@ -159,8 +159,11 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         // Real item wager escrow: /duel <target> item
         if (args[1].equalsIgnoreCase("item") || args[1].equalsIgnoreCase("items") || args[1].equalsIgnoreCase("wager")) {
             Kit defaultKit = plugin.getKitManager().getKit("nodebuff");
-            if (defaultKit == null && !plugin.getKitManager().getAllKits().isEmpty()) {
-                defaultKit = plugin.getKitManager().getAllKits().iterator().next();
+            if (defaultKit != null && !defaultKit.isEnabled()) {
+                defaultKit = null;
+            }
+            if (defaultKit == null) {
+                defaultKit = plugin.getKitManager().getAllKits().stream().filter(Kit::isEnabled).findFirst().orElse(null);
             }
             ArenaTemplate defaultArena = plugin.getArenaManager().getAllTemplates().stream()
                     .filter(ArenaTemplate::isEnabled)
@@ -176,8 +179,11 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         // Own-inventory duel: /duel <target> own [stake]
         if (args[1].equalsIgnoreCase("own") || args[1].equalsIgnoreCase("inventory")) {
             Kit defaultKit = plugin.getKitManager().getKit("nodebuff");
-            if (defaultKit == null && !plugin.getKitManager().getAllKits().isEmpty()) {
-                defaultKit = plugin.getKitManager().getAllKits().iterator().next();
+            if (defaultKit != null && !defaultKit.isEnabled()) {
+                defaultKit = null;
+            }
+            if (defaultKit == null) {
+                defaultKit = plugin.getKitManager().getAllKits().stream().filter(Kit::isEnabled).findFirst().orElse(null);
             }
             List<ArenaTemplate> arenas = plugin.getArenaManager().getAllTemplates().stream()
                     .filter(ArenaTemplate::isEnabled)
@@ -218,8 +224,8 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         }
 
         Kit kit = plugin.getKitManager().getKit(args[1]);
-        if (kit == null) {
-            TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' not found. Choose a kit in the GUI or check <yellow>/kit list</yellow>.");
+        if (kit == null || !kit.isEnabled()) {
+            TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' " + (kit == null ? "not found." : "is currently disabled.") + (kit == null ? " Choose a kit in the GUI or check <yellow>/kit list</yellow>." : ""));
             return true;
         }
 
@@ -262,7 +268,7 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
             completions.add("own");
             completions.add("item");
             for (Kit k : plugin.getKitManager().getAllKits()) {
-                completions.add(k.getId());
+                if (k.isEnabled()) completions.add(k.getId());
             }
         } else if (args.length == 3) {
             completions.add("0");

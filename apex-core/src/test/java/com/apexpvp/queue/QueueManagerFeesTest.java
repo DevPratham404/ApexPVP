@@ -63,6 +63,7 @@ class QueueManagerFeesTest {
         when(config.getInt("ffa.queue-size", 4)).thenReturn(4);
 
         kit = mock(Kit.class);
+        when(kit.isEnabled()).thenReturn(true);
         when(kit.getId()).thenReturn("nodebuff");
         when(kit.getDisplayName()).thenReturn("NoDebuff");
 

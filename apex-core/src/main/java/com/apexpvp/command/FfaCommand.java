@@ -64,6 +64,10 @@ public class FfaCommand implements CommandExecutor, TabCompleter {
                     plugin.getFfaMenuGUI().openKitSelector(player);
                     return true;
                 }
+                if (!kit.isEnabled()) {
+                    TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' is currently disabled.");
+                    return true;
+                }
                 boolean queued = plugin.getQueueManager().queueFfaPlayer(player, kit);
                 if (!queued && plugin.getQueueManager().isInFfaQueue(player.getUniqueId())) {
                     plugin.getFfaMenuGUI().open(player);
@@ -81,6 +85,7 @@ public class FfaCommand implements CommandExecutor, TabCompleter {
                 int targetSize = plugin.getConfig().getInt("ffa.queue-size", 4);
                 boolean any = false;
                 for (Kit kit : plugin.getKitManager().getAllKits()) {
+                    if (!kit.isEnabled()) continue;
                     int count = plugin.getQueueManager().getFfaQueueCount(kit.getId());
                     if (count > 0) {
                         any = true;
@@ -95,8 +100,8 @@ public class FfaCommand implements CommandExecutor, TabCompleter {
                 if (!ensureFfaEnabled(player)) return true;
                 if (args.length > 1) {
                     Kit kit = plugin.getKitManager().getKit(args[1]);
-                    if (kit == null) {
-                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' not found.");
+                    if (kit == null || !kit.isEnabled()) {
+                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' " + (kit == null ? "not found." : "is currently disabled."));
                         return true;
                     }
                     plugin.getPartyManager().startPartyFfa(player, kit);
@@ -108,7 +113,7 @@ public class FfaCommand implements CommandExecutor, TabCompleter {
             default -> {
                 // Check if user passed a kit name directly, e.g. /ffa spear
                 Kit directKit = plugin.getKitManager().getKit(sub);
-                if (directKit != null) {
+                if (directKit != null && directKit.isEnabled()) {
                     if (!ensureFfaEnabled(player)) return true;
                     // Direct kit always means "join the queue". Party scrimmages
                     // require the explicit /ffa party or /team ffa form.
@@ -152,13 +157,13 @@ public class FfaCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> list = new ArrayList<>(Arrays.asList("gui", "menu", "queue", "join", "leave", "status", "party"));
             for (Kit k : plugin.getKitManager().getAllKits()) {
-                list.add(k.getId());
+                if (k.isEnabled()) list.add(k.getId());
             }
             return list;
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("queue") || args[0].equalsIgnoreCase("join") || args[0].equalsIgnoreCase("party"))) {
             List<String> list = new ArrayList<>();
             for (Kit k : plugin.getKitManager().getAllKits()) {
-                list.add(k.getId());
+                if (k.isEnabled()) list.add(k.getId());
             }
             return list;
         }

@@ -72,6 +72,7 @@ public class RankedCommandTest {
     @DisplayName("Verify /ranked queue <kit> queues player with valid kit")
     void testRankedQueueKit() {
         Kit spearKit = mock(Kit.class);
+        when(spearKit.isEnabled()).thenReturn(true);
         when(spearKit.getId()).thenReturn("spear");
         when(kitManager.getKit("spear")).thenReturn(spearKit);
 
@@ -84,6 +85,7 @@ public class RankedCommandTest {
     @DisplayName("Verify /ranked join <kit> queues player with valid kit")
     void testRankedJoinKit() {
         Kit nodebuffKit = mock(Kit.class);
+        when(nodebuffKit.isEnabled()).thenReturn(true);
         when(nodebuffKit.getId()).thenReturn("nodebuff");
         when(kitManager.getKit("nodebuff")).thenReturn(nodebuffKit);
 
@@ -96,6 +98,7 @@ public class RankedCommandTest {
     @DisplayName("Verify /ranked <kit> direct shortcut queues player")
     void testRankedDirectKitName() {
         Kit spearKit = mock(Kit.class);
+        when(spearKit.isEnabled()).thenReturn(true);
         when(spearKit.getId()).thenReturn("spear");
         when(kitManager.getKit("spear")).thenReturn(spearKit);
 
@@ -137,6 +140,7 @@ public class RankedCommandTest {
     @DisplayName("Verify /queue <kit> alias delegates directly to matchmaking queue")
     void testLegacyQueueAlias() {
         Kit spearKit = mock(Kit.class);
+        when(spearKit.isEnabled()).thenReturn(true);
         when(spearKit.getId()).thenReturn("spear");
         when(kitManager.getKit("spear")).thenReturn(spearKit);
 
@@ -166,6 +170,7 @@ public class RankedCommandTest {
     @DisplayName("Verify tab completion for /ranked subcommands and kits")
     void testTabCompletion() {
         Kit spearKit = mock(Kit.class);
+        when(spearKit.isEnabled()).thenReturn(true);
         when(spearKit.getId()).thenReturn("spear");
         when(kitManager.getAllKits()).thenReturn(Collections.singletonList(spearKit));
 

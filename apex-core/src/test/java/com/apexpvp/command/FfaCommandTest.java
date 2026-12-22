@@ -63,6 +63,7 @@ public class FfaCommandTest {
     @DisplayName("/ffa queue <kit> queues player into FFA queue")
     void testFfaQueueCommand() {
         Kit kit = mock(Kit.class);
+        when(kit.isEnabled()).thenReturn(true);
         when(kit.getId()).thenReturn("spear");
         when(kitManager.getKit("spear")).thenReturn(kit);
 
@@ -130,6 +131,7 @@ public class FfaCommandTest {
     @DisplayName("/ffa <kit> queues instead of starting a party FFA match")
     void testFfaDirectKitQueues() {
         Kit kit = mock(Kit.class);
+        when(kit.isEnabled()).thenReturn(true);
         when(kit.getId()).thenReturn("spear");
         when(kitManager.getKit("spear")).thenReturn(kit);
 
@@ -149,8 +151,10 @@ public class FfaCommandTest {
     @DisplayName("/ffa tab completion suggests subcommands and kit IDs")
     void testFfaTabCompletion() {
         Kit kit1 = mock(Kit.class);
+        when(kit1.isEnabled()).thenReturn(true);
         when(kit1.getId()).thenReturn("spear");
         Kit kit2 = mock(Kit.class);
+        when(kit2.isEnabled()).thenReturn(true);
         when(kit2.getId()).thenReturn("nodebuff");
         when(kitManager.getAllKits()).thenReturn(List.of(kit1, kit2));
 

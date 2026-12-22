@@ -67,11 +67,15 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
         }
 
         Kit kit = plugin.getKitManager().getKit(args[0]);
-        if (kit == null) {
-            kit = plugin.getKitManager().getAllKits().stream().findFirst().orElse(null);
+        if (kit != null && !kit.isEnabled()) {
+            TextUtil.sendPrefixed(player, "<red>Kit '<gold>" + args[0] + "</gold>' is currently disabled.");
+            return true;
         }
         if (kit == null) {
-            TextUtil.sendPrefixed(player, "<red>No kits configured.");
+            kit = plugin.getKitManager().getAllKits().stream().filter(Kit::isEnabled).findFirst().orElse(null);
+        }
+        if (kit == null) {
+            TextUtil.sendPrefixed(player, "<red>No enabled kits configured.");
             return true;
         }
 
@@ -91,7 +95,7 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> list = new ArrayList<>();
             list.add("menu");
-            for (Kit k : plugin.getKitManager().getAllKits()) list.add(k.getId());
+            for (Kit k : plugin.getKitManager().getAllKits()) if (k.isEnabled()) list.add(k.getId());
             return list;
         } else if (args.length == 2) {
             return Arrays.asList("EASY", "MEDIUM", "HARD", "HACKER");

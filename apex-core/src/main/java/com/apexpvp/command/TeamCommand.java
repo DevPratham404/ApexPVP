@@ -144,15 +144,15 @@ public class TeamCommand implements CommandExecutor, TabCompleter {
                 Kit kit = null;
                 if (args.length > 2) {
                     kit = plugin.getKitManager().getKit(args[2]);
-                    if (kit == null) {
-                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[2] + "</yellow>' not found.");
+                    if (kit == null || !kit.isEnabled()) {
+                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[2] + "</yellow>' " + (kit == null ? "not found." : "is currently disabled."));
                         return true;
                     }
                 }
                 if (kit == null) {
-                    kit = plugin.getKitManager().getAllKits().stream().findFirst().orElse(null);
+                    kit = plugin.getKitManager().getAllKits().stream().filter(Kit::isEnabled).findFirst().orElse(null);
                     if (kit == null) {
-                        TextUtil.sendPrefixed(player, "<red>No kits are configured on this server.");
+                        TextUtil.sendPrefixed(player, "<red>No enabled kits are configured on this server.");
                         return true;
                     }
                 }
@@ -206,11 +206,11 @@ public class TeamCommand implements CommandExecutor, TabCompleter {
                                      @NotNull PartyKitSelectGUI.PartyMatchType matchType) {
         if (args.length > 1) {
             Kit kit = plugin.getKitManager().getKit(args[1]);
-            if (kit != null) {
+            if (kit != null && kit.isEnabled()) {
                 plugin.getPartyArenaSelectGUI().open(player, matchType, kit);
                 return;
             }
-            TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' not found. Opening kit selection...");
+            TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' " + (kit == null ? "not found." : "is currently disabled.") + " Opening kit selection...");
         }
         plugin.getPartyKitSelectGUI().open(player, matchType);
     }
@@ -277,14 +277,14 @@ public class TeamCommand implements CommandExecutor, TabCompleter {
         // /team duel <leader> [kit]
         if (args.length == 3 && sub.equals("duel") && !args[1].equalsIgnoreCase("decline")) {
             List<String> kits = new ArrayList<>();
-            plugin.getKitManager().getAllKits().forEach(k -> kits.add(k.getId()));
+            plugin.getKitManager().getAllKits().forEach(k -> { if (k.isEnabled()) kits.add(k.getId()); });
             return kits;
         }
 
         // /team split [kit] and /team ffa [kit]
         if (args.length == 2 && (sub.equals("split") || sub.equals("ffa"))) {
             List<String> kits = new ArrayList<>();
-            plugin.getKitManager().getAllKits().forEach(k -> kits.add(k.getId()));
+            plugin.getKitManager().getAllKits().forEach(k -> { if (k.isEnabled()) kits.add(k.getId()); });
             return kits;
         }
 

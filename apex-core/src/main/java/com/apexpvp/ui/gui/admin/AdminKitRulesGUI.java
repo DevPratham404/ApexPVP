@@ -106,6 +106,8 @@ public class AdminKitRulesGUI implements Listener {
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
             lore.add(TextUtil.parse("<gray>Kit ID: <yellow>" + kit.getId() + "</yellow>"));
+            lore.add(TextUtil.parse("<gray>Status: " + (kit.isEnabled()
+                    ? "<green>ENABLED</green>" : "<red>DISABLED</red> <dark_gray>(hidden from players)</dark_gray>")));
             lore.add(TextUtil.parse("<gray>Global rules apply to every queue,</gray>"));
             lore.add(TextUtil.parse("<gray>duel, party match, and practice bot.</gray>"));
             lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
@@ -144,6 +146,8 @@ public class AdminKitRulesGUI implements Listener {
                 rules.enderPearlCooldown(), "Seconds between pearl throws."));
         inv.setItem(25, cooldown(Material.ENCHANTED_GOLDEN_APPLE, "Golden Apple Cooldown",
                 rules.goldenAppleCooldown(), "Seconds between gapple eats."));
+        inv.setItem(16, toggle(kit.isEnabled() ? Material.LIME_DYE : Material.GRAY_DYE, "Kit Enabled",
+                kit.isEnabled(), "Disabled kits are hidden from players and queues."));
 
         // Slot 40: edit the actual items/layout globally.
         ItemStack edit = new ItemStack(Material.DIAMOND_CHESTPLATE);
@@ -337,6 +341,19 @@ public class AdminKitRulesGUI implements Listener {
 
         int slot = event.getRawSlot();
         KitRules rules = kit.getRules();
+
+        if (slot == 16) {
+            boolean newState = !kit.isEnabled();
+            Kit saved = kit.withEnabled(newState);
+            plugin.getKitManager().registerKit(saved);
+            plugin.getKitManager().saveKitToConfig(saved);
+            TextUtil.sendPrefixed(player, newState
+                    ? "<green>Enabled kit <gold>" + kit.getDisplayName() + "</gold>."
+                    : "<red>Disabled kit <gold>" + kit.getDisplayName() + "</gold>. It is now hidden from players.");
+            playClick(player);
+            open(player, saved);
+            return;
+        }
 
         KitRules updated = switch (slot) {
             case 10 -> rules.withAllowBuild(!rules.allowBuild());

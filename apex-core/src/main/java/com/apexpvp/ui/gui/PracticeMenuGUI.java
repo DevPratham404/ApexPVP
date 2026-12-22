@@ -181,8 +181,8 @@ public class PracticeMenuGUI implements Listener {
     }
 
     public void openKitSelector(@NotNull Player player, boolean team) {
-        Collection<Kit> allKits = plugin.getKitManager().getAllKits();
-        int size = allKits.size() > 7 ? 36 : 27;
+        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        int size = 54;
 
         PracticeKitSelectHolder holder = new PracticeKitSelectHolder(team);
         String title = team ? "<dark_gray>Team Practice » Select Kit" : "<dark_gray>Solo Practice » Select Kit";
@@ -190,9 +190,8 @@ public class PracticeMenuGUI implements Listener {
         holder.setInventory(inv);
         fill(inv, size);
 
-        int[] displaySlots = (allKits.size() <= 7)
-                ? new int[]{10, 11, 12, 13, 14, 15, 16}
-                : new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
 
         int slotIdx = 0;
         for (Kit kit : allKits) {

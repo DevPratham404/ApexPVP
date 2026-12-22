@@ -28,6 +28,7 @@ public class Kit {
     private final ItemStack offHand;
     private final List<PotionEffect> potionEffects;
     private final KitRules rules;
+    private final boolean enabled;
     private final KitCapabilities capabilities;
 
     public Kit(@NotNull String id,
@@ -38,6 +39,18 @@ public class Kit {
                @Nullable ItemStack offHand,
                @NotNull List<PotionEffect> potionEffects,
                @NotNull KitRules rules) {
+        this(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, true);
+    }
+
+    public Kit(@NotNull String id,
+               @NotNull String displayName,
+               @NotNull ItemStack icon,
+               @NotNull ItemStack[] mainContents,
+               @NotNull ItemStack[] armorContents,
+               @Nullable ItemStack offHand,
+               @NotNull List<PotionEffect> potionEffects,
+               @NotNull KitRules rules,
+               boolean enabled) {
         this.id = Objects.requireNonNull(id, "id cannot be null").toLowerCase();
         this.displayName = Objects.requireNonNull(displayName, "displayName cannot be null");
         this.icon = Objects.requireNonNull(icon, "icon cannot be null").clone();
@@ -46,6 +59,7 @@ public class Kit {
         this.offHand = offHand != null ? offHand.clone() : null;
         this.potionEffects = Collections.unmodifiableList(new ArrayList<>(potionEffects));
         this.rules = Objects.requireNonNull(rules, "rules cannot be null");
+        this.enabled = enabled;
         this.capabilities = KitCapabilities.infer(this.mainContents, this.offHand);
     }
 
@@ -169,19 +183,28 @@ public class Kit {
         return icon.clone();
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    @NotNull
+    public Kit withEnabled(boolean newEnabled) {
+        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, newEnabled);
+    }
+
     @NotNull
     public Kit withIcon(@NotNull ItemStack newIcon) {
-        return new Kit(id, displayName, newIcon, mainContents, armorContents, offHand, potionEffects, rules);
+        return new Kit(id, displayName, newIcon, mainContents, armorContents, offHand, potionEffects, rules, enabled);
     }
 
     @NotNull
     public Kit withRules(@NotNull KitRules newRules) {
-        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, newRules);
+        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, newRules, enabled);
     }
 
     @NotNull
     public Kit withDisplayName(@NotNull String newDisplayName) {
-        return new Kit(id, newDisplayName, icon, mainContents, armorContents, offHand, potionEffects, rules);
+        return new Kit(id, newDisplayName, icon, mainContents, armorContents, offHand, potionEffects, rules, enabled);
     }
 
     @NotNull

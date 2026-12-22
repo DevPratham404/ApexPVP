@@ -523,7 +523,8 @@ public class AdminKitEditorGUI implements Listener {
         // 4. Icon
         ItemStack icon = holder.getKitIcon().clone();
 
-        Kit updated = new Kit(kit.getId(), kit.getDisplayName(), icon, main, armor, offhand, kit.getPotionEffects(), kit.getRules());
+        Kit updated = new Kit(kit.getId(), kit.getDisplayName(), icon, main, armor, offhand,
+                kit.getPotionEffects(), kit.getRules(), kit.isEnabled());
 
         plugin.getKitManager().registerKit(updated);
         plugin.getKitManager().saveKitToConfig(updated);

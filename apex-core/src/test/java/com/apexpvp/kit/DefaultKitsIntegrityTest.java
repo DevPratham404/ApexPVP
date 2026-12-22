@@ -25,7 +25,12 @@ class DefaultKitsIntegrityTest {
         ConfigurationSection kitsSec = config.getConfigurationSection("kits");
         assertNotNull(kitsSec);
 
-        String[] expectedKits = {"nodebuff", "gapple", "combo", "sumo", "builduhc", "debuff", "custom", "spear"};
+        String[] expectedKits = {
+                "nodebuff", "gapple", "combo", "sumo", "builduhc", "debuff", "custom", "spear",
+                // Full MCPvP roster
+                "bow", "cart", "creeper", "crystal", "diamond-smp", "early-game", "end-game",
+                "late-game", "mace", "netherite-pot", "pot", "shield", "smp", "sword", "uhc"
+        };
         for (String kitId : expectedKits) {
             assertTrue(kitsSec.contains(kitId), "Kit " + kitId + " must exist in kits.yml");
             ConfigurationSection kSec = kitsSec.getConfigurationSection(kitId);

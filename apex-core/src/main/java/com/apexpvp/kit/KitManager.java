@@ -81,6 +81,7 @@ public class KitManager {
                 boolean allowMobs = kSec.getBoolean("rules.allow-mobs", false);
                 boolean naturalRegen = kSec.getBoolean("rules.natural-regeneration", true);
                 boolean fallDamage = kSec.getBoolean("rules.fall-damage", true);
+                boolean enabled = kSec.getBoolean("enabled", true);
                 KitRules rules = new KitRules(allowBuild, allowHunger, comboMode, sumoMode, soupMode,
                         removeBottles, disableCrafting, pearlCd, gappleCd,
                         allowBreak, allowMobs, naturalRegen, fallDamage);
@@ -110,7 +111,7 @@ public class KitManager {
                     }
                 }
 
-                Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules);
+                Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, enabled);
                 kits.put(key.toLowerCase(), kit);
 
             } catch (Exception e) {
@@ -288,12 +289,40 @@ public class KitManager {
         return Collections.unmodifiableCollection(kits.values());
     }
 
+    /**
+     * Kits that are enabled for players. Disabled kits stay editable in the admin
+     * editor but are hidden from every player-facing menu and queue.
+     */
+    @NotNull
+    public Collection<Kit> getEnabledKits() {
+        List<Kit> enabled = new ArrayList<>();
+        for (Kit kit : kits.values()) {
+            if (kit.isEnabled()) {
+                enabled.add(kit);
+            }
+        }
+        return Collections.unmodifiableList(enabled);
+    }
+
+    public boolean setKitEnabled(@NotNull String kitId, boolean enabled) {
+        String key = kitId.toLowerCase();
+        Kit existing = kits.get(key);
+        if (existing == null) return false;
+        Kit updated = existing.withEnabled(enabled);
+        registerKit(updated);
+        saveKitToConfig(updated);
+        return true;
+    }
+
     public void registerKit(@NotNull Kit kit) {
         kits.put(kit.getId(), kit);
     }
 
     public boolean createKitFromPlayer(@NotNull String id, @NotNull String displayName, @NotNull org.bukkit.entity.Player player) {
         String key = id.toLowerCase();
+        if (kits.containsKey(key)) {
+            return false;
+        }
         ItemStack[] armor = player.getInventory().getArmorContents();
         ItemStack offhand = player.getInventory().getItemInOffHand();
         ItemStack[] contents = player.getInventory().getContents();
@@ -308,7 +337,7 @@ public class KitManager {
                 : new ItemStack(Material.DIAMOND_SWORD);
 
         KitRules rules = new KitRules(false, true, false, false);
-        Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules);
+        Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, true);
         registerKit(kit);
         saveKitToConfig(kit);
         return true;
@@ -328,7 +357,8 @@ public class KitManager {
             return false;
         }
         Kit clone = new Kit(key, displayName, source.getIcon(), source.getMainContents(),
-                source.getArmorContents(), source.getOffHand(), source.getPotionEffects(), source.getRules());
+                source.getArmorContents(), source.getOffHand(), source.getPotionEffects(), source.getRules(),
+                source.isEnabled());
         registerKit(clone);
         saveKitToConfig(clone);
         return true;
@@ -354,7 +384,7 @@ public class KitManager {
                 ? main[0].clone()
                 : existing.getIcon();
 
-        Kit updated = new Kit(key, existing.getDisplayName(), icon, main, armor, offhand, existing.getPotionEffects(), existing.getRules());
+        Kit updated = new Kit(key, existing.getDisplayName(), icon, main, armor, offhand, existing.getPotionEffects(), existing.getRules(), existing.isEnabled());
         registerKit(updated);
         saveKitToConfig(updated);
         return true;
@@ -436,6 +466,7 @@ public class KitManager {
 
         config.set(path + ".display-name", kit.getDisplayName());
         config.set(path + ".icon", kit.getIcon().getType().name());
+        config.set(path + ".enabled", kit.isEnabled());
 
         KitRules rules = kit.getRules();
         config.set(path + ".rules.allow-build", rules.allowBuild());

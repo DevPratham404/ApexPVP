@@ -93,11 +93,19 @@ public class PartyCommand implements CommandExecutor, TabCompleter {
                 Kit kit = null;
                 if (args.length > 2) {
                     kit = plugin.getKitManager().getKit(args[2]);
+                    if (kit != null && !kit.isEnabled()) {
+                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[2] + "</yellow>' is currently disabled.");
+                        return true;
+                    }
+                    if (kit == null) {
+                        TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[2] + "</yellow>' not found.");
+                        return true;
+                    }
                 }
                 if (kit == null) {
-                    kit = plugin.getKitManager().getAllKits().stream().findFirst().orElse(null);
+                    kit = plugin.getKitManager().getAllKits().stream().filter(Kit::isEnabled).findFirst().orElse(null);
                     if (kit == null) {
-                        TextUtil.sendPrefixed(player, "<red>No kits configured.");
+                        TextUtil.sendPrefixed(player, "<red>No enabled kits configured.");
                         return true;
                     }
                 }
@@ -130,22 +138,22 @@ public class PartyCommand implements CommandExecutor, TabCompleter {
             case "split" -> {
                 if (args.length > 1) {
                     Kit kit = plugin.getKitManager().getKit(args[1]);
-                    if (kit != null) {
+                    if (kit != null && kit.isEnabled()) {
                         plugin.getPartyArenaSelectGUI().open(player, com.apexpvp.ui.gui.PartyKitSelectGUI.PartyMatchType.SPLIT, kit);
                         return true;
                     }
-                    TextUtil.sendPrefixed(player, "<red>Kit '" + args[1] + "' not found. Opening kit selection...");
+                    TextUtil.sendPrefixed(player, "<red>Kit '" + args[1] + "' " + (kit == null ? "not found." : "is currently disabled.") + " Opening kit selection...");
                 }
                 plugin.getPartyKitSelectGUI().open(player, com.apexpvp.ui.gui.PartyKitSelectGUI.PartyMatchType.SPLIT);
             }
             case "ffa" -> {
                 if (args.length > 1) {
                     Kit kit = plugin.getKitManager().getKit(args[1]);
-                    if (kit != null) {
+                    if (kit != null && kit.isEnabled()) {
                         plugin.getPartyArenaSelectGUI().open(player, com.apexpvp.ui.gui.PartyKitSelectGUI.PartyMatchType.FFA, kit);
                         return true;
                     }
-                    TextUtil.sendPrefixed(player, "<red>Kit '" + args[1] + "' not found. Opening kit selection...");
+                    TextUtil.sendPrefixed(player, "<red>Kit '" + args[1] + "' " + (kit == null ? "not found." : "is currently disabled.") + " Opening kit selection...");
                 }
                 plugin.getPartyKitSelectGUI().open(player, com.apexpvp.ui.gui.PartyKitSelectGUI.PartyMatchType.FFA);
             }
@@ -201,7 +209,7 @@ public class PartyCommand implements CommandExecutor, TabCompleter {
             return list;
         } else if ((args.length == 2 && (args[0].equalsIgnoreCase("split") || args[0].equalsIgnoreCase("ffa"))) || (args.length == 3 && args[0].equalsIgnoreCase("duel"))) {
             List<String> list = new ArrayList<>();
-            for (Kit k : plugin.getKitManager().getAllKits()) list.add(k.getId());
+            for (Kit k : plugin.getKitManager().getAllKits()) if (k.isEnabled()) list.add(k.getId());
             return list;
         }
         return Collections.emptyList();

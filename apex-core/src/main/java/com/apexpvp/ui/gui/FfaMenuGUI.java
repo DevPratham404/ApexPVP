@@ -176,17 +176,16 @@ public class FfaMenuGUI implements Listener {
             return;
         }
 
-        Collection<Kit> allKits = plugin.getKitManager().getAllKits();
-        int size = allKits.size() > 7 ? 36 : 27;
+        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        int size = 54;
 
         FfaKitSelectHolder holder = new FfaKitSelectHolder();
         Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse("<dark_gray>FFA » Select Kit"));
         holder.setInventory(inv);
         fill(inv, size);
 
-        int[] displaySlots = (allKits.size() <= 7)
-                ? new int[]{10, 11, 12, 13, 14, 15, 16}
-                : new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
 
         int targetSize = queueSize();
         int slotIdx = 0;
@@ -264,7 +263,7 @@ public class FfaMenuGUI implements Listener {
         TextUtil.sendPrefixed(player, "<gradient:#00FFAA:#00AAFF><bold>FFA QUEUE STATUS</bold></gradient>");
         int targetSize = queueSize();
         boolean any = false;
-        for (Kit kit : plugin.getKitManager().getAllKits()) {
+        for (Kit kit : plugin.getKitManager().getEnabledKits()) {
             int count = plugin.getQueueManager().getFfaQueueCount(kit.getId());
             if (count > 0) {
                 any = true;
