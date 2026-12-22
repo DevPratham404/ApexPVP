@@ -34,6 +34,10 @@ class KitManagerConfigTest {
         assertFalse(section.contains("pot"), "Pot must not duplicate NoDebuff");
         assertFalse(section.contains("custom"), "custom must not duplicate Netherite Pot");
         assertTrue(section.contains("classic"), "Classic kit must exist");
+        assertTrue(section.contains("op"), "OP kit must exist");
+        assertTrue(section.contains("axe"), "Axe kit must exist");
+        assertTrue(section.contains("bow"), "Bow kit must exist");
+        assertTrue(section.contains("diamond-smp"), "Diamond SMP kit must exist");
 
         // Verify specific kit rules
         assertTrue(section.getBoolean("combo.rules.combo-mode"), "Combo kit must have combo-mode enabled");

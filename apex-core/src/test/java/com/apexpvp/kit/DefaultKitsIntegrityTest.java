@@ -26,14 +26,14 @@ class DefaultKitsIntegrityTest {
         assertNotNull(kitsSec);
 
         String[] expectedKits = {
-                // Existing ApexPvP favorites
-                "nodebuff", "gapple", "boxing", "combo", "sumo", "builduhc", "debuff", "soup", "spear",
+                // Classic duel-network staples
+                "nodebuff", "debuff", "gapple", "classic", "sword", "builduhc", "uhc", "op", "axe",
                 // MCPvP roster (duplicate aliases are mapped to their canonical kit):
                 // MCPvP "Pot" -> nodebuff, MCPvP "Netherite Pot" -> netherite-pot
-                "bow", "cart", "creeper", "crystal", "diamond-smp", "early-game", "end-game",
-                "late-game", "mace", "netherite-pot", "shield", "smp", "sword", "uhc",
-                // Widely used duel-network kit
-                "classic"
+                "crystal", "mace", "spear", "shield", "smp", "diamond-smp", "netherite-pot", "bow",
+                "early-game", "late-game", "end-game", "cart", "creeper",
+                // Other big-server favorites
+                "sumo", "boxing", "combo", "soup"
         };
         for (String kitId : expectedKits) {
             assertTrue(kitsSec.contains(kitId), "Kit " + kitId + " must exist in kits.yml");
