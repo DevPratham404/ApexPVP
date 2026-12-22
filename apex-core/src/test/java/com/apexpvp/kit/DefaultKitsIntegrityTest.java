@@ -30,8 +30,8 @@ class DefaultKitsIntegrityTest {
                 "nodebuff", "debuff", "gapple", "classic", "sword", "builduhc", "uhc", "op", "axe",
                 // MCPvP roster (duplicate aliases are mapped to their canonical kit):
                 // MCPvP "Pot" -> nodebuff, MCPvP "Netherite Pot" -> netherite-pot
-                "crystal", "mace", "spear", "shield", "smp", "diamond-smp", "netherite-pot", "bow",
-                "early-game", "late-game", "end-game", "cart", "creeper",
+                "crystal", "mace", "spear", "spear-mace", "elytra-mace", "shield", "smp",
+                "diamond-smp", "netherite-pot", "bow", "early-game", "late-game", "end-game", "cart", "creeper",
                 // Other big-server favorites
                 "sumo", "boxing", "combo", "soup"
         };
@@ -203,6 +203,9 @@ class DefaultKitsIntegrityTest {
 
         assertEquals("NETHERITE_SPEAR", spear.getString("icon"));
         assertEquals("TOTEM_OF_UNDYING", spear.getString("offhand"));
+        String displayName = spear.getString("display-name", "");
+        assertTrue(displayName.contains("Spear"), "Spear kit must be labelled as Spear, not Trident");
+        assertFalse(displayName.contains("Trident"), "Spear kit must not be mislabeled as Trident");
 
         // Verify armor
         ItemStack helmet = KitManager.parseItem(spear.getString("armor.helmet"));
@@ -249,5 +252,184 @@ class DefaultKitsIntegrityTest {
         assertTrue(hasHarming, "Spear kit must contain Strong Harming splash potions");
         assertTrue(hasHealing, "Spear kit must contain Strong Healing splash potions");
     }
-}
 
+    private static YamlConfiguration loadDefaultKits() {
+        InputStream stream = DefaultKitsIntegrityTest.class.getClassLoader().getResourceAsStream("kits.yml");
+        assertNotNull(stream, "kits.yml must be present in resources");
+        return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
+    }
+
+    private static java.util.Set<Material> materials(ConfigurationSection kit) {
+        java.util.Set<Material> found = new java.util.HashSet<>();
+        ConfigurationSection main = kit.getConfigurationSection("main-items");
+        if (main != null) {
+            for (String key : main.getKeys(false)) {
+                ItemStack item = KitManager.parseItem(main.getString(key));
+                assertNotNull(item, kit.getName() + " slot " + key + " must parse");
+                found.add(item.getType());
+            }
+        }
+        return found;
+    }
+
+    @Test
+    @DisplayName("Verify Spear Mace kit combines Netherite Spear, Mace, Wind Charges, axe and full supplies")
+    void testSpearMaceKitComposition() {
+        ConfigurationSection kit = loadDefaultKits().getConfigurationSection("kits.spear-mace");
+        assertNotNull(kit, "spear-mace kit must exist");
+        assertEquals("MACE", kit.getString("icon"));
+        assertEquals("TOTEM_OF_UNDYING", kit.getString("offhand"));
+
+        java.util.Set<Material> main = materials(kit);
+        assertTrue(main.contains(Material.NETHERITE_SPEAR), "spear-mace needs NETHERITE_SPEAR");
+        assertTrue(main.contains(Material.MACE), "spear-mace needs MACE");
+        assertTrue(main.contains(Material.WIND_CHARGE), "spear-mace needs WIND_CHARGE");
+        assertTrue(main.contains(Material.NETHERITE_AXE), "spear-mace needs an axe for stun checks");
+        assertTrue(main.contains(Material.ENCHANTED_GOLDEN_APPLE), "spear-mace needs enchanted golden apples");
+        assertTrue(main.contains(Material.SPLASH_POTION), "spear-mace needs healing potions");
+
+        ConfigurationSection mainSec = kit.getConfigurationSection("main-items");
+        assertNotNull(mainSec);
+        ItemStack spear = KitManager.parseItem(mainSec.getString("0"));
+        assertNotNull(spear);
+        assertEquals(Material.NETHERITE_SPEAR, spear.getType());
+        assertTrue(spear.getEnchantments().keySet().stream()
+                .anyMatch(e -> e.getKey().getKey().equals("lunge")), "Spear must have Lunge enchantment");
+        ItemStack mace = KitManager.parseItem(mainSec.getString("1"));
+        assertNotNull(mace);
+        assertEquals(Material.MACE, mace.getType());
+    }
+
+    @Test
+    @DisplayName("Verify Elytra Mace kit has Elytra in inventory plus Mace, Wind Charges, rockets and axe")
+    void testElytraMaceKitComposition() {
+        ConfigurationSection kit = loadDefaultKits().getConfigurationSection("kits.elytra-mace");
+        assertNotNull(kit, "elytra-mace kit must exist");
+        assertEquals("TOTEM_OF_UNDYING", kit.getString("offhand"));
+        String chest = kit.getString("armor.chestplate", "");
+        assertTrue(chest.contains("NETHERITE_CHESTPLATE"), "elytra-mace must launch with a Netherite chestplate");
+
+        java.util.Set<Material> main = materials(kit);
+        assertTrue(main.contains(Material.ELYTRA), "elytra-mace must carry ELYTRA in main inventory");
+        assertTrue(main.contains(Material.MACE), "elytra-mace needs MACE");
+        assertTrue(main.contains(Material.WIND_CHARGE), "elytra-mace needs WIND_CHARGE for takeoff");
+        assertTrue(main.contains(Material.FIREWORK_ROCKET), "elytra-mace needs FIREWORK_ROCKET boosts");
+        assertTrue(main.contains(Material.NETHERITE_AXE), "elytra-mace needs an axe for stun checks");
+        assertTrue(main.contains(Material.SPLASH_POTION), "elytra-mace needs healing potions");
+    }
+
+    @Test
+    @DisplayName("Verify Cart kit contains crossbow, arrows, rails, TNT minecarts, ignition and shield")
+    void testCartKitComposition() {
+        ConfigurationSection kit = loadDefaultKits().getConfigurationSection("kits.cart");
+        assertNotNull(kit, "cart kit must exist");
+        assertTrue(kit.getString("offhand", "").contains("SHIELD"), "cart needs a shield for the backstep");
+
+        java.util.Set<Material> main = materials(kit);
+        assertTrue(main.contains(Material.CROSSBOW), "cart skill requires a crossbow");
+        assertTrue(main.contains(Material.ARROW), "cart skill requires arrows");
+        assertTrue(main.contains(Material.RAIL), "cart skill requires rails");
+        assertTrue(main.contains(Material.TNT_MINECART), "cart skill requires TNT minecarts");
+        assertTrue(main.contains(Material.FLINT_AND_STEEL), "cart kit needs ignition");
+        assertTrue(main.contains(Material.DIAMOND_SWORD), "cart kit needs a melee weapon");
+    }
+
+    @Test
+    @DisplayName("Verify SMP, Netherite Pot and Mace kits include survival and combat essentials")
+    void testOtherKitCompleteness() {
+        YamlConfiguration config = loadDefaultKits();
+
+        ConfigurationSection smp = config.getConfigurationSection("kits.smp");
+        assertNotNull(smp);
+        java.util.Set<Material> smpMain = materials(smp);
+        assertTrue(smpMain.contains(Material.TOTEM_OF_UNDYING), "SMP needs a totem");
+        assertTrue(smpMain.contains(Material.COBWEB), "SMP needs cobwebs");
+        assertTrue(smpMain.contains(Material.OBSIDIAN), "SMP needs blocks");
+        assertTrue(smpMain.contains(Material.WATER_BUCKET), "SMP needs water");
+        assertTrue(smpMain.contains(Material.LAVA_BUCKET), "SMP needs lava");
+        assertTrue(smpMain.contains(Material.SPLASH_POTION), "SMP needs healing potions");
+
+        ConfigurationSection netheritePot = config.getConfigurationSection("kits.netherite-pot");
+        assertNotNull(netheritePot);
+        java.util.Set<Material> potMain = materials(netheritePot);
+        assertTrue(potMain.contains(Material.ENCHANTED_GOLDEN_APPLE), "Netherite Pot needs enchanted golden apples");
+        assertTrue(potMain.contains(Material.TOTEM_OF_UNDYING), "Netherite Pot needs totems");
+        assertTrue(potMain.contains(Material.SPLASH_POTION), "Netherite Pot needs healing potions");
+
+        ConfigurationSection mace = config.getConfigurationSection("kits.mace");
+        assertNotNull(mace);
+        java.util.Set<Material> maceMain = materials(mace);
+        assertTrue(maceMain.contains(Material.MACE), "Mace kit needs a Mace");
+        assertTrue(maceMain.contains(Material.WIND_CHARGE), "Mace kit needs Wind Charges");
+        assertTrue(maceMain.contains(Material.NETHERITE_AXE), "Mace kit needs an axe for stun-slam");
+        assertTrue(maceMain.contains(Material.TOTEM_OF_UNDYING), "Mace kit needs backup totems");
+    }
+
+    @Test
+    @DisplayName("Verify no kit is accidentally empty except intentional Sumo mode")
+    void testNoAccidentallyEmptyKit() {
+        YamlConfiguration config = loadDefaultKits();
+        ConfigurationSection kitsSec = config.getConfigurationSection("kits");
+        assertNotNull(kitsSec);
+        for (String id : kitsSec.getKeys(false)) {
+            ConfigurationSection main = kitsSec.getConfigurationSection(id + ".main-items");
+            int count = main == null ? 0 : main.getKeys(false).size();
+            if (id.equals("sumo")) {
+                assertEquals(0, count, "Sumo intentionally has no items");
+            } else {
+                assertTrue(count >= 5, "Kit " + id + " should not be missing most of its contents (found " + count + " items)");
+                assertFalse(materials(kitsSec.getConfigurationSection(id)).stream().allMatch(m -> m == Material.AIR));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Verify every enchantment and potion token in kits.yml resolves instead of silently failing")
+    void testAllEnchantmentsAndPotionsResolve() {
+        YamlConfiguration config = loadDefaultKits();
+        ConfigurationSection kitsSec = config.getConfigurationSection("kits");
+        assertNotNull(kitsSec);
+        int checkedEnchants = 0;
+        int checkedPotions = 0;
+        for (String id : kitsSec.getKeys(false)) {
+            ConfigurationSection kit = kitsSec.getConfigurationSection(id);
+            assertNotNull(kit);
+            java.util.List<String> raws = new java.util.ArrayList<>();
+            for (String field : new String[]{"icon", "offhand", "armor.helmet", "armor.chestplate", "armor.leggings", "armor.boots"}) {
+                String raw = kit.getString(field);
+                if (raw != null && !raw.isBlank()) raws.add(raw);
+            }
+            ConfigurationSection main = kit.getConfigurationSection("main-items");
+            if (main != null) {
+                for (String key : main.getKeys(false)) {
+                    String raw = main.getString(key);
+                    if (raw != null && !raw.isBlank()) raws.add(raw);
+                }
+            }
+            for (String raw : raws) {
+                java.util.regex.Matcher enchMatcher = java.util.regex.Pattern
+                        .compile("ENCHANTS=([^;]+)").matcher(raw);
+                while (enchMatcher.find()) {
+                    for (String pair : enchMatcher.group(1).split(",")) {
+                        String[] kv = pair.split("=");
+                        assertNotNull(KitManager.resolveEnchantment(kv[0]),
+                                "Kit " + id + " uses unresolved enchantment '" + kv[0] + "' in " + raw);
+                        assertTrue(kv.length == 2 && kv[1].matches("\\d+"),
+                                "Kit " + id + " has malformed enchantment '" + pair + "' in " + raw);
+                        checkedEnchants++;
+                    }
+                }
+                java.util.regex.Matcher potMatcher = java.util.regex.Pattern
+                        .compile("POTION=([A-Z_]+)").matcher(raw);
+                while (potMatcher.find()) {
+                    String potion = potMatcher.group(1);
+                    assertNotNull(KitManager.resolvePotionType(potion),
+                            "Kit " + id + " uses unresolved potion type '" + potion + "' in " + raw);
+                    checkedPotions++;
+                }
+            }
+        }
+        assertTrue(checkedEnchants > 100, "Expected to validate enchantments across the roster");
+        assertTrue(checkedPotions > 100, "Expected to validate potion types across the roster");
+    }
+}
