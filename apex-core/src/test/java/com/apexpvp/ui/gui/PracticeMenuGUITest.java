@@ -7,6 +7,7 @@ import com.apexpvp.match.MatchManager;
 import com.apexpvp.match.types.TeamPracticeMatch;
 import com.apexpvp.command.PracticeCommand;
 import com.apexpvp.party.PartyManager;
+import com.apexpvp.practice.PracticeManager;
 import com.apexpvp.queue.QueueManager;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
@@ -28,6 +29,7 @@ class PracticeMenuGUITest {
     private MatchManager matchManager;
     private QueueManager queueManager;
     private PartyManager partyManager;
+    private PracticeManager practiceManager;
     private Player player;
 
     @BeforeEach
@@ -36,10 +38,12 @@ class PracticeMenuGUITest {
         matchManager = mock(MatchManager.class);
         queueManager = mock(QueueManager.class);
         partyManager = mock(PartyManager.class);
+        practiceManager = mock(PracticeManager.class);
 
         when(plugin.getMatchManager()).thenReturn(matchManager);
         when(plugin.getQueueManager()).thenReturn(queueManager);
         when(plugin.getPartyManager()).thenReturn(partyManager);
+        when(plugin.getPracticeManager()).thenReturn(practiceManager);
         when(plugin.isCitizensAvailable()).thenReturn(true);
 
         player = mock(Player.class);
@@ -52,27 +56,32 @@ class PracticeMenuGUITest {
     }
 
     @Test
-    @DisplayName("/practice with no arguments opens the practice GUI instead of starting a match")
+    @DisplayName("/practice with no arguments opens the standalone practice hub")
     void testPracticeCommandOpensGUI() {
-        PracticeMenuGUI gui = mock(PracticeMenuGUI.class);
-        when(plugin.getPracticeMenuGUI()).thenReturn(gui);
-
         PracticeCommand command = new PracticeCommand(plugin);
         assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[0]));
 
-        verify(gui).open(player);
+        verify(practiceManager).openHub(player);
     }
 
     @Test
-    @DisplayName("/practice gui also opens the practice GUI")
+    @DisplayName("/practice gui also opens the standalone practice hub")
     void testPracticeGuiSubcommandOpensGUI() {
-        PracticeMenuGUI gui = mock(PracticeMenuGUI.class);
-        when(plugin.getPracticeMenuGUI()).thenReturn(gui);
-
         PracticeCommand command = new PracticeCommand(plugin);
         assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"gui"}));
 
-        verify(gui).open(player);
+        verify(practiceManager).openHub(player);
+    }
+
+    @Test
+    @DisplayName("/practice stop routes to the practice manager even while in a match")
+    void testPracticeStopRoutesToManager() {
+        when(matchManager.isInMatch(player)).thenReturn(true);
+        PracticeCommand command = new PracticeCommand(plugin);
+        assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"stop"}));
+
+        verify(practiceManager).stop(player);
+        verify(practiceManager, never()).openHub(player);
     }
 
     @Test

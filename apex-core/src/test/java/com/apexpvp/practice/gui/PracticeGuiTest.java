@@ -1,0 +1,142 @@
+package com.apexpvp.practice.gui;
+
+import com.apexpvp.ApexPvPPlugin;
+import com.apexpvp.practice.BotFightMode;
+import com.apexpvp.practice.PracticeManager;
+import com.apexpvp.practice.drills.DrillRegistry;
+import com.apexpvp.training.bot.BotTierProfile;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.mockito.Mockito.*;
+
+@DisplayName("Standalone Practice GUI click routing & cancellation")
+class PracticeGuiTest {
+
+    private ApexPvPPlugin plugin;
+    private PracticeManager manager;
+    private PracticeGui gui;
+    private Player player;
+
+    @BeforeEach
+    void setUp() {
+        plugin = mock(ApexPvPPlugin.class);
+        manager = mock(PracticeManager.class);
+        when(plugin.getPracticeManager()).thenReturn(manager);
+        gui = new PracticeGui(plugin);
+        player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(player.getName()).thenReturn("Driller");
+    }
+
+    private InventoryClickEvent click(InventoryHolder holder, int rawSlot, int size) {
+        Inventory inv = mock(Inventory.class);
+        when(inv.getHolder()).thenReturn(holder);
+        when(inv.getSize()).thenReturn(size);
+        InventoryClickEvent event = mock(InventoryClickEvent.class);
+        when(event.getInventory()).thenReturn(inv);
+        when(event.getWhoClicked()).thenReturn(player);
+        when(event.getRawSlot()).thenReturn(rawSlot);
+        gui.onInventoryClick(event);
+        verify(event, atLeastOnce()).setCancelled(true);
+        return event;
+    }
+
+    @Test
+    @DisplayName("Main hub routes Bot Fights and Drills and cancels the click")
+    void testMainHubRouting() {
+        PracticeGui.MainHolder main = new PracticeGui.MainHolder();
+
+        click(main, PracticeGui.MAIN_BOT_FIGHTS_SLOT, PracticeGui.MAIN_SIZE);
+        verify(manager).openBotFights(player);
+
+        click(main, PracticeGui.MAIN_DRILLS_SLOT, PracticeGui.MAIN_SIZE);
+        verify(manager).openDrills(player, 0, false);
+    }
+
+    @Test
+    @DisplayName("Clicking the player's own inventory inside a practice view is still cancelled")
+    void testRawSlotOutsideGuiCancelledAndIgnored() {
+        PracticeGui.MainHolder main = new PracticeGui.MainHolder();
+        click(main, 40, PracticeGui.MAIN_SIZE);
+        verifyNoInteractions(manager);
+    }
+
+    @Test
+    @DisplayName("Bot fight mode, kit, and tier routing launch the chosen mode")
+    void testBotFightFlowRouting() {
+        PracticeGui.BotFightsHolder modes = new PracticeGui.BotFightsHolder();
+        click(modes, 12, PracticeGui.MAIN_SIZE);
+        verify(manager).openKitSelect(player, BotFightMode.ONE_V_TWO);
+
+        PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.ONE_V_TWO);
+        click(kits, 10, PracticeGui.MAIN_SIZE);
+        verify(manager).openTierSelect(player, BotFightMode.ONE_V_TWO, "mace");
+
+        PracticeGui.TierSelectHolder tiers = new PracticeGui.TierSelectHolder(BotFightMode.ONE_V_TWO, "mace");
+        click(tiers, 10, PracticeGui.MAIN_SIZE);
+        verify(player).closeInventory();
+        verify(manager).startBotFight(player, BotFightMode.ONE_V_TWO, "mace", BotTierProfile.LT5);
+
+        click(tiers, 15, PracticeGui.MAIN_SIZE);
+        verify(manager).startBotFight(player, BotFightMode.ONE_V_TWO, "mace", BotTierProfile.HT1);
+    }
+
+    @Test
+    @DisplayName("Kit selection exposes only the five requested kits")
+    void testKitSelectionRoutingAllFive() {
+        PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.SOLO);
+        String[] expected = {"mace", "crystal", "spear", "smp", "sword"};
+        for (int i = 0; i < expected.length; i++) {
+            click(kits, 10 + i, PracticeGui.MAIN_SIZE);
+            verify(manager).openTierSelect(player, BotFightMode.SOLO, expected[i]);
+        }
+    }
+
+    @Test
+    @DisplayName("Drill tabs, hard toggle, back, and drill launch route correctly")
+    void testDrillMenuRouting() {
+        PracticeGui.DrillsHolder holder = new PracticeGui.DrillsHolder(0, false);
+        String firstDrill = DrillRegistry.byCategory(com.apexpvp.practice.drills.DrillCategory.MACE).get(0).id();
+        holder.drillSlots().put(PracticeGui.DRILL_FIRST_SLOT, firstDrill);
+
+        click(holder, 2, PracticeGui.DRILL_SIZE);
+        verify(manager).openDrills(player, 2, false);
+
+        click(holder, PracticeGui.DRILL_HARD_SLOT, PracticeGui.DRILL_SIZE);
+        verify(manager).openDrills(player, 0, true);
+
+        click(holder, PracticeGui.DRILL_BACK_SLOT, PracticeGui.DRILL_SIZE);
+        verify(manager).openHub(player);
+
+        click(holder, PracticeGui.DRILL_FIRST_SLOT, PracticeGui.DRILL_SIZE);
+        verify(player).closeInventory();
+        verify(manager).startDrill(eq(player), argThat(d -> d.id().equals(firstDrill)), eq(false));
+    }
+
+    @Test
+    @DisplayName("Inventory drags in practice GUIs are cancelled")
+    void testDragCancelled() {
+        Inventory inv = mock(Inventory.class);
+        when(inv.getHolder()).thenReturn(new PracticeGui.DrillsHolder(1, true));
+        InventoryDragEvent event = mock(InventoryDragEvent.class);
+        when(event.getInventory()).thenReturn(inv);
+        gui.onInventoryDrag(event);
+        verify(event).setCancelled(true);
+
+        Inventory other = mock(Inventory.class);
+        when(other.getHolder()).thenReturn(mock(InventoryHolder.class));
+        InventoryDragEvent otherEvent = mock(InventoryDragEvent.class);
+        when(otherEvent.getInventory()).thenReturn(other);
+        gui.onInventoryDrag(otherEvent);
+        verify(otherEvent, never()).setCancelled(true);
+    }
+}

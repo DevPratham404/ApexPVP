@@ -34,8 +34,8 @@ commands:
     usage: /team <create|invite|join|leave|disband|split|ffa|duel|info>
     aliases: [party, t]
   practice:
-    description: Practice against bots (solo or party vs 4-5 bots)
-    usage: /practice [kit] [difficulty]
+    description: Open the Practice Hub (Bot Fights + PvP Skill Drills) or leave with /practice stop
+    usage: /practice [stop|<kit> [tier]]
   rankup:
     description: Advance to the next competitive rank tier
     usage: /rankup

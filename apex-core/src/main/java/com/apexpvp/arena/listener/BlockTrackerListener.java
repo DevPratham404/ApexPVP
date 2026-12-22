@@ -38,6 +38,15 @@ public class BlockTrackerListener implements Listener {
         this.arenaManager = Objects.requireNonNull(arenaManager, "arenaManager cannot be null");
     }
 
+    private boolean isDrillEditor(@NotNull Player player, @NotNull ArenaInstance instance) {
+        ApexPvPPlugin plugin = ApexPvPPlugin.getInstance();
+        if (plugin == null || plugin.getPracticeManager() == null) {
+            return false;
+        }
+        var session = plugin.getPracticeManager().getSession(player);
+        return session != null && session.isActive() && session.arena() == instance;
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Block block = event.getBlock();
@@ -46,8 +55,9 @@ public class BlockTrackerListener implements Listener {
 
         // Block modifications outside of active matches are strictly prohibited
         if (instance.getState() != ArenaState.IN_USE
-                || !instance.getTemplate().isAllowBlockBreak()
-                || !kitAllows(event.getPlayer(), instance, false)) {
+                || (!isDrillEditor(event.getPlayer(), instance)
+                    && (!instance.getTemplate().isAllowBlockBreak()
+                        || !kitAllows(event.getPlayer(), instance, false)))) {
             event.setCancelled(true);
             return;
         }
@@ -63,9 +73,11 @@ public class BlockTrackerListener implements Listener {
         if (instance == null) return;
 
         // Verify state and build permission
+        boolean drillEditor = isDrillEditor(event.getPlayer(), instance);
         if (instance.getState() != ArenaState.IN_USE
-                || !instance.getTemplate().isAllowBuild()
-                || !kitAllows(event.getPlayer(), instance, true)) {
+                || (!drillEditor
+                    && (!instance.getTemplate().isAllowBuild()
+                        || !kitAllows(event.getPlayer(), instance, true)))) {
             event.setCancelled(true);
             return;
         }
@@ -89,8 +101,9 @@ public class BlockTrackerListener implements Listener {
         if (instance == null) return;
 
         if (instance.getState() != ArenaState.IN_USE
-                || !instance.getTemplate().isAllowBuild()
-                || !kitAllows(event.getPlayer(), instance, true)) {
+                || (!isDrillEditor(event.getPlayer(), instance)
+                    && (!instance.getTemplate().isAllowBuild()
+                        || !kitAllows(event.getPlayer(), instance, true)))) {
             event.setCancelled(true);
             return;
         }
@@ -112,8 +125,9 @@ public class BlockTrackerListener implements Listener {
         if (instance == null) return;
 
         if (instance.getState() != ArenaState.IN_USE
-                || !instance.getTemplate().isAllowBlockBreak()
-                || !kitAllows(event.getPlayer(), instance, false)) {
+                || (!isDrillEditor(event.getPlayer(), instance)
+                    && (!instance.getTemplate().isAllowBlockBreak()
+                        || !kitAllows(event.getPlayer(), instance, false)))) {
             event.setCancelled(true);
             return;
         }

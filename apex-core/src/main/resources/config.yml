@@ -78,6 +78,8 @@ practice:
     per-minute-fee: 2.0
   reach-limit: 3.0
   pot-threshold-hp: 8.0 # Triggers healing below 4 hearts (40% HP)
+  drills:
+    reps: 5 # Repetitions per PvP skill drill (overrides each drill's default)
 
 # Multi-Arena Engine & Grid Instancing
 arenas:

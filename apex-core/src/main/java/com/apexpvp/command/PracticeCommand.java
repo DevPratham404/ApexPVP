@@ -3,6 +3,9 @@ package com.apexpvp.command;
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.bot.BotDifficulty;
 import com.apexpvp.kit.Kit;
+import com.apexpvp.practice.BotFightMode;
+import com.apexpvp.practice.PracticeManager;
+import com.apexpvp.training.bot.BotTierProfile;
 import com.apexpvp.util.TextUtil;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -19,9 +22,12 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Handles launching PvE practice bot matches:
- * /practice                       → practice GUI (solo/team → kit → difficulty)
- * /practice <kit> [difficulty]    → direct solo practice fast path
+ * Standalone practice hub:
+ * <ul>
+ *   <li>{@code /practice} — opens the Practice Hub (Bot Fights + Drills)</li>
+ *   <li>{@code /practice stop} — leaves any active drill or practice bot fight</li>
+ *   <li>{@code /practice <kit> [difficulty]} — legacy solo fast path</li>
+ * </ul>
  */
 public class PracticeCommand implements CommandExecutor, TabCompleter {
 
@@ -45,8 +51,14 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        if (!plugin.isCitizensAvailable()) {
-            TextUtil.sendPrefixed(player, "<red>Practice Bot combat is currently unavailable (Citizens 2 API is required).");
+        // /practice stop must always be available, even while inside a match/drill.
+        if (args.length > 0 && args[0].equalsIgnoreCase("stop")) {
+            PracticeManager practiceManager = plugin.getPracticeManager();
+            if (practiceManager == null) {
+                TextUtil.sendPrefixed(player, "<gray>You are not in a practice session.");
+                return true;
+            }
+            practiceManager.stop(player);
             return true;
         }
 
@@ -60,9 +72,25 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // No arguments opens the GUI, mirroring /ranked.
+        PracticeManager practiceManager = plugin.getPracticeManager();
+        if (practiceManager == null) {
+            TextUtil.sendPrefixed(player, "<red>Practice is currently unavailable.");
+            return true;
+        }
+
+        // No arguments opens the standalone Practice Hub.
         if (args.length == 0 || args[0].equalsIgnoreCase("gui") || args[0].equalsIgnoreCase("menu")) {
-            plugin.getPracticeMenuGUI().open(player);
+            if (practiceManager.isInDrill(player)) {
+                TextUtil.sendPrefixed(player, "<red>You are already in a drill! Use <yellow>/practice stop</yellow> to exit.");
+                return true;
+            }
+            practiceManager.openHub(player);
+            return true;
+        }
+
+        // Legacy fast path: /practice <kit> [difficulty]
+        if (practiceManager.isInDrill(player)) {
+            TextUtil.sendPrefixed(player, "<red>You are already in a drill! Use <yellow>/practice stop</yellow> to exit.");
             return true;
         }
 
@@ -79,11 +107,14 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        BotDifficulty difficulty = (args.length > 1)
-                ? BotDifficulty.fromString(args[1])
-                : BotDifficulty.MEDIUM;
-
-        plugin.getPracticeMenuGUI().startSoloPractice(player, kit, difficulty);
+        BotTierProfile tier;
+        if (args.length > 1) {
+            BotTierProfile explicit = BotTierProfile.fromStringNullable(args[1]);
+            tier = explicit != null ? explicit : BotTierProfile.fromDifficulty(BotDifficulty.fromString(args[1]));
+        } else {
+            tier = BotTierProfile.fromDifficulty(BotDifficulty.MEDIUM);
+        }
+        practiceManager.startBotFight(player, BotFightMode.SOLO, kit.getId(), tier);
         return true;
     }
 
@@ -94,11 +125,16 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
                                                 @NotNull String[] args) {
         if (args.length == 1) {
             List<String> list = new ArrayList<>();
+            list.add("stop");
             list.add("menu");
-            for (Kit k : plugin.getKitManager().getAllKits()) if (k.isEnabled()) list.add(k.getId());
+            if (plugin.getKitManager() != null) {
+                for (Kit k : plugin.getKitManager().getAllKits()) {
+                    if (k.isEnabled()) list.add(k.getId());
+                }
+            }
             return list;
         } else if (args.length == 2) {
-            return Arrays.asList("EASY", "MEDIUM", "HARD", "HACKER");
+            return Arrays.asList("LT5", "LT4", "LT3", "LT2", "LT1", "HT1", "EASY", "MEDIUM", "HARD", "HACKER");
         }
         return Collections.emptyList();
     }

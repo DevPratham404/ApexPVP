@@ -32,6 +32,8 @@ import com.apexpvp.integration.papi.ApexExpansion;
 import com.apexpvp.integration.proxy.VelocityReporter;
 import com.apexpvp.leaderboard.LeaderboardManager;
 import com.apexpvp.party.PartyManager;
+import com.apexpvp.practice.PracticeManager;
+import com.apexpvp.practice.drills.DrillListener;
 import com.apexpvp.queue.QueueManager;
 import com.apexpvp.training.DuelDataRecorder;
 import com.apexpvp.training.TrainingDataListener;
@@ -117,6 +119,7 @@ public class ApexPvPPlugin extends JavaPlugin {
     private LiveMatchesGUI liveMatchesGUI;
     private SpectateMatchGUI spectateMatchGUI;
     private SpectateBetGUI spectateBetGUI;
+    private PracticeManager practiceManager;
     private LobbyBossBarManager lobbyBossBarManager;
     private SpectatorManager spectatorManager;
     private DuelDataRecorder trainingRecorder;
@@ -238,6 +241,11 @@ public class ApexPvPPlugin extends JavaPlugin {
         this.spectateBetGUI = new SpectateBetGUI(this);
         getServer().getPluginManager().registerEvents(spectateBetGUI, this);
 
+        // 8c. Standalone /practice hub, bot fights, and drill engine
+        this.practiceManager = new PracticeManager(this);
+        getServer().getPluginManager().registerEvents(practiceManager.getGui(), this);
+        getServer().getPluginManager().registerEvents(new DrillListener(this), this);
+
         // 9. Register Commands
         registerCommands();
 
@@ -291,6 +299,9 @@ public class ApexPvPPlugin extends JavaPlugin {
         }
         if (selfPlayManager != null) {
             selfPlayManager.shutdown();
+        }
+        if (practiceManager != null) {
+            practiceManager.shutdown();
         }
         if (matchManager != null) {
             matchManager.shutdown();
@@ -645,6 +656,11 @@ public class ApexPvPPlugin extends JavaPlugin {
     @NotNull
     public PracticeMenuGUI getPracticeMenuGUI() {
         return practiceMenuGUI;
+    }
+
+    @NotNull
+    public PracticeManager getPracticeManager() {
+        return practiceManager;
     }
 
     @NotNull
