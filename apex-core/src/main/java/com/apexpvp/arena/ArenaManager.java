@@ -43,7 +43,12 @@ public class ArenaManager {
     private final Map<String, List<ArenaInstance>> instances = new ConcurrentHashMap<>();
     private final Set<String> scalingRequests = ConcurrentHashMap.newKeySet();
 
+    /** Built-in practice arena used exclusively by PvP skill drills. */
+    public static final String DRILL_TEMPLATE_ID = "practice_drill";
+    private static final int DRILL_HALF_SIZE = 24;
+
     private ArenaScaleSupervisor scaleSupervisor;
+    private ArenaTemplate drillTemplate;
     private final int baselineY = 64;
     private final int gridSpacing;
 
@@ -70,12 +75,18 @@ public class ArenaManager {
 
         // 2. Load Arena Templates from arenas.yml
         loadTemplates();
+        // Built-in drill arena is registered in memory only; instances are
+        // created lazily the first time somebody starts a drill.
+        ensureDrillTemplate();
 
         // 3. Register Block Tracker Listener
         plugin.getServer().getPluginManager().registerEvents(new BlockTrackerListener(this), plugin);
 
-        // 4. Initialize Standby Arena Instances (Instance #0 for each template)
+        // 4. Initialize Standby Arena Instances (Instance #0 for each spar arena)
         for (ArenaTemplate template : templates.values()) {
+            if (template.getId().equals(DRILL_TEMPLATE_ID)) {
+                continue;
+            }
             allocateInitialInstance(template);
         }
 
@@ -356,7 +367,70 @@ public class ArenaManager {
                 .orElse(0) + 1;
     }
 
+    /**
+     * Registers the built-in practice drill template if it is not present.
+     * It is never written to arenas.yml and cannot be selected for real matches
+     * (its only allowed mode is the internal drill marker).
+     */
+    private void ensureDrillTemplate() {
+        if (templates.containsKey(DRILL_TEMPLATE_ID)) {
+            return;
+        }
+        if (drillTemplate == null || templates.containsKey(drillTemplate.getId())) {
+            int templateId = getNextAvailableTemplateId();
+            ArenaBounds bounds = new ArenaBounds(-DRILL_HALF_SIZE, 0, -DRILL_HALF_SIZE,
+                    DRILL_HALF_SIZE, 40, DRILL_HALF_SIZE);
+            ArenaTemplate.SpawnPoint spawnA = new ArenaTemplate.SpawnPoint(0.5, 1.0, 8.5, 180.0f, 0.0f);
+            ArenaTemplate.SpawnPoint spawnB = new ArenaTemplate.SpawnPoint(0.5, 1.0, -8.5, 0.0f, 0.0f);
+            ArenaTemplate.SpawnPoint spawnC = new ArenaTemplate.SpawnPoint(-8.5, 1.0, 0.5, -90.0f, 0.0f);
+            ArenaTemplate.SpawnPoint spawnD = new ArenaTemplate.SpawnPoint(8.5, 1.0, 0.5, 90.0f, 0.0f);
+            ArenaTemplate.SpawnPoint specSpawn = new ArenaTemplate.SpawnPoint(0.5, 22.0, 0.5, 0.0f, 45.0f);
+            ArenaTemplate.SpawnPoint ffaSpawn = new ArenaTemplate.SpawnPoint(0.5, 1.0, 0.5, 0.0f, 0.0f);
+            drillTemplate = new ArenaTemplate(
+                    templateId, DRILL_TEMPLATE_ID, "Practice Drill Arena", bounds,
+                    spawnA, spawnB, spawnC, spawnD, specSpawn, ffaSpawn,
+                    true, true, false, false, true, false,
+                    baselineY, baselineY + 20, null, 0,
+                    true, true, false, List.of("__practice_drill__"), true, "MACE",
+                    false, 600, 180, 60, 6.0, 2.0
+            );
+        }
+        templates.put(DRILL_TEMPLATE_ID, drillTemplate);
+        instances.computeIfAbsent(DRILL_TEMPLATE_ID, k -> new CopyOnWriteArrayList<>());
+    }
+
+    /**
+     * Returns a free instance of the dedicated drill arena, lazily creating the
+     * template pool and building a fresh training platform if needed. Normal
+     * spar arenas are never consumed by drills.
+     */
+    @Nullable
+    public ArenaInstance findAvailableDrillArena() {
+        ensureDrillTemplate();
+        List<ArenaInstance> list = instances.computeIfAbsent(DRILL_TEMPLATE_ID, k -> new CopyOnWriteArrayList<>());
+        for (ArenaInstance instance : list) {
+            if (instance.getState() == ArenaState.AVAILABLE) {
+                return instance;
+            }
+        }
+        int maxPerTemplate = Math.max(1, plugin.getConfig().getInt("arenas.scaling.max-instances-per-template", 25));
+        if (list.size() >= maxPerTemplate) {
+            return null;
+        }
+        try {
+            return allocateDynamicInstance(drillTemplate);
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Failed to create a practice drill arena instance", e);
+            return null;
+        }
+    }
+
     public void buildArenaPlatform(@NotNull ArenaInstance instance) {
+        if (instance.getTemplate().getId().equals(DRILL_TEMPLATE_ID)) {
+            generateDrillPlatform(instance);
+            instance.getHazardIndex().rebuild();
+            return;
+        }
         boolean pasted = false;
         String schemName = instance.getTemplate().getSchematicFile();
         File schemFile = schemName != null ? getSchematicFile(schemName) : null;
@@ -653,6 +727,77 @@ public class ArenaManager {
         }
     }
 
+    /**
+     * Generates the dedicated PvP drill training platform: a wide, completely
+     * flat floor with reinforced bedrock support, colour-coded player/bot spawn
+     * pads, corner light pylons, and an invisible barrier perimeter so pearls,
+     * carts, and retreating bots stay inside the drill cell.
+     */
+    public void generateDrillPlatform(@NotNull ArenaInstance instance) {
+        World world = instance.getWorld();
+        ArenaBounds bounds = instance.getBounds();
+        int originY = instance.getOriginY();
+        int minX = bounds.getMinX();
+        int maxX = bounds.getMaxX();
+        int minZ = bounds.getMinZ();
+        int maxZ = bounds.getMaxZ();
+        int centerX = (minX + maxX) / 2;
+        int centerZ = (minZ + maxZ) / 2;
+
+        plugin.getLogger().info("Generating practice drill platform for arena ["
+                + instance.getInstanceIdentifier() + "] at Y=" + originY + "...");
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                boolean perimeter = x == minX || x == maxX || z == minZ || z == maxZ;
+                int dx = x - centerX;
+                int dz = z - centerZ;
+
+                // Reinforced sub-floor so no drill explosion can punch through.
+                world.getBlockAt(x, originY - 1, z).setType(Material.BEDROCK, false);
+
+                // Flat floor with subtle checkerboard, dark border and spawn pads.
+                Material floor;
+                if (perimeter) {
+                    floor = Material.POLISHED_BLACKSTONE;
+                } else if (Math.abs(dx) <= 2 && Math.abs(dz - 8) <= 2) {
+                    floor = Material.CYAN_CONCRETE; // player spawn pad
+                } else if (Math.abs(dx) <= 2 && Math.abs(dz + 8) <= 2) {
+                    floor = Material.RED_CONCRETE; // bot spawn pad
+                } else if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
+                    floor = Material.LODESTONE; // centre focus point
+                } else {
+                    floor = ((x + z) & 1) == 0 ? Material.SMOOTH_QUARTZ : Material.LIGHT_GRAY_CONCRETE;
+                }
+                world.getBlockAt(x, originY, z).setType(floor, false);
+
+                // Clear everything above the floor and rebuild an invisible
+                // containment box: 20-high perimeter walls plus a ceiling roof,
+                // so pearls, carts, and elytra mace flights cannot escape.
+                for (int y = originY + 1; y <= originY + 24; y++) {
+                    boolean wall = perimeter && y <= originY + 20;
+                    boolean roof = y == originY + 24;
+                    world.getBlockAt(x, y, z).setType(wall || roof ? Material.BARRIER : Material.AIR, false);
+                }
+            }
+        }
+
+        // Corner light pylons give the flat training floor a clear sense of scale.
+        int[][] corners = new int[][]{
+                {minX + 2, minZ + 2},
+                {minX + 2, maxZ - 2},
+                {maxX - 2, minZ + 2},
+                {maxX - 2, maxZ - 2}
+        };
+        for (int[] corner : corners) {
+            int cx = corner[0];
+            int cz = corner[1];
+            world.getBlockAt(cx, originY + 1, cz).setType(Material.CHISELED_QUARTZ_BLOCK, false);
+            world.getBlockAt(cx, originY + 2, cz).setType(Material.QUARTZ_PILLAR, false);
+            world.getBlockAt(cx, originY + 3, cz).setType(Material.SEA_LANTERN, false);
+        }
+    }
+
     public void deallocateDynamicInstance(@NotNull ArenaInstance instance) {
         List<ArenaInstance> list = instances.get(instance.getTemplate().getId());
         if (list != null) {
@@ -728,6 +873,9 @@ public class ArenaManager {
     static List<ArenaTemplate> eligibleTemplatesForKit(@NotNull Collection<ArenaTemplate> all, @NotNull String kitId) {
         List<ArenaTemplate> eligible = new ArrayList<>();
         for (ArenaTemplate template : all) {
+            if (template.getId().equals(DRILL_TEMPLATE_ID)) {
+                continue;
+            }
             if (template.isEnabled() && template.isModeAllowed(kitId)) {
                 eligible.add(template);
             }
@@ -1343,6 +1491,7 @@ public class ArenaManager {
 
     public void reloadTemplates() {
         loadTemplates();
+        ensureDrillTemplate();
         // Drop instance pools for templates that no longer exist in arenas.yml.
         instances.entrySet().removeIf(entry -> {
             if (templates.containsKey(entry.getKey())) {
@@ -1355,6 +1504,12 @@ public class ArenaManager {
         });
         for (ArenaTemplate template : templates.values()) {
             List<ArenaInstance> list = instances.computeIfAbsent(template.getId(), k -> new CopyOnWriteArrayList<>());
+            if (template.getId().equals(DRILL_TEMPLATE_ID)) {
+                for (ArenaInstance inst : list) {
+                    inst.applyTemplateUpdate(template);
+                }
+                continue;
+            }
             if (list.isEmpty()) {
                 allocateInitialInstance(template);
             } else {

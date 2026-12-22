@@ -51,15 +51,38 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        // /practice stop must always be available, even while inside a match/drill.
-        if (args.length > 0 && args[0].equalsIgnoreCase("stop")) {
-            PracticeManager practiceManager = plugin.getPracticeManager();
-            if (practiceManager == null) {
-                TextUtil.sendPrefixed(player, "<gray>You are not in a practice session.");
-                return true;
+        PracticeManager practiceManager = plugin.getPracticeManager();
+        if (args.length > 0) {
+            String sub = args[0].toLowerCase(java.util.Locale.ROOT);
+            switch (sub) {
+                case "stop", "leave", "quit", "exit" -> {
+                    if (practiceManager == null) {
+                        TextUtil.sendPrefixed(player, "<gray>You are not in a practice session.");
+                    } else {
+                        practiceManager.stop(player);
+                    }
+                    return true;
+                }
+                case "progress", "status" -> {
+                    if (practiceManager == null) {
+                        TextUtil.sendPrefixed(player, "<gray>You are not in a practice drill.");
+                    } else {
+                        practiceManager.openProgress(player);
+                    }
+                    return true;
+                }
+                case "restart", "reset" -> {
+                    if (practiceManager == null) {
+                        TextUtil.sendPrefixed(player, "<gray>You are not in a practice drill.");
+                    } else {
+                        practiceManager.restartDrill(player);
+                    }
+                    return true;
+                }
+                default -> {
+                    // fall through to hub / legacy kit handling below
+                }
             }
-            practiceManager.stop(player);
-            return true;
         }
 
         if (plugin.getMatchManager().isInMatch(player)) {
@@ -72,7 +95,6 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        PracticeManager practiceManager = plugin.getPracticeManager();
         if (practiceManager == null) {
             TextUtil.sendPrefixed(player, "<red>Practice is currently unavailable.");
             return true;
@@ -126,6 +148,8 @@ public class PracticeCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             List<String> list = new ArrayList<>();
             list.add("stop");
+            list.add("progress");
+            list.add("restart");
             list.add("menu");
             if (plugin.getKitManager() != null) {
                 for (Kit k : plugin.getKitManager().getAllKits()) {

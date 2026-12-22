@@ -34,6 +34,7 @@ import com.apexpvp.leaderboard.LeaderboardManager;
 import com.apexpvp.party.PartyManager;
 import com.apexpvp.practice.PracticeManager;
 import com.apexpvp.practice.drills.DrillListener;
+import com.apexpvp.practice.gui.DrillProgressGui;
 import com.apexpvp.queue.QueueManager;
 import com.apexpvp.training.DuelDataRecorder;
 import com.apexpvp.training.TrainingDataListener;
@@ -244,6 +245,7 @@ public class ApexPvPPlugin extends JavaPlugin {
         // 8c. Standalone /practice hub, bot fights, and drill engine
         this.practiceManager = new PracticeManager(this);
         getServer().getPluginManager().registerEvents(practiceManager.getGui(), this);
+        getServer().getPluginManager().registerEvents(practiceManager.getProgressGui(), this);
         getServer().getPluginManager().registerEvents(new DrillListener(this), this);
 
         // 9. Register Commands

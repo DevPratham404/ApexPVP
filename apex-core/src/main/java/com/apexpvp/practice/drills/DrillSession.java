@@ -5,6 +5,7 @@ import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.match.PlayerRestoreSnapshot;
 import com.apexpvp.practice.PracticeManager;
+import com.apexpvp.practice.gui.DrillProgressGui;
 import com.apexpvp.util.TextUtil;
 import net.citizensnpcs.api.CitizensAPI;
 import net.citizensnpcs.api.npc.NPC;
@@ -13,6 +14,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.AreaEffectCloud;
@@ -25,7 +27,10 @@ import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.WindCharge;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -47,6 +52,10 @@ public class DrillSession {
 
     private static final long PASS_FEEDBACK_MILLIS = 1_400L;
     private static final long FAIL_FEEDBACK_MILLIS = 1_000L;
+    /** Hotbar slot holding the right-click Drill Menu / drop-to-leave item. */
+    public static final int CONTROL_SLOT = 8;
+    public static final String CONTROL_KEY_NAME = "drill_control";
+    public static final String CONTROL_VALUE_MENU = "menu";
 
     private final ApexPvPPlugin plugin;
     private final PracticeManager manager;
@@ -60,6 +69,8 @@ public class DrillSession {
 
     private final Set<Location> placedBlocks = new HashSet<>();
     private final Set<UUID> trackedEntities = new HashSet<>();
+    private final List<Boolean> repHistory = new ArrayList<>();
+    private final List<Long> repTimes = new ArrayList<>();
 
     private NPC bot;
     private UUID botEntityUuid;
@@ -72,8 +83,7 @@ public class DrillSession {
     private boolean awaitingNextRep;
     private boolean finalRepPending;
     private long nextRepAt;
-    private int repNumber = 1;
-    private int repsCompleted;
+    private long pauseStartedAt;
     private int streak;
     private int bestStreak;
     private long sessionStart;
@@ -140,8 +150,111 @@ public class DrillSession {
         active = true;
         manager.bindBot(botEntityUuid, this);
         beginRep();
+        showStartBanner();
         this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         return true;
+    }
+
+    private void showStartBanner() {
+        Player online = Bukkit.getPlayer(playerUuid);
+        if (online == null || !online.isOnline()) {
+            return;
+        }
+        online.showTitle(Title.title(
+                TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>" + definition.displayName() + "</bold></gradient>"),
+                TextUtil.parse("<gray>" + definition.describeSequence() + "</gray>"),
+                Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1800), Duration.ofMillis(200))));
+        online.sendMessage(TextUtil.parse("<dark_gray>┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓</dark_gray>"));
+        online.sendMessage(TextUtil.parse("<dark_gray>┃</dark_gray> <gradient:#00FFAA:#00AAFF><bold>" + definition.displayName() + "</bold></gradient> <gray>•</gray> <yellow>" + totalReps + " reps</yellow>" + (hardMode ? " <red>[HARD]</red>" : "")));
+        online.sendMessage(TextUtil.parse("<dark_gray>┃</dark_gray> <gray>" + definition.description() + "</gray>"));
+        online.sendMessage(TextUtil.parse("<dark_gray>┃</dark_gray> <gray>Sequence: <white>" + definition.describeSequence() + "</white></gray>"));
+        online.sendMessage(TextUtil.parse("<dark_gray>┃</dark_gray> <gray>Progress: <yellow>Right-click the Clock</yellow> in your hotbar (or <yellow>/practice progress</yellow>)"));
+        online.sendMessage(TextUtil.parse("<dark_gray>┃</dark_gray> <gray>Leave: <red>Drop the Clock (Q)</red>, press <yellow>/practice stop</yellow>, or use the Leave button."));
+        online.sendMessage(TextUtil.parse("<dark_gray>┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛</dark_gray>"));
+    }
+
+    /**
+     * Places the single drill control item in the last hotbar slot. Any kit item
+     * already in that slot is moved to a free inventory slot so nothing is lost
+     * for the rep (the full inventory is restored from the snapshot on exit).
+     */
+    private void giveDrillControls(Player online) {
+        Inventory inv = online.getInventory();
+        ItemStack existing = inv.getItem(CONTROL_SLOT);
+        if (existing != null && !existing.getType().isAir() && readControlTag(existing) == null) {
+            int free = findFreeSlot(inv);
+            if (free < 0) {
+                // Inventory is completely full (not expected for drill kits); skip
+                // the control item rather than deleting a kit item. Commands still work.
+                return;
+            }
+            inv.setItem(free, existing);
+        }
+        inv.setItem(CONTROL_SLOT, createControlItem());
+        online.updateInventory();
+    }
+
+    private static int findFreeSlot(Inventory inv) {
+        // Prefer the main inventory (9-35), then the rest of the hotbar.
+        for (int i = 35; i >= 9; i--) {
+            ItemStack stack = inv.getItem(i);
+            if (stack == null || stack.getType().isAir()) {
+                return i;
+            }
+        }
+        for (int i = 0; i < CONTROL_SLOT; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack == null || stack.getType().isAir()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private ItemStack createControlItem() {
+        ItemStack stack = new ItemStack(Material.CLOCK);
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.displayName(TextUtil.parse("<gold><bold>Drill Menu</bold></gold>"));
+            meta.lore(List.of(
+                    TextUtil.parse("<green>Right-click</green> <gray>» view live progress & options</gray>"),
+                    TextUtil.parse("<red>Drop (Q)</red> <gray>» leave the drill & restore inventory</gray>"),
+                    TextUtil.parse("<gray>Or type <yellow>/practice stop</yellow></gray>")
+            ));
+            meta.getPersistentDataContainer().set(controlKey(plugin), PersistentDataType.STRING, CONTROL_VALUE_MENU);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    public static NamespacedKey controlKey(@NotNull ApexPvPPlugin plugin) {
+        return new NamespacedKey(plugin, CONTROL_KEY_NAME);
+    }
+
+    /**
+     * Returns the control tag stored on a drill menu item, or {@code null} for
+     * every normal item.
+     */
+    @Nullable
+    public static String readControlTag(@NotNull ApexPvPPlugin plugin, @Nullable ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+            return null;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        if (meta == null) {
+            return null;
+        }
+        return meta.getPersistentDataContainer().get(controlKey(plugin), PersistentDataType.STRING);
+    }
+
+    @Nullable
+    private String readControlTag(@Nullable ItemStack stack) {
+        return readControlTag(plugin, stack);
+    }
+
+    /** True if the given item stack is the hotbar Drill Menu control item. */
+    public boolean isDrillControl(@Nullable ItemStack stack) {
+        return CONTROL_VALUE_MENU.equals(readControlTag(stack));
     }
 
     private void spawnBot() {
@@ -177,6 +290,7 @@ public class DrillSession {
         }
         awaitingNextRep = false;
         finalRepPending = false;
+        pauseStartedAt = 0L;
         ticksInRep = 0;
         grader.reset();
 
@@ -192,6 +306,7 @@ public class DrillSession {
         }
         online.setGameMode(GameMode.SURVIVAL);
         kit.apply(online, null);
+        giveDrillControls(online);
         online.setFireTicks(0);
         online.setFallDistance(0.0f);
         online.setVelocity(new Vector(0, 0, 0));
@@ -247,6 +362,33 @@ public class DrillSession {
         }
     }
 
+    /**
+     * Resets every rep, streak and timer while keeping the player in the drill.
+     * Available from the progress menu, {@code /practice restart}, and the API.
+     */
+    public void restart() {
+        if (!active) {
+            return;
+        }
+        repHistory.clear();
+        repTimes.clear();
+        streak = 0;
+        bestStreak = 0;
+        awaitingNextRep = false;
+        finalRepPending = false;
+        pauseStartedAt = 0L;
+        sessionStart = System.currentTimeMillis();
+        beginRep();
+        Player online = Bukkit.getPlayer(playerUuid);
+        if (online != null && online.isOnline()) {
+            online.showTitle(Title.title(
+                    TextUtil.parse("<yellow><bold>DRILL RESTARTED</bold></yellow>"),
+                    TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <yellow>" + totalReps + " reps</yellow>"),
+                    Title.Times.times(Duration.ofMillis(80), Duration.ofMillis(700), Duration.ofMillis(150))));
+            online.playSound(online.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.2f);
+        }
+    }
+
     private void finish(String message, boolean completed) {
         if (!active && task == null && snapshot == null) {
             return;
@@ -269,12 +411,23 @@ public class DrillSession {
 
         Player online = Bukkit.getPlayer(playerUuid);
         if (online != null && online.isOnline()) {
+            if (DrillProgressGui.isProgressHolder(online.getOpenInventory().getTopInventory().getHolder())) {
+                online.closeInventory();
+            }
             if (completed) {
+                int passed = repsPassed();
+                int failed = repsFailed();
+                long totalMillis = Math.max(1L, System.currentTimeMillis() - sessionStart);
                 online.showTitle(Title.title(
                         TextUtil.parse("<gradient:#00FFAA:#FFFF55><bold>DRILL COMPLETE!</bold></gradient>"),
-                        TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <yellow>" + totalReps + " reps</yellow> <dark_gray>•</dark_gray> <aqua>" + formatTime(System.currentTimeMillis() - sessionStart) + "</aqua>"),
-                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1300), Duration.ofMillis(250))));
+                        TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <green>" + passed + " passed</green>"
+                                + (failed > 0 ? " <dark_gray>•</dark_gray> <red>" + failed + " failed</red>" : "")
+                                + " <dark_gray>•</dark_gray> <aqua>" + formatTime(totalMillis) + "</aqua>"),
+                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(250))));
                 online.sendActionBar(TextUtil.parse("<green><bold>COMPLETE</bold></green> <gray>" + definition.displayName() + "</gray> <dark_gray>•</dark_gray> <yellow>best streak " + bestStreak + "</yellow>"));
+                online.sendMessage(TextUtil.parse("<green><bold>Drill complete!</bold></green> <gray>" + definition.displayName() + "</gray> <dark_gray>•</dark_gray> <green>" + passed + "</green><gray>/</gray><yellow>" + totalReps + " passed</yellow>"
+                        + (failed > 0 ? " <dark_gray>•</dark_gray> <red>" + failed + " failed</red>" : "")
+                        + " <dark_gray>•</dark_gray> <gray>best streak <yellow>" + bestStreak + "</yellow></gray> <dark_gray>•</dark_gray> <gray>time <aqua>" + formatTime(totalMillis) + "</aqua></gray>"));
                 online.playSound(online.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
             } else if (wasActive) {
                 online.sendActionBar(TextUtil.parse("<yellow>Practice stopped.</yellow>"));
@@ -323,6 +476,26 @@ public class DrillSession {
         if (online == null || !online.isOnline()) {
             finish("You disconnected.", false);
             return;
+        }
+
+        // While the progress menu (or any drill progress view) is open, freeze the
+        // rep timer and bot so checking progress never costs a failed attempt.
+        boolean paused = DrillProgressGui.isProgressHolder(
+                online.getOpenInventory().getTopInventory().getHolder());
+        if (paused) {
+            if (pauseStartedAt == 0L) {
+                pauseStartedAt = now;
+            }
+            return;
+        }
+        if (pauseStartedAt != 0L) {
+            long pausedFor = Math.max(0L, now - pauseStartedAt);
+            pauseStartedAt = 0L;
+            repStart += pausedFor;
+            sessionStart += pausedFor;
+            if (awaitingNextRep) {
+                nextRepAt += pausedFor;
+            }
         }
 
         if (awaitingNextRep) {
@@ -475,15 +648,18 @@ public class DrillSession {
             return;
         }
         lastActionbarAt = System.currentTimeMillis();
-        String state = grader.isFailed() ? "<red>FAILED</red>"
-                : "<yellow>" + grader.progress() + "/" + grader.total() + "</yellow>";
+        int currentRep = Math.min(totalReps, repHistory.size() + 1);
+        DrillSignal expected = grader.expected();
+        String next = expected != null
+                ? "<white>" + DrillProgressGui.pretty(expected) + "</white> <gray><yellow>" + grader.progress() + "/" + grader.total() + "</yellow></gray>"
+                : "<green>ready</green>";
         long elapsed = Math.max(0L, System.currentTimeMillis() - repStart);
         online.sendActionBar(TextUtil.parse(
                 "<gradient:#00FFAA:#00AAFF><bold>" + definition.displayName() + "</bold></gradient> "
-                        + "<dark_gray>•</dark_gray> <gray>Rep <yellow>" + repNumber + "/" + totalReps + "</yellow></gray> "
-                        + "<dark_gray>•</dark_gray> " + state
-                        + " <dark_gray>•</dark_gray> <gray>Streak <green>" + streak + "</green></gray> "
-                        + "<dark_gray>•</dark_gray> <gray>" + formatTime(elapsed) + "</gray>"
+                        + "<dark_gray>•</dark_gray> <gray>Rep <yellow>" + currentRep + "/" + totalReps + "</yellow></gray>"
+                        + " <dark_gray>•</dark_gray> <gray>Next: " + next
+                        + " <dark_gray>•</dark_gray> <gray>Streak <green>" + streak + "</green></gray>"
+                        + " <dark_gray>•</dark_gray> <gray>" + formatTime(elapsed) + "</gray>"
                         + (hardMode ? " <red>[HARD]</red>" : "")));
     }
 
@@ -550,45 +726,55 @@ public class DrillSession {
 
     private void passRep() {
         long elapsed = Math.max(1L, System.currentTimeMillis() - repStart);
-        repsCompleted++;
+        repHistory.add(true);
+        repTimes.add(elapsed);
         streak++;
         if (streak > bestStreak) {
             bestStreak = streak;
         }
         awaitingNextRep = true;
-        finalRepPending = repsCompleted >= totalReps;
+        finalRepPending = repHistory.size() >= totalReps;
         nextRepAt = System.currentTimeMillis() + PASS_FEEDBACK_MILLIS;
 
         Player online = Bukkit.getPlayer(playerUuid);
         if (online != null && online.isOnline()) {
             online.showTitle(Title.title(
                     TextUtil.parse("<green><bold>PASS</bold></green>"),
-                    TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <yellow>" + formatTime(elapsed) + "</yellow></gray>"),
+                    TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <yellow>" + formatTime(elapsed) + "</yellow> <dark_gray>•</dark_gray> <green>" + repsPassed() + "/" + totalReps + " passed</green>"),
                     Title.Times.times(Duration.ofMillis(80), Duration.ofMillis(700), Duration.ofMillis(150))));
-            online.sendActionBar(TextUtil.parse("<green><bold>PASS (" + formatTime(elapsed) + ")</bold></green> <dark_gray>•</dark_gray> <gray>Rep <yellow>" + repsCompleted + "/" + totalReps + "</yellow></gray> <dark_gray>•</dark_gray> <gray>Streak <green>" + streak + "</green></gray>"));
+            online.sendActionBar(TextUtil.parse("<green><bold>PASS (" + formatTime(elapsed) + ")</bold></green> <dark_gray>•</dark_gray> <gray>Passed <green>" + repsPassed() + "/" + totalReps + "</green></gray> <dark_gray>•</dark_gray> <gray>Streak <green>" + streak + "</green></gray>"
+                    + (finalRepPending ? " <dark_gray>•</dark_gray> <gold>Finishing…</gold>" : "")));
             online.playSound(online.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.4f);
         }
-        repNumber = Math.min(totalReps, repsCompleted + 1);
     }
 
     private void failRep(String reason) {
         if (awaitingNextRep) {
             return;
         }
+        long elapsed = Math.max(1L, System.currentTimeMillis() - repStart);
+        repHistory.add(false);
+        repTimes.add(elapsed);
         streak = 0;
         awaitingNextRep = true;
-        finalRepPending = false;
+        finalRepPending = repHistory.size() >= totalReps;
         nextRepAt = System.currentTimeMillis() + FAIL_FEEDBACK_MILLIS;
 
         Player online = Bukkit.getPlayer(playerUuid);
         if (online != null && online.isOnline()) {
+            String repLabel = "Rep " + repHistory.size() + "/" + totalReps;
             online.showTitle(Title.title(
                     TextUtil.parse("<red><bold>FAIL</bold></red>"),
                     TextUtil.parse("<gray>" + reason + "</gray>"),
                     Title.Times.times(Duration.ofMillis(80), Duration.ofMillis(500), Duration.ofMillis(120))));
-            online.sendActionBar(TextUtil.parse("<red><bold>FAIL: " + reason + "</bold></red> <dark_gray>•</dark_gray> <gray>Rep <yellow>" + repNumber + "/" + totalReps + "</yellow></gray>"));
+            online.sendActionBar(TextUtil.parse("<red><bold>FAIL: " + reason + "</bold></red> <dark_gray>•</dark_gray> <gray>" + repLabel + "</gray> <dark_gray>•</dark_gray> <gray>Next: <yellow>" + nextRepHint() + "</yellow></gray>"
+                    + (finalRepPending ? " <dark_gray>•</dark_gray> <gold>Finishing…</gold>" : "")));
             online.playSound(online.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
         }
+    }
+
+    private String nextRepHint() {
+        return finalRepPending ? "summary" : "rep " + (repHistory.size() + 1);
     }
 
     // ------------------------------------------------------------------
@@ -609,7 +795,32 @@ public class DrillSession {
     public boolean isActive() { return active; }
     public boolean isAwaitingNextRep() { return awaitingNextRep; }
     public boolean isBotShieldRaised() { return botShieldRaised; }
-    public int repsCompleted() { return repsCompleted; }
+    public int totalReps() { return totalReps; }
+    public int attemptsDone() { return repHistory.size(); }
+    public int repsPassed() {
+        int passed = 0;
+        for (Boolean result : repHistory) {
+            if (Boolean.TRUE.equals(result)) {
+                passed++;
+            }
+        }
+        return passed;
+    }
+    public int repsFailed() { return repHistory.size() - repsPassed(); }
+    public List<Boolean> repHistory() { return List.copyOf(repHistory); }
+    public List<Long> repTimes() { return List.copyOf(repTimes); }
+    public int stepIndex() { return grader.progress(); }
+    @Nullable public DrillSignal currentExpectedSignal() { return grader.expected(); }
+    public long sessionElapsedMillis() {
+        long now = System.currentTimeMillis();
+        long reference = pauseStartedAt != 0L ? pauseStartedAt : now;
+        return Math.max(0L, reference - sessionStart);
+    }
+    public long repElapsedMillis() {
+        long now = System.currentTimeMillis();
+        long reference = pauseStartedAt != 0L ? pauseStartedAt : now;
+        return Math.max(0L, reference - repStart);
+    }
     public int streak() { return streak; }
     public int bestStreak() { return bestStreak; }
 

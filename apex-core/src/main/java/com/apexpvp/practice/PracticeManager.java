@@ -8,6 +8,7 @@ import com.apexpvp.match.types.BotMatch;
 import com.apexpvp.match.types.TeamBotMatch;
 import com.apexpvp.practice.drills.DrillDefinition;
 import com.apexpvp.practice.drills.DrillSession;
+import com.apexpvp.practice.gui.DrillProgressGui;
 import com.apexpvp.practice.gui.PracticeGui;
 import com.apexpvp.training.bot.BotTierProfile;
 import com.apexpvp.util.TextUtil;
@@ -30,17 +31,46 @@ public class PracticeManager {
 
     private final ApexPvPPlugin plugin;
     private final PracticeGui gui;
+    private final DrillProgressGui progressGui;
     private final Map<UUID, DrillSession> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, DrillSession> botBindings = new ConcurrentHashMap<>();
 
     public PracticeManager(@NotNull ApexPvPPlugin plugin) {
         this.plugin = Objects.requireNonNull(plugin, "plugin");
         this.gui = new PracticeGui(plugin);
+        this.progressGui = new DrillProgressGui(plugin);
     }
 
     @NotNull
     public PracticeGui getGui() {
         return gui;
+    }
+
+    @NotNull
+    public DrillProgressGui getProgressGui() {
+        return progressGui;
+    }
+
+    /** Opens the live progress & options menu for the player's active drill. */
+    public boolean openProgress(@NotNull Player player) {
+        DrillSession session = getSession(player);
+        if (session == null) {
+            TextUtil.sendPrefixed(player, "<gray>You are not in a practice drill.");
+            return false;
+        }
+        progressGui.open(player, session);
+        return true;
+    }
+
+    /** Restarts the player's active drill from rep 1. */
+    public boolean restartDrill(@NotNull Player player) {
+        DrillSession session = getSession(player);
+        if (session == null) {
+            TextUtil.sendPrefixed(player, "<gray>You are not in a practice drill.");
+            return false;
+        }
+        session.restart();
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -148,9 +178,9 @@ public class PracticeManager {
             return false;
         }
 
-        ArenaInstance arena = plugin.getArenaManager().findAvailableInstanceForKit(kit.getId());
+        ArenaInstance arena = plugin.getArenaManager().findAvailableDrillArena();
         if (arena == null) {
-            TextUtil.sendPrefixed(player, "<yellow>No arenas are currently available for this drill. Please try again in a moment...");
+            TextUtil.sendPrefixed(player, "<yellow>No drill arenas are currently available. Please try again in a moment...");
             return false;
         }
 
@@ -168,7 +198,8 @@ public class PracticeManager {
         }
 
         TextUtil.sendPrefixed(player, "<green>Started drill <gold>" + definition.displayName() + "</gold> <gray>("
-                + reps + " reps" + (hardMode ? ", HARD" : "") + ")</gray>. Use <yellow>/practice stop</yellow> to exit.");
+                + reps + " reps" + (hardMode ? ", HARD" : "") + ")</gray> in the private practice arena. "
+                + "<gray>Use the <yellow>Clock</yellow> in your hotbar for progress, or drop it / <yellow>/practice stop</yellow> to leave.</gray>");
         return true;
     }
 

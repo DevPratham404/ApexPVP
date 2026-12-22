@@ -24,12 +24,16 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityToggleGlideEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -238,10 +242,19 @@ public class DrillListener implements Listener {
             return;
         }
         DrillSession session = manager.getSession(event.getPlayer());
-        if (session == null || event.getHand() != EquipmentSlot.HAND) {
+        if (session == null) {
             return;
         }
         ItemStack item = event.getItem();
+        // Hotbar Drill Menu item: click opens the live progress & leave menu.
+        if (session.isDrillControl(item)) {
+            event.setCancelled(true);
+            manager.openProgress(event.getPlayer());
+            return;
+        }
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
         if (event.getAction().isRightClick() && item != null
                 && item.getType().name().contains("SPEAR")) {
             session.accept(DrillSignal.PLAYER_RIPTIDE);
@@ -260,9 +273,66 @@ public class DrillListener implements Listener {
         }
     }
 
+    /**
+     * Dropping the hotbar Drill Menu (Q) leaves the drill immediately and
+     * restores the player's inventory, so there is always a one-key escape.
+     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent event) {
+    public void onDrop(PlayerDropItemEvent event) {
         PracticeManager manager = manager();
+        if (manager == null) {
+            return;
+        }
+        DrillSession session = manager.getSession(event.getPlayer());
+        if (session == null) {
+            return;
+        }
+        ItemStack stack = event.getItemDrop().getItemStack();
+        if (session.isDrillControl(stack)) {
+            event.setCancelled(true);
+            manager.stop(event.getPlayer());
+        }
+    }
+
+    /** Prevents the hotbar Drill Menu from being moved into containers or swapped away. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null || !(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+        DrillSession session = manager.getSession(player);
+        if (session == null) {
+            return;
+        }
+        if (session.isDrillControl(event.getCurrentItem())
+                || session.isDrillControl(event.getCursor())
+                || session.isDrillControl(event.getHotbarButton() >= 0
+                    ? player.getInventory().getItem(event.getHotbarButton()) : null)) {
+            event.setCancelled(true);
+            if (session.isDrillControl(event.getCurrentItem())) {
+                Bukkit.getScheduler().runTask(plugin, () -> manager.openProgress(player));
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null) {
+            return;
+        }
+        DrillSession session = manager.getSession(event.getPlayer());
+        if (session == null) {
+            return;
+        }
+        if (session.isDrillControl(event.getMainHandItem()) || session.isDrillControl(event.getOffHandItem())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent event) {        PracticeManager manager = manager();
         if (manager == null) {
             return;
         }

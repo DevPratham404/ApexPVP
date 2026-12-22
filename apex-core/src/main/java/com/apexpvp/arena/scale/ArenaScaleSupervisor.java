@@ -54,6 +54,11 @@ public class ArenaScaleSupervisor implements Runnable {
         long now = System.currentTimeMillis();
 
         for (ArenaTemplate template : arenaManager.getAllTemplates()) {
+            // Practice drills manage their own private instance pool lazily and
+            // must never be auto-scaled or purged by the spar-arena supervisor.
+            if (ArenaManager.DRILL_TEMPLATE_ID.equals(template.getId())) {
+                continue;
+            }
             List<ArenaInstance> instances = arenaManager.getInstances(template.getId());
 
             // 1. Evaluate Auto-Scaling Requirement

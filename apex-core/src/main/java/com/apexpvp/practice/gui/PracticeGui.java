@@ -277,6 +277,7 @@ public class PracticeGui implements Listener {
             lore.add("<gray>Reps: <yellow>" + reps + "</yellow>");
             lore.add("<gray>Bot: <aqua>" + drill.behavior().name() + "</aqua>");
             lore.add("<gray>Sequence: <white>" + drill.describeSequence() + "</white>");
+            lore.add("<gray>Arena: <aqua>Private Practice Drill Arena</aqua>");
             lore.add("<gray>Mode: " + (hardMode ? "<red><bold>HARD</bold></red>" : "<green>Normal</green>"));
             lore.add("");
             lore.add("<green><bold>CLICK</bold></green> <yellow>» Start drill (" + reps + " reps)</yellow>");
@@ -295,7 +296,8 @@ public class PracticeGui implements Listener {
                 "<red><bold>Hard Mode</bold></red>", hardLore));
 
         inv.setItem(DRILL_CLOSE_SLOT, item(Material.BARRIER, "<red><bold>Close</bold></red>", List.of(
-                "<gray>Close the menu. Use <yellow>/practice stop</yellow> in a drill.</gray>"
+                "<gray>Close the menu.</gray>",
+                "<gray>In a drill: <yellow>Clock</yellow> for progress, <yellow>drop it</yellow> or <yellow>/practice stop</yellow> to leave.</gray>"
         )));
 
         player.openInventory(inv);

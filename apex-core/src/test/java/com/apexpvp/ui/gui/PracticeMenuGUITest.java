@@ -85,6 +85,40 @@ class PracticeMenuGUITest {
     }
 
     @Test
+    @DisplayName("/practice stop aliases leave, quit, and exit and always reach the manager")
+    void testPracticeStopAliases() {
+        when(matchManager.isInMatch(player)).thenReturn(true);
+        PracticeCommand command = new PracticeCommand(plugin);
+        for (String alias : new String[]{"stop", "leave", "quit", "exit"}) {
+            assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{alias}));
+        }
+        verify(practiceManager, times(4)).stop(player);
+        verify(practiceManager, never()).openHub(player);
+    }
+
+    @Test
+    @DisplayName("/practice progress opens the live drill progress menu")
+    void testPracticeProgressRoutesToManager() {
+        PracticeCommand command = new PracticeCommand(plugin);
+        assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"progress"}));
+        assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"status"}));
+
+        verify(practiceManager, times(2)).openProgress(player);
+        verify(practiceManager, never()).openHub(player);
+    }
+
+    @Test
+    @DisplayName("/practice restart resets the active drill")
+    void testPracticeRestartRoutesToManager() {
+        PracticeCommand command = new PracticeCommand(plugin);
+        assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"restart"}));
+        assertTrue(command.onCommand(player, mock(Command.class), "practice", new String[]{"reset"}));
+
+        verify(practiceManager, times(2)).restartDrill(player);
+        verify(practiceManager, never()).openHub(player);
+    }
+
+    @Test
     @DisplayName("Team practice fields 4 bots for a 2-3 player party and 5 for a full party")
     void testTeamPracticeBotCount() {
         ArenaInstance arena = mock(ArenaInstance.class);

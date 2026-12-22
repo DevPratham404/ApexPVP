@@ -38,6 +38,19 @@ class ArenaManagerArenaSelectionTest {
     }
 
     @Test
+    @DisplayName("The built-in practice drill arena is never eligible for real kit matchmaking")
+    void testDrillTemplateExcludedFromKitMatchmaking() {
+        ArenaTemplate colosseum = template("colosseum", true, true);
+        ArenaTemplate drill = template("practice_drill", true, true);
+
+        List<ArenaTemplate> eligible = ArenaManager.eligibleTemplatesForKit(
+                List.of(colosseum, drill), "nodebuff");
+
+        assertEquals(1, eligible.size());
+        assertTrue(eligible.contains(colosseum));
+    }
+
+    @Test
     @DisplayName("No eligible templates yields an empty list")
     void testNoEligibleTemplates() {
         assertTrue(ArenaManager.eligibleTemplatesForKit(
