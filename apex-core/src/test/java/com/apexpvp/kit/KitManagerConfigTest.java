@@ -30,7 +30,10 @@ class KitManagerConfigTest {
         assertTrue(section.contains("sumo"), "Sumo kit must exist");
         assertTrue(section.contains("builduhc"), "BuildUHC kit must exist");
         assertTrue(section.contains("debuff"), "Debuff kit must exist");
-        assertTrue(section.contains("custom"), "Custom kit must exist");
+        assertTrue(section.contains("netherite-pot"), "Netherite Pot kit must exist");
+        assertFalse(section.contains("pot"), "Pot must not duplicate NoDebuff");
+        assertFalse(section.contains("custom"), "custom must not duplicate Netherite Pot");
+        assertTrue(section.contains("classic"), "Classic kit must exist");
 
         // Verify specific kit rules
         assertTrue(section.getBoolean("combo.rules.combo-mode"), "Combo kit must have combo-mode enabled");

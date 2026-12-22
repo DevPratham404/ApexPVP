@@ -26,10 +26,14 @@ class DefaultKitsIntegrityTest {
         assertNotNull(kitsSec);
 
         String[] expectedKits = {
-                "nodebuff", "gapple", "combo", "sumo", "builduhc", "debuff", "custom", "spear",
-                // Full MCPvP roster
+                // Existing ApexPvP favorites
+                "nodebuff", "gapple", "boxing", "combo", "sumo", "builduhc", "debuff", "soup", "spear",
+                // MCPvP roster (duplicate aliases are mapped to their canonical kit):
+                // MCPvP "Pot" -> nodebuff, MCPvP "Netherite Pot" -> netherite-pot
                 "bow", "cart", "creeper", "crystal", "diamond-smp", "early-game", "end-game",
-                "late-game", "mace", "netherite-pot", "pot", "shield", "smp", "sword", "uhc"
+                "late-game", "mace", "netherite-pot", "shield", "smp", "sword", "uhc",
+                // Widely used duel-network kit
+                "classic"
         };
         for (String kitId : expectedKits) {
             assertTrue(kitsSec.contains(kitId), "Kit " + kitId + " must exist in kits.yml");
@@ -42,7 +46,7 @@ class DefaultKitsIntegrityTest {
             String legsRaw = kSec.getString("armor.leggings");
             String bootsRaw = kSec.getString("armor.boots");
 
-            if (!kitId.equals("sumo")) {
+            if (!kitId.equals("sumo") && !kitId.equals("boxing")) {
                 assertNotNull(KitManager.parseItem(helmetRaw), kitId + " helmet must parse");
                 assertNotNull(KitManager.parseItem(chestRaw), kitId + " chestplate must parse");
                 assertNotNull(KitManager.parseItem(legsRaw), kitId + " leggings must parse");
@@ -60,6 +64,26 @@ class DefaultKitsIntegrityTest {
                     assertTrue(parsed.getAmount() >= 1, "Amount must be at least 1");
                 }
             }
+        }
+    }
+
+    @Test
+    @DisplayName("Verify kits.yml does not contain duplicate alias kits or duplicate display names")
+    void testNoDuplicateKits() {
+        InputStream stream = getClass().getClassLoader().getResourceAsStream("kits.yml");
+        assertNotNull(stream);
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        ConfigurationSection kitsSec = config.getConfigurationSection("kits");
+        assertNotNull(kitsSec);
+
+        // These old IDs duplicated canonical kits and must not return.
+        assertFalse(kitsSec.contains("pot"), "pot duplicates nodebuff (MCPvP Pot / NoDebuff)");
+        assertFalse(kitsSec.contains("custom"), "custom duplicates netherite-pot");
+
+        java.util.Set<String> displayNames = new java.util.HashSet<>();
+        for (String id : kitsSec.getKeys(false)) {
+            String displayName = kitsSec.getString(id + ".display-name", id);
+            assertTrue(displayNames.add(displayName), "Duplicate kit display name: " + displayName + " (" + id + ")");
         }
     }
 
