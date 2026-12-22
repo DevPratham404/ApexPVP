@@ -1082,8 +1082,6 @@ kits:
       '0': "DIAMOND_SWORD:1:ENCHANTS=unbreaking=3"
       '1': "POTION:1:POTION=STRONG_SWIFTNESS"
       '2': "POTION:1:POTION=STRONG_SWIFTNESS"
-      '3': "GOLDEN_APPLE:16"
-      '4': "COOKED_BEEF:64"
 
   combo:
     display-name: "<gradient:#00FFAA:#00AAFF>Combo</gradient>"

@@ -49,15 +49,11 @@ public class KitGUI implements Listener {
         TOGGLE
     }
 
-    private static final int[] DISPLAY_SLOTS = {
-            10, 11, 12, 13, 14, 15, 16,
-            19, 20, 21, 22, 23, 24, 25,
-            28, 29, 30, 31, 32, 33, 34
-    };
-    private static final int PAGE_SIZE = DISPLAY_SLOTS.length;
-    private static final int SLOT_PREV = 48;
-    private static final int SLOT_PAGE = 49;
-    private static final int SLOT_NEXT = 50;
+    private static final int[] DISPLAY_SLOTS = KitMenuLayout.DISPLAY_SLOTS;
+    private static final int PAGE_SIZE = KitMenuLayout.PAGE_SIZE;
+    private static final int SLOT_PREV = KitMenuLayout.SLOT_PREV;
+    private static final int SLOT_PAGE = KitMenuLayout.SLOT_INFO;
+    private static final int SLOT_NEXT = KitMenuLayout.SLOT_NEXT;
     private static final int SLOT_CREATE = 45;
     private static final int SLOT_DELETE_MODE = 46;
     private static final int SLOT_TOGGLE_MODE = 47;
@@ -159,17 +155,19 @@ public class KitGUI implements Listener {
                 : plugin.getKitManager().getEnabledKits());
         allKits.sort(Comparator.comparing(Kit::getId));
 
-        int totalPages = totalPagesFor(allKits.size());
-        int page = Math.max(0, Math.min(requestedPage, totalPages - 1));
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(allKits);
+        int totalPages = pages.size();
+        int page = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page currentPage = pages.get(page);
 
         KitGUIHolder holder = new KitGUIHolder(editorMode, personalLayoutMode, page, totalPages, actionMode);
         String title;
         if (personalLayoutMode) {
-            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Customize</bold></gradient>";
+            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Customize</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
         } else if (editorMode) {
-            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Configure</bold></gradient> <gray>(" + (page + 1) + "/" + totalPages + ")</gray>";
+            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Configure</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
         } else {
-            title = "<dark_gray>Select a Combat Kit";
+            title = "<dark_gray>Select a Combat Kit <gray>»</gray> " + currentPage.categoryTitle();
         }
         Inventory inv = Bukkit.createInventory(holder, 54, TextUtil.parse(title));
         holder.setInventory(inv);
@@ -192,21 +190,8 @@ public class KitGUI implements Listener {
             inv.setItem(SLOT_BACK, back);
         }
 
-        // Dynamic pagination controls
-        if (page > 0) {
-            inv.setItem(SLOT_PREV, button(Material.ARROW, "<yellow>« Previous Page</yellow>",
-                    List.of(TextUtil.parse("<gray>Go to page " + page + " of " + totalPages + ".</gray>"))));
-        }
-        inv.setItem(SLOT_PAGE, button(Material.PAPER, "<gold><bold>Page " + (page + 1) + " / " + totalPages + "</bold></gold>",
-                List.of(
-                        TextUtil.parse("<gray>Showing kits " + (allKits.isEmpty() ? 0 : page * PAGE_SIZE + 1)
-                                + "-" + Math.min(allKits.size(), (page + 1) * PAGE_SIZE)
-                                + " of " + allKits.size() + "</gray>"),
-                        TextUtil.parse("<dark_gray>Pages are created dynamically as kits grow.</dark_gray>"))));
-        if (page < totalPages - 1) {
-            inv.setItem(SLOT_NEXT, button(Material.ARROW, "<yellow>Next Page »</yellow>",
-                    List.of(TextUtil.parse("<gray>Go to page " + (page + 2) + " of " + totalPages + ".</gray>"))));
-        }
+        // Category-aware dynamic pagination controls
+        KitMenuLayout.placeNavigation(inv, pages, page);
 
         if (adminEditor && player.hasPermission("apexpvp.kit.admin")) {
             inv.setItem(SLOT_CREATE, button(Material.EMERALD_BLOCK, "<green><bold>Create Kit</bold></green>",
@@ -237,9 +222,8 @@ public class KitGUI implements Listener {
                                     : "<yellow>CLICK</yellow> <gray>» Enable toggle mode</gray>"))));
         }
 
-        int start = page * PAGE_SIZE;
-        for (int i = 0; i < PAGE_SIZE && start + i < allKits.size(); i++) {
-            Kit kit = allKits.get(start + i);
+        for (int i = 0; i < PAGE_SIZE && i < currentPage.getKits().size(); i++) {
+            Kit kit = currentPage.getKits().get(i);
             int targetSlot = DISPLAY_SLOTS[i];
 
             ItemStack item = kit.getIcon().clone();
@@ -250,6 +234,7 @@ public class KitGUI implements Listener {
                 List<Component> lore = new ArrayList<>();
                 lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
                 lore.add(TextUtil.parse("<gray>Kit ID: <yellow>" + kit.getId() + "</yellow>"));
+                lore.add(TextUtil.parse("<gray>Category: <gold>" + currentPage.categoryDisplayName() + "</gold>"));
                 lore.add(TextUtil.parse("<gray>Status: " + (kit.isEnabled()
                         ? "<green>ENABLED</green>" : "<red>DISABLED</red> <dark_gray>(hidden from players)</dark_gray>")));
 

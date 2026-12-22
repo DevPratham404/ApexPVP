@@ -38,12 +38,21 @@ public class DuelKitGUI implements Listener {
         private final UUID targetUuid;
         private final String targetName;
         private final double stake;
+        private final int page;
+        private final int totalPages;
         private Inventory inventory;
 
         public DuelKitGUIHolder(@NotNull UUID targetUuid, @NotNull String targetName, double stake) {
+            this(targetUuid, targetName, stake, 0, 1);
+        }
+
+        public DuelKitGUIHolder(@NotNull UUID targetUuid, @NotNull String targetName,
+                                double stake, int page, int totalPages) {
             this.targetUuid = Objects.requireNonNull(targetUuid, "targetUuid cannot be null");
             this.targetName = Objects.requireNonNull(targetName, "targetName cannot be null");
             this.stake = stake;
+            this.page = Math.max(0, page);
+            this.totalPages = Math.max(1, totalPages);
         }
 
         @Override
@@ -68,6 +77,14 @@ public class DuelKitGUI implements Listener {
         public double getStake() {
             return stake;
         }
+
+        public int getPage() {
+            return page;
+        }
+
+        public int getTotalPages() {
+            return totalPages;
+        }
     }
 
     private final ApexPvPPlugin plugin;
@@ -83,11 +100,18 @@ public class DuelKitGUI implements Listener {
     }
 
     public void open(@NotNull Player challenger, @NotNull Player target, double stake) {
-        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        open(challenger, target, stake, 0);
+    }
+
+    private void open(@NotNull Player challenger, @NotNull Player target, double stake, int requestedPage) {
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(plugin.getKitManager().getEnabledKits());
+        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page page = pages.get(pageIndex);
         int size = 54;
 
-        DuelKitGUIHolder holder = new DuelKitGUIHolder(target.getUniqueId(), target.getName(), stake);
-        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse("<dark_gray>Duel <gold>" + target.getName() + "</gold> » Select Kit"));
+        DuelKitGUIHolder holder = new DuelKitGUIHolder(target.getUniqueId(), target.getName(), stake, pageIndex, pages.size());
+        String title = "<dark_gray>Duel <gold>" + target.getName() + "</gold> » " + page.categoryTitle();
+        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse(title));
         holder.setInventory(inv);
 
         // Fill background with subtle dark gray stained glass panes
@@ -101,15 +125,12 @@ public class DuelKitGUI implements Listener {
         for (int i = 0; i < size; i++) {
             inv.setItem(i, filler);
         }
-
-        // Layout kits in centered or sequential slots
-        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
 
         int slotIdx = 0;
-        for (Kit kit : allKits) {
-            if (slotIdx >= displaySlots.length) break;
-            int targetSlot = displaySlots[slotIdx++];
+        for (Kit kit : page.getKits()) {
+            if (slotIdx >= KitMenuLayout.DISPLAY_SLOTS.length) break;
+            int targetSlot = KitMenuLayout.DISPLAY_SLOTS[slotIdx++];
 
             ItemStack item = kit.getIcon().clone();
             ItemMeta meta = item.getItemMeta();
@@ -118,6 +139,7 @@ public class DuelKitGUI implements Listener {
 
                 List<Component> lore = new ArrayList<>();
                 lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+                lore.add(TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"));
 
                 KitRules rules = kit.getRules();
                 String modeName = rules.sumoMode() ? "<gradient:#FF55FF:#FFAAFF>Sumo Mode</gradient>"
@@ -153,6 +175,29 @@ public class DuelKitGUI implements Listener {
             if (!(event.getWhoClicked() instanceof Player challenger)) {
                 return;
             }
+
+            int slot = event.getRawSlot();
+            if (slot == KitMenuLayout.SLOT_PREV) {
+                if (holder.getPage() > 0) {
+                    Player t = Bukkit.getPlayer(holder.getTargetUuid());
+                    if (t != null && t.isOnline()) {
+                        challenger.playSound(challenger.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                        open(challenger, t, holder.getStake(), holder.getPage() - 1);
+                    }
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_NEXT) {
+                if (holder.getPage() < holder.getTotalPages() - 1) {
+                    Player t = Bukkit.getPlayer(holder.getTargetUuid());
+                    if (t != null && t.isOnline()) {
+                        challenger.playSound(challenger.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                        open(challenger, t, holder.getStake(), holder.getPage() + 1);
+                    }
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_INFO) return;
 
             ItemStack clicked = event.getCurrentItem();
             if (clicked == null || clicked.getType() == Material.AIR || clicked.getType() == Material.CAVE_AIR || clicked.getType() == Material.VOID_AIR) {

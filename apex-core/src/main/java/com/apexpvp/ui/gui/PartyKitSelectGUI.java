@@ -56,10 +56,18 @@ public class PartyKitSelectGUI implements Listener {
 
     public static final class PartyKitSelectHolder implements InventoryHolder {
         private final PartyMatchType matchType;
+        private final int page;
+        private final int totalPages;
         private Inventory inventory;
 
         public PartyKitSelectHolder(@NotNull PartyMatchType matchType) {
+            this(matchType, 0, 1);
+        }
+
+        public PartyKitSelectHolder(@NotNull PartyMatchType matchType, int page, int totalPages) {
             this.matchType = Objects.requireNonNull(matchType, "matchType cannot be null");
+            this.page = Math.max(0, page);
+            this.totalPages = Math.max(1, totalPages);
         }
 
         @Override
@@ -75,6 +83,14 @@ public class PartyKitSelectGUI implements Listener {
         public PartyMatchType getMatchType() {
             return matchType;
         }
+
+        public int getPage() {
+            return page;
+        }
+
+        public int getTotalPages() {
+            return totalPages;
+        }
     }
 
     private final ApexPvPPlugin plugin;
@@ -86,17 +102,24 @@ public class PartyKitSelectGUI implements Listener {
     }
 
     public void open(@NotNull Player leader, @NotNull PartyMatchType matchType) {
+        open(leader, matchType, 0);
+    }
+
+    private void open(@NotNull Player leader, @NotNull PartyMatchType matchType, int requestedPage) {
         Party party = plugin.getPartyManager().getParty(leader);
         if (party == null || !party.isLeader(leader.getUniqueId())) {
             TextUtil.sendPrefixed(leader, "<red>Only the party leader can configure match settings.");
             return;
         }
 
-        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(plugin.getKitManager().getEnabledKits());
+        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page page = pages.get(pageIndex);
         int size = 54;
 
-        PartyKitSelectHolder holder = new PartyKitSelectHolder(matchType);
-        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse("<dark_gray>" + matchType.getDisplayName() + " » Select Kit"));
+        PartyKitSelectHolder holder = new PartyKitSelectHolder(matchType, pageIndex, pages.size());
+        String title = "<dark_gray>" + matchType.getDisplayName() + " » Select Kit » " + page.categoryTitle();
+        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse(title));
         holder.setInventory(inv);
 
         // Fill background
@@ -109,14 +132,12 @@ public class PartyKitSelectGUI implements Listener {
         for (int i = 0; i < size; i++) {
             inv.setItem(i, filler);
         }
-
-        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
 
         int slotIdx = 0;
-        for (Kit kit : allKits) {
-            if (slotIdx >= displaySlots.length) break;
-            int targetSlot = displaySlots[slotIdx++];
+        for (Kit kit : page.getKits()) {
+            if (slotIdx >= KitMenuLayout.DISPLAY_SLOTS.length) break;
+            int targetSlot = KitMenuLayout.DISPLAY_SLOTS[slotIdx++];
 
             ItemStack item = kit.getIcon().clone();
             ItemMeta meta = item.getItemMeta();
@@ -125,6 +146,7 @@ public class PartyKitSelectGUI implements Listener {
 
                 List<Component> lore = new ArrayList<>();
                 lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+                lore.add(TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"));
 
                 KitRules rules = kit.getRules();
                 String modeName = rules.sumoMode() ? "<gradient:#FF55FF:#FFAAFF>Sumo Mode</gradient>"
@@ -160,6 +182,27 @@ public class PartyKitSelectGUI implements Listener {
         if (!(event.getWhoClicked() instanceof Player leader)) {
             return;
         }
+
+        int slot = event.getRawSlot();
+        if (slot == KitMenuLayout.SLOT_PREV) {
+            if (holder.getPage() > 0) {
+                try {
+                    leader.playSound(leader.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                } catch (Throwable ignored) {}
+                open(leader, holder.getMatchType(), holder.getPage() - 1);
+            }
+            return;
+        }
+        if (slot == KitMenuLayout.SLOT_NEXT) {
+            if (holder.getPage() < holder.getTotalPages() - 1) {
+                try {
+                    leader.playSound(leader.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                } catch (Throwable ignored) {}
+                open(leader, holder.getMatchType(), holder.getPage() + 1);
+            }
+            return;
+        }
+        if (slot == KitMenuLayout.SLOT_INFO) return;
 
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || clicked.getType().isAir()) {

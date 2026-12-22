@@ -12,16 +12,18 @@ class KitGUIAdminEditorTest {
     @DisplayName("Page count grows dynamically with the kit roster")
     void testDynamicPageCount() {
         int pageSize = KitGUI.pageSize();
-        assertEquals(21, pageSize);
+        assertEquals(28, pageSize);
         assertEquals(1, KitGUI.totalPagesFor(0));
         assertEquals(1, KitGUI.totalPagesFor(1));
         assertEquals(1, KitGUI.totalPagesFor(pageSize));
         assertEquals(2, KitGUI.totalPagesFor(pageSize + 1));
         assertEquals(2, KitGUI.totalPagesFor(pageSize * 2));
         assertEquals(3, KitGUI.totalPagesFor(pageSize * 2 + 1));
-        // Full MCPvP roster (16 kits) fits on one page; extended Apex roster (25) uses two.
+        // Full roster (28 flat slots) fits on one page; anything larger grows dynamically.
         assertEquals(1, KitGUI.totalPagesFor(16));
-        assertEquals(2, KitGUI.totalPagesFor(25));
+        assertEquals(1, KitGUI.totalPagesFor(28));
+        assertEquals(2, KitGUI.totalPagesFor(29));
+        assertEquals(3, KitGUI.totalPagesFor(60));
     }
 
     @Test

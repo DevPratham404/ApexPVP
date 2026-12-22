@@ -46,7 +46,18 @@ public class FfaMenuGUI implements Listener {
     }
 
     public static final class FfaKitSelectHolder implements InventoryHolder {
+        private final int page;
+        private final int totalPages;
         private Inventory inventory;
+
+        public FfaKitSelectHolder() {
+            this(0, 1);
+        }
+
+        public FfaKitSelectHolder(int page, int totalPages) {
+            this.page = Math.max(0, page);
+            this.totalPages = Math.max(1, totalPages);
+        }
 
         @Override
         public @NotNull Inventory getInventory() {
@@ -55,6 +66,14 @@ public class FfaMenuGUI implements Listener {
 
         public void setInventory(Inventory inventory) {
             this.inventory = inventory;
+        }
+
+        public int getPage() {
+            return page;
+        }
+
+        public int getTotalPages() {
+            return totalPages;
         }
     }
 
@@ -171,27 +190,32 @@ public class FfaMenuGUI implements Listener {
     }
 
     public void openKitSelector(@NotNull Player player) {
+        openKitSelector(player, 0);
+    }
+
+    private void openKitSelector(@NotNull Player player, int requestedPage) {
         if (!ffaEnabled()) {
             TextUtil.sendPrefixed(player, "<red>FFA matchmaking is currently disabled on this server.");
             return;
         }
 
-        Collection<Kit> allKits = plugin.getKitManager().getEnabledKits();
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(plugin.getKitManager().getEnabledKits());
+        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page page = pages.get(pageIndex);
         int size = 54;
 
-        FfaKitSelectHolder holder = new FfaKitSelectHolder();
-        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse("<dark_gray>FFA » Select Kit"));
+        FfaKitSelectHolder holder = new FfaKitSelectHolder(pageIndex, pages.size());
+        String title = "<dark_gray>FFA » Select Kit » " + page.categoryTitle();
+        Inventory inv = Bukkit.createInventory(holder, size, TextUtil.parse(title));
         holder.setInventory(inv);
         fill(inv, size);
-
-        int[] displaySlots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-                28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
 
         int targetSize = queueSize();
         int slotIdx = 0;
-        for (Kit kit : allKits) {
-            if (slotIdx >= displaySlots.length) break;
-            int targetSlot = displaySlots[slotIdx++];
+        for (Kit kit : page.getKits()) {
+            if (slotIdx >= KitMenuLayout.DISPLAY_SLOTS.length) break;
+            int targetSlot = KitMenuLayout.DISPLAY_SLOTS[slotIdx++];
 
             ItemStack item = kit.getIcon().clone();
             ItemMeta meta = item.getItemMeta();
@@ -200,6 +224,7 @@ public class FfaMenuGUI implements Listener {
                 int waiting = plugin.getQueueManager().getFfaQueueCount(kit.getId());
                 List<Component> lore = new ArrayList<>();
                 lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+                lore.add(TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"));
                 lore.add(TextUtil.parse("<gray>Queue: <yellow>" + waiting + "/" + targetSize + " players</yellow>"));
                 lore.add(TextUtil.parse("<gray>Entry Fee: " + feeLabel(entryFee())));
                 lore.add(TextUtil.parse("<gray>Win Reward: <gold>" + String.format("%.2f",
@@ -216,11 +241,11 @@ public class FfaMenuGUI implements Listener {
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta backMeta = back.getItemMeta();
         if (backMeta != null) {
-            backMeta.displayName(TextUtil.parse("<yellow><bold>Back</bold></yellow>"));
+            backMeta.displayName(TextUtil.parse("<yellow><bold>Back to FFA Hub</bold></yellow>"));
             backMeta.lore(List.of(TextUtil.parse("<gray>Return to the FFA hub.</gray>")));
             back.setItemMeta(backMeta);
         }
-        inv.setItem(size - 5, back);
+        inv.setItem(45, back);
 
         player.openInventory(inv);
     }
@@ -325,18 +350,34 @@ public class FfaMenuGUI implements Listener {
                     open(player);
                 }
             }
-        } else if (event.getInventory().getHolder() instanceof FfaKitSelectHolder) {
+        } else if (event.getInventory().getHolder() instanceof FfaKitSelectHolder kitHolder) {
             event.setCancelled(true);
             if (!(event.getWhoClicked() instanceof Player player)) return;
 
-            ItemStack clicked = event.getCurrentItem();
-            if (clicked == null || clicked.getType().isAir()) return;
-
-            if (clicked.getType() == Material.ARROW) {
+            int slot = event.getRawSlot();
+            if (slot == 45) {
                 player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
                 open(player);
                 return;
             }
+            if (slot == KitMenuLayout.SLOT_PREV) {
+                if (kitHolder.getPage() > 0) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                    openKitSelector(player, kitHolder.getPage() - 1);
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_NEXT) {
+                if (kitHolder.getPage() < kitHolder.getTotalPages() - 1) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
+                    openKitSelector(player, kitHolder.getPage() + 1);
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_INFO) return;
+
+            ItemStack clicked = event.getCurrentItem();
+            if (clicked == null || clicked.getType().isAir()) return;
 
             ItemMeta meta = clicked.getItemMeta();
             if (meta == null) return;

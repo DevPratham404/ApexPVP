@@ -4,6 +4,7 @@ import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.arena.ArenaTemplate;
 import com.apexpvp.kit.Kit;
+import com.apexpvp.ui.gui.KitMenuLayout;
 import com.apexpvp.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -45,11 +46,20 @@ public class ArenaDetailEditorGUI implements Listener {
     public static final class ArenaDetailHolder implements InventoryHolder {
         private final String arenaId;
         private final Page page;
+        private final int modesPage;
+        private final int modesTotalPages;
         private Inventory inventory;
 
         public ArenaDetailHolder(@NotNull String arenaId, @NotNull Page page) {
+            this(arenaId, page, 0, 1);
+        }
+
+        public ArenaDetailHolder(@NotNull String arenaId, @NotNull Page page,
+                                 int modesPage, int modesTotalPages) {
             this.arenaId = arenaId;
             this.page = page;
+            this.modesPage = Math.max(0, modesPage);
+            this.modesTotalPages = Math.max(1, modesTotalPages);
         }
 
         public String getArenaId() {
@@ -58,6 +68,14 @@ public class ArenaDetailEditorGUI implements Listener {
 
         public Page getPage() {
             return page;
+        }
+
+        public int getModesPage() {
+            return modesPage;
+        }
+
+        public int getModesTotalPages() {
+            return modesTotalPages;
         }
 
         @Override
@@ -81,6 +99,10 @@ public class ArenaDetailEditorGUI implements Listener {
     }
 
     private void open(@NotNull Player player, @NotNull String arenaId, @NotNull Page page) {
+        open(player, arenaId, page, 0);
+    }
+
+    private void open(@NotNull Player player, @NotNull String arenaId, @NotNull Page page, int requestedModesPage) {
         if (!player.hasPermission("apexpvp.arena.admin")) {
             TextUtil.sendPrefixed(player, "<red>You lack permissions to configure arenas.");
             return;
@@ -94,7 +116,12 @@ public class ArenaDetailEditorGUI implements Listener {
 
         if (Bukkit.getServer() == null) return;
 
-        ArenaDetailHolder holder = new ArenaDetailHolder(arenaId, page);
+        List<KitMenuLayout.Page> modePages = KitMenuLayout.buildPages(sortedKits());
+        int modesPage = page == Page.MODES
+                ? KitMenuLayout.clampPage(requestedModesPage, modePages)
+                : 0;
+        int modesTotalPages = page == Page.MODES ? modePages.size() : 1;
+        ArenaDetailHolder holder = new ArenaDetailHolder(arenaId, page, modesPage, modesTotalPages);
         Inventory inv = switch (page) {
             case SETTINGS -> Bukkit.createInventory(holder, 27,
                     TextUtil.parse("<dark_gray>Match Settings » " + template.getDisplayName()));
@@ -121,7 +148,7 @@ public class ArenaDetailEditorGUI implements Listener {
                 return;
             }
             case MODES -> {
-                renderModesPage(player, template, inv);
+                renderModesPage(player, template, inv, holder.getModesPage());
                 return;
             }
             case MAIN -> { }
@@ -247,15 +274,8 @@ public class ArenaDetailEditorGUI implements Listener {
      */
     private static final String NONE_SENTINEL = "__none__";
 
-    /** Kit icons are laid out in four clean rows of seven inside the 54-slot page. */
-    private static final int[] KIT_SLOTS = {
-            10, 11, 12, 13, 14, 15, 16,
-            19, 20, 21, 22, 23, 24, 25,
-            28, 29, 30, 31, 32, 33, 34,
-            37, 38, 39, 40, 41, 42, 43
-    };
-
-    private void renderModesPage(@NotNull Player player, @NotNull ArenaTemplate template, @NotNull Inventory inv) {
+    private void renderModesPage(@NotNull Player player, @NotNull ArenaTemplate template,
+                                 @NotNull Inventory inv, int requestedPage) {
         ItemStack header = new ItemStack(Material.ENCHANTED_BOOK);
         ItemMeta hMeta = header.getItemMeta();
         if (hMeta != null) {
@@ -272,6 +292,11 @@ public class ArenaDetailEditorGUI implements Listener {
         inv.setItem(4, header);
 
         List<Kit> kits = sortedKits();
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(kits);
+        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page page = pages.get(pageIndex);
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
+
         if (kits.isEmpty()) {
             ItemStack empty = new ItemStack(Material.BARRIER);
             ItemMeta eMeta = empty.getItemMeta();
@@ -293,10 +318,11 @@ public class ArenaDetailEditorGUI implements Listener {
                 }
             }
 
-            for (int i = 0; i < kits.size() && i < KIT_SLOTS.length; i++) {
-                Kit kit = kits.get(i);
+            for (int i = 0; i < page.getKits().size()
+                    && i < KitMenuLayout.DISPLAY_SLOTS.length; i++) {
+                Kit kit = page.getKits().get(i);
                 boolean enabled = enabledIds.contains(kit.getId().toLowerCase(Locale.ROOT));
-                inv.setItem(KIT_SLOTS[i], kitToggleItem(kit, enabled));
+                inv.setItem(KitMenuLayout.DISPLAY_SLOTS[i], kitToggleItem(kit, enabled));
             }
         }
 
@@ -310,7 +336,7 @@ public class ArenaDetailEditorGUI implements Listener {
                     TextUtil.parse("<yellow>▶ Click to allow all</yellow>")));
             allowAll.setItemMeta(aMeta);
         }
-        inv.setItem(48, allowAll);
+        inv.setItem(45, allowAll);
 
         ItemStack back = new ItemStack(Material.ARROW);
         ItemMeta bMeta = back.getItemMeta();
@@ -318,7 +344,7 @@ public class ArenaDetailEditorGUI implements Listener {
             bMeta.displayName(TextUtil.parse("<yellow>« Back to Arena Editor</yellow>"));
             back.setItemMeta(bMeta);
         }
-        inv.setItem(49, back);
+        inv.setItem(53, back);
 
         player.openInventory(inv);
     }
@@ -353,33 +379,52 @@ public class ArenaDetailEditorGUI implements Listener {
     }
 
     private void handleModesClick(@NotNull Player player, @NotNull String arenaId,
-                                  @NotNull ArenaTemplate template, int slot) {
-        if (slot == 49) {
+                                  @NotNull ArenaTemplate template, int slot,
+                                  int modesPage, int modesTotalPages) {
+        if (slot == 53) {
             open(player, arenaId, Page.MAIN);
             return;
         }
-        if (slot == 48) {
+        if (slot == 45) {
             plugin.getArenaManager().setArenaAllowedModes(arenaId, List.of());
             playSuccessSound(player);
             TextUtil.sendPrefixed(player, "<green>All game modes are now allowed in <gold>"
                     + template.getDisplayName() + "</gold>.");
-            open(player, arenaId, Page.MODES);
+            open(player, arenaId, Page.MODES, modesPage);
+            return;
+        }
+        if (slot == KitMenuLayout.SLOT_PREV) {
+            if (modesPage > 0) {
+                open(player, arenaId, Page.MODES, modesPage - 1);
+            }
+            return;
+        }
+        if (slot == KitMenuLayout.SLOT_NEXT) {
+            if (modesPage < modesTotalPages - 1) {
+                open(player, arenaId, Page.MODES, modesPage + 1);
+            }
+            return;
+        }
+        if (slot == KitMenuLayout.SLOT_INFO) {
             return;
         }
 
         List<Kit> kits = sortedKits();
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(kits);
+        int pageIndex = KitMenuLayout.clampPage(modesPage, pages);
+        List<Kit> pageKits = pages.get(pageIndex).getKits();
         int index = -1;
-        for (int i = 0; i < KIT_SLOTS.length; i++) {
-            if (KIT_SLOTS[i] == slot) {
+        for (int i = 0; i < KitMenuLayout.DISPLAY_SLOTS.length; i++) {
+            if (KitMenuLayout.DISPLAY_SLOTS[i] == slot) {
                 index = i;
                 break;
             }
         }
-        if (index < 0 || index >= kits.size()) {
+        if (index < 0 || index >= pageKits.size()) {
             return;
         }
 
-        Kit clicked = kits.get(index);
+        Kit clicked = pageKits.get(index);
         String clickedId = clicked.getId().toLowerCase(Locale.ROOT);
 
         boolean allAllowed = template.getAllowedModes().isEmpty();
@@ -411,7 +456,7 @@ public class ArenaDetailEditorGUI implements Listener {
                     + template.getDisplayName() + "</gold>."
                 : "<yellow>Disabled <gold>" + clicked.getDisplayName() + "</gold> for <gold>"
                     + template.getDisplayName() + "</gold>.");
-        open(player, arenaId, Page.MODES);
+        open(player, arenaId, Page.MODES, modesPage);
     }
 
     private @NotNull List<Kit> sortedKits() {
@@ -681,7 +726,8 @@ public class ArenaDetailEditorGUI implements Listener {
             return;
         }
         if (holder.getPage() == Page.MODES) {
-            handleModesClick(player, arenaId, template, slot);
+            handleModesClick(player, arenaId, template, slot,
+                    holder.getModesPage(), holder.getModesTotalPages());
             return;
         }
 

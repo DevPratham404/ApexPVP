@@ -68,6 +68,26 @@ class DefaultKitsIntegrityTest {
     }
 
     @Test
+    @DisplayName("Boxing kit must contain only a sword and speed potions, never golden apples or food")
+    void testBoxingKitHasNoGoldenApples() {
+        InputStream stream = getClass().getClassLoader().getResourceAsStream("kits.yml");
+        assertNotNull(stream);
+        YamlConfiguration config = YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        ConfigurationSection boxing = config.getConfigurationSection("kits.boxing");
+        assertNotNull(boxing);
+
+        ConfigurationSection main = boxing.getConfigurationSection("main-items");
+        assertNotNull(main);
+        for (String slot : main.getKeys(false)) {
+            String raw = main.getString(slot);
+            assertNotNull(raw);
+            assertFalse(raw.contains("GOLDEN_APPLE"), "Boxing must not contain golden apples (slot " + slot + ")");
+            assertFalse(raw.contains("COOKED_BEEF"), "Boxing must not contain food (slot " + slot + ")");
+        }
+        assertEquals(3, main.getKeys(false).size(), "Boxing should only have sword + 2 speed potions");
+    }
+
+    @Test
     @DisplayName("Verify kits.yml does not contain duplicate alias kits or duplicate display names")
     void testNoDuplicateKits() {
         InputStream stream = getClass().getClassLoader().getResourceAsStream("kits.yml");
@@ -376,6 +396,10 @@ class DefaultKitsIntegrityTest {
             int count = main == null ? 0 : main.getKeys(false).size();
             if (id.equals("sumo")) {
                 assertEquals(0, count, "Sumo intentionally has no items");
+            } else if (id.equals("boxing")) {
+                assertEquals(3, count, "Boxing contains only a sword and two speed potions");
+                assertFalse(materials(kitsSec.getConfigurationSection(id)).stream()
+                        .anyMatch(m -> m == Material.GOLDEN_APPLE || m == Material.ENCHANTED_GOLDEN_APPLE));
             } else {
                 assertTrue(count >= 5, "Kit " + id + " should not be missing most of its contents (found " + count + " items)");
                 assertFalse(materials(kitsSec.getConfigurationSection(id)).stream().allMatch(m -> m == Material.AIR));
