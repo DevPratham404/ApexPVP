@@ -122,8 +122,8 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
             respond(sender, player, "<red>Usage: /apexbot test <kit> [tier]");
             return true;
         }
-        if (!plugin.isCitizensAvailable()) {
-            respond(sender, player, "<red>Practice Bot combat is unavailable (Citizens 2 API is required).");
+        if (!plugin.isVexBotAvailable()) {
+            respond(sender, player, "<red>Practice Bot combat is unavailable (VexBot is required).");
             return true;
         }
         if (plugin.getMatchManager().isInMatch(player)) {
@@ -166,13 +166,8 @@ public class ApexBotCommand implements CommandExecutor, TabCompleter {
         plugin.getMatchManager().registerMatch(match);
         match.start();
 
-        if (modelReady) {
-            respond(sender, player, "<green>Testing ONNX bot <gold>" + modelKey + "</gold> on kit <yellow>"
-                    + kit.getId() + "</yellow> at tier <gold>" + tier.id() + "</gold>.");
-        } else {
-            respond(sender, player, "<yellow>No ONNX model is loaded for kit <gold>" + kit.getId()
-                    + "</gold>; using the Java-only Kit-Aware Hybrid fallback at tier <gold>" + tier.id() + "</gold>.");
-        }
+        respond(sender, player, "<green>Testing VexBot practice bot on kit <yellow>"
+                + kit.getId() + "</yellow> at tier <gold>" + tier.id() + "</gold>.");
         return true;
     }
 

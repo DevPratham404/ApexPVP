@@ -4,6 +4,7 @@ import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.match.Match;
+import com.apexpvp.match.MatchState;
 import com.apexpvp.match.types.BotMatch;
 import com.apexpvp.match.types.TeamBotMatch;
 import com.apexpvp.practice.drills.DrillDefinition;
@@ -105,8 +106,8 @@ public class PracticeManager {
                                  @NotNull BotFightMode mode,
                                  @NotNull String kitId,
                                  @NotNull BotTierProfile tier) {
-        if (!plugin.isCitizensAvailable()) {
-            TextUtil.sendPrefixed(player, "<red>Practice Bot combat is currently unavailable (Citizens 2 API is required).");
+        if (!plugin.isVexBotAvailable()) {
+            TextUtil.sendPrefixed(player, "<red>Practice Bot combat is currently unavailable (VexBot is required).");
             return false;
         }
         if (isInDrill(player)) {
@@ -142,6 +143,9 @@ public class PracticeManager {
         }
         plugin.getMatchManager().registerMatch(match);
         match.start();
+        if (match.getState() != MatchState.COUNTDOWN) {
+            return false;
+        }
 
         TextUtil.sendPrefixed(player, "<green>" + mode.displayName() + " practice started with kit <gold>"
                 + kit.getId() + "</gold> against <gold>" + tier.id() + "</gold> bots! Use <yellow>/practice stop</yellow> to leave.");
@@ -167,8 +171,8 @@ public class PracticeManager {
             TextUtil.sendPrefixed(player, "<red>You must leave the matchmaking queue before starting practice.");
             return false;
         }
-        if (!plugin.isCitizensAvailable()) {
-            TextUtil.sendPrefixed(player, "<red>Practice drills are currently unavailable (Citizens 2 API is required).");
+        if (!plugin.isVexBotAvailable()) {
+            TextUtil.sendPrefixed(player, "<red>Practice drills are currently unavailable (VexBot is required).");
             return false;
         }
 

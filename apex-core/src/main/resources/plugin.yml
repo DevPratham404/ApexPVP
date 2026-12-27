@@ -9,6 +9,7 @@ description: Competitive PvP engine for Paper with duels, ranked ELO, parties, F
 depend:
   - Citizens
 softdepend:
+  - VexBot
   - Vault
   - PlaceholderAPI
   - FastAsyncWorldEdit

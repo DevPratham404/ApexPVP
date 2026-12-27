@@ -2,13 +2,12 @@ package com.apexpvp.practice.drills;
 
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
+import com.apexpvp.integration.vexbot.VexBotBridge;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.match.PlayerRestoreSnapshot;
 import com.apexpvp.practice.PracticeManager;
 import com.apexpvp.practice.gui.DrillProgressGui;
 import com.apexpvp.util.TextUtil;
-import net.citizensnpcs.api.CitizensAPI;
-import net.citizensnpcs.api.npc.NPC;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -52,6 +51,7 @@ public class DrillSession {
 
     private static final long PASS_FEEDBACK_MILLIS = 1_400L;
     private static final long FAIL_FEEDBACK_MILLIS = 1_000L;
+    private static final long BOT_SPAWN_TIMEOUT_MILLIS = 15_000L;
     /** Hotbar slot holding the right-click Drill Menu / drop-to-leave item. */
     public static final int CONTROL_SLOT = 8;
     public static final String CONTROL_KEY_NAME = "drill_control";
@@ -72,11 +72,12 @@ public class DrillSession {
     private final List<Boolean> repHistory = new ArrayList<>();
     private final List<Long> repTimes = new ArrayList<>();
 
-    private NPC bot;
+    @Nullable private String botName;
     private UUID botEntityUuid;
     private PlayerRestoreSnapshot snapshot;
     private DrillGrader grader;
     private BukkitTask task;
+    @Nullable private BukkitTask spawnTask;
 
     private boolean active;
     private boolean arenaAcquired;
@@ -136,23 +137,86 @@ public class DrillSession {
         this.snapshot = new PlayerRestoreSnapshot(player);
         this.sessionStart = System.currentTimeMillis();
 
-        if (!plugin.isCitizensAvailable()) {
-            finish("Practice bots are unavailable (Citizens required).", false);
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge == null || !bridge.isAvailable()) {
+            finish("Practice bots are unavailable (VexBot required).", false);
             return false;
         }
 
-        spawnBot();
-        if (bot == null || botEntityUuid == null) {
+        Location spawn = arena.getSpawnB();
+        if (spawn == null || spawn.getWorld() == null) {
+            finish("Failed to spawn the drill bot.", false);
+            return false;
+        }
+
+        // Drill bots run under VexBot manual control so the deterministic
+        // drill behaviours below own every movement and attack decision.
+        this.botName = bridge.spawnBot(spawn, "Drill", null, definition.kitId(), true);
+        if (this.botName == null) {
             finish("Failed to spawn the drill bot.", false);
             return false;
         }
 
         active = true;
+        this.spawnTask = Bukkit.getScheduler().runTaskTimer(plugin, this::pollBotReady, 1L, 2L);
+        return true;
+    }
+
+    private void pollBotReady() {
+        if (!active) {
+            cancelSpawnTask();
+            return;
+        }
+        Player online = Bukkit.getPlayer(playerUuid);
+        if (online == null || !online.isOnline()) {
+            finish("You disconnected.", false);
+            return;
+        }
+        if (botEntityUuid != null) {
+            cancelSpawnTask();
+            return;
+        }
+        if (System.currentTimeMillis() - sessionStart > BOT_SPAWN_TIMEOUT_MILLIS) {
+            finish("Failed to spawn the drill bot.", false);
+            return;
+        }
+        Player botPlayer = resolveBotPlayer();
+        if (botPlayer == null || !botPlayer.isOnline()) {
+            return;
+        }
+        cancelSpawnTask();
+        botPlayer.setGameMode(GameMode.SURVIVAL);
+        botEntityUuid = botPlayer.getUniqueId();
         manager.bindBot(botEntityUuid, this);
+        sessionStart = System.currentTimeMillis();
         beginRep();
         showStartBanner();
         this.task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
-        return true;
+    }
+
+    private void cancelSpawnTask() {
+        if (spawnTask != null) {
+            spawnTask.cancel();
+            spawnTask = null;
+        }
+    }
+
+    @Nullable
+    private Player resolveBotPlayer() {
+        if (botName != null) {
+            VexBotBridge bridge = plugin.getVexBotBridge();
+            Player resolved = bridge == null ? null : bridge.getBotPlayer(botName);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+        if (botEntityUuid != null) {
+            Entity entity = Bukkit.getEntity(botEntityUuid);
+            if (entity instanceof Player botPlayer) {
+                return botPlayer;
+            }
+        }
+        return null;
     }
 
     private void showStartBanner() {
@@ -257,19 +321,6 @@ public class DrillSession {
         return CONTROL_VALUE_MENU.equals(readControlTag(stack));
     }
 
-    private void spawnBot() {
-        bot = CitizensAPI.getNPCRegistry().createNPC(org.bukkit.entity.EntityType.PLAYER,
-                "DrillBot_" + definition.id());
-        bot.setProtected(false);
-        bot.spawn(arena.getSpawnB());
-        if (bot.getEntity() instanceof Player botPlayer) {
-            botEntityUuid = botPlayer.getUniqueId();
-            botPlayer.setGameMode(GameMode.SURVIVAL);
-            kit.apply(botPlayer, null);
-            equipBotForBehavior(botPlayer);
-        }
-    }
-
     private void equipBotForBehavior(Player botPlayer) {
         DrillBotBehavior behavior = definition.behavior();
         botShieldRaised = false;
@@ -320,11 +371,11 @@ public class DrillSession {
     }
 
     private void resetBot() {
-        if (bot == null || botEntityUuid == null) {
+        if (botName == null || botEntityUuid == null) {
             return;
         }
-        Entity entity = Bukkit.getEntity(botEntityUuid);
-        if (!(entity instanceof Player botPlayer)) {
+        Player botPlayer = resolveBotPlayer();
+        if (botPlayer == null) {
             return;
         }
         botPlayer.teleport(arena.getSpawnB());
@@ -401,6 +452,7 @@ public class DrillSession {
             task.cancel();
             task = null;
         }
+        cancelSpawnTask();
 
         if (botEntityUuid != null) {
             manager.unbindBot(botEntityUuid);
@@ -452,12 +504,15 @@ public class DrillSession {
     }
 
     private void destroyBot() {
-        if (bot != null) {
+        if (botName != null) {
             try {
-                bot.destroy();
+                VexBotBridge bridge = plugin.getVexBotBridge();
+                if (bridge != null) {
+                    bridge.despawnBot(botName);
+                }
             } catch (Throwable ignored) {
             }
-            bot = null;
+            botName = null;
         }
         botEntityUuid = null;
     }
@@ -521,11 +576,11 @@ public class DrillSession {
             return;
         }
 
-        if (bot == null || botEntityUuid == null) {
+        if (botName == null || botEntityUuid == null) {
             return;
         }
-        Entity botEntity = Bukkit.getEntity(botEntityUuid);
-        if (!(botEntity instanceof Player botPlayer) || !botPlayer.isValid()) {
+        Player botPlayer = resolveBotPlayer();
+        if (botPlayer == null || !botPlayer.isValid()) {
             return;
         }
         if (botPlayer.getHealth() <= 0.0) {
@@ -705,8 +760,8 @@ public class DrillSession {
         if (botEntityUuid == null) {
             return;
         }
-        Entity entity = Bukkit.getEntity(botEntityUuid);
-        if (entity instanceof Player botPlayer) {
+        Player botPlayer = resolveBotPlayer();
+        if (botPlayer != null) {
             botPlayer.getInventory().setItemInOffHand(new ItemStack(Material.AIR));
             botPlayer.updateInventory();
         }

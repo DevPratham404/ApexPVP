@@ -309,8 +309,8 @@ public class PracticeMenuGUI implements Listener {
     public boolean startSoloPractice(@NotNull Player player,
                                      @NotNull Kit kit,
                                      @NotNull BotDifficulty difficulty) {
-        if (!plugin.isCitizensAvailable()) {
-            TextUtil.sendPrefixed(player, "<red>Practice Bot combat is currently unavailable (Citizens 2 API is required).");
+        if (!plugin.isVexBotAvailable()) {
+            TextUtil.sendPrefixed(player, "<red>Practice Bot combat is currently unavailable (VexBot is required).");
             return false;
         }
         if (plugin.getMatchManager().isInMatch(player)) {

@@ -29,6 +29,7 @@ import com.apexpvp.duel.DuelManager;
 import com.apexpvp.economy.BettingManager;
 import com.apexpvp.economy.EscrowManager;
 import com.apexpvp.integration.papi.ApexExpansion;
+import com.apexpvp.integration.vexbot.VexBotBridge;
 import com.apexpvp.integration.proxy.VelocityReporter;
 import com.apexpvp.leaderboard.LeaderboardManager;
 import com.apexpvp.party.PartyManager;
@@ -125,6 +126,7 @@ public class ApexPvPPlugin extends JavaPlugin {
     private SpectatorManager spectatorManager;
     private DuelDataRecorder trainingRecorder;
     private OnnxBotModelManager botModelManager;
+    private VexBotBridge vexBotBridge;
 
     private boolean citizensAvailable;
     private boolean faweAvailable;
@@ -243,6 +245,7 @@ public class ApexPvPPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(spectateBetGUI, this);
 
         // 8c. Standalone /practice hub, bot fights, and drill engine
+        this.vexBotBridge = new VexBotBridge(this);
         this.practiceManager = new PracticeManager(this);
         getServer().getPluginManager().registerEvents(practiceManager.getGui(), this);
         getServer().getPluginManager().registerEvents(practiceManager.getProgressGui(), this);
@@ -266,7 +269,8 @@ public class ApexPvPPlugin extends JavaPlugin {
         getLogger().info(" Storage: " + databaseManager.getDatabaseType().getFriendlyName());
         getLogger().info(" Arenas: " + arenaManager.getTotalInstanceCount() + " instances across " + arenaManager.getAllTemplates().size() + " templates");
         getLogger().info(" Kits: " + kitManager.getAllKits().size() + " loaded kits");
-        getLogger().info(" Citizens: " + (citizensAvailable ? "ENABLED" : "MISSING (Required for Practice)"));
+        getLogger().info(" Citizens: " + (citizensAvailable ? "ENABLED" : "MISSING (legacy bots)"));
+        getLogger().info(" VexBot: " + (isVexBotAvailable() ? "ENABLED" : "MISSING (Required for Practice)"));
         getLogger().info(" Vault: " + (economy != null ? "HOOKED" : "DISABLED"));
         getLogger().info(" FAWE: " + (faweAvailable ? "HOOKED" : "DISABLED"));
         getLogger().info(" PlaceholderAPI: " + (placeholderApiAvailable ? "HOOKED" : "DISABLED"));
@@ -307,6 +311,9 @@ public class ApexPvPPlugin extends JavaPlugin {
         }
         if (matchManager != null) {
             matchManager.shutdown();
+        }
+        if (vexBotBridge != null) {
+            vexBotBridge.shutdown();
         }
         if (botModelManager != null) {
             botModelManager.shutdown();
@@ -354,10 +361,17 @@ public class ApexPvPPlugin extends JavaPlugin {
             }
         }
 
-        // Citizens 2 (Strict bot dependency)
+        // Citizens 2 (legacy practice/self-play bots)
         this.citizensAvailable = getServer().getPluginManager().isPluginEnabled("Citizens");
         if (!citizensAvailable) {
-            getLogger().warning("Citizens 2 is not detected! Practice Bot module will remain locked until Citizens is installed.");
+            getLogger().warning("Citizens 2 is not detected! Legacy practice/self-play bots will remain locked until Citizens is installed.");
+        }
+
+        // VexBot (practice bot fights and PvP skill drills)
+        if (isVexBotAvailable()) {
+            getLogger().info("VexBot integration enabled for practice bot fights and drills.");
+        } else {
+            getLogger().warning("VexBot is not detected! Practice bot fights and drills will remain locked until VexBot is installed.");
         }
 
         // FAWE
@@ -580,6 +594,15 @@ public class ApexPvPPlugin extends JavaPlugin {
 
     public boolean isCitizensAvailable() {
         return citizensAvailable;
+    }
+
+    @Nullable
+    public VexBotBridge getVexBotBridge() {
+        return vexBotBridge;
+    }
+
+    public boolean isVexBotAvailable() {
+        return vexBotBridge != null && vexBotBridge.isAvailable();
     }
 
     public boolean isFaweAvailable() {

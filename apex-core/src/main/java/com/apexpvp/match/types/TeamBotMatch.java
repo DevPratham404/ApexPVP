@@ -2,41 +2,66 @@ package com.apexpvp.match.types;
 
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
-import com.apexpvp.arena.ArenaState;
+import com.apexpvp.integration.vexbot.VexBotBridge;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.match.Match;
 import com.apexpvp.match.MatchParticipant;
+import com.apexpvp.match.MatchState;
 import com.apexpvp.practice.BotFightMode;
 import com.apexpvp.training.bot.BotTierProfile;
-import com.apexpvp.training.bot.OnnxBotController;
-import net.citizensnpcs.api.CitizensAPI;
-import net.citizensnpcs.api.npc.NPC;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Solo-player-with-optional-ally-bots versus enemy-bot practice match.
- * Every bot receives only opposing-team UUIDs, so it can never select a
- * teammate as a target. Normal Match team elimination logic ends the match.
+ * Solo-player-with-optional-ally-bots versus enemy-bot practice match backed
+ * by real VexBot fake players.
+ *
+ * <p>Bots are spawned in VexBot manual mode so they stay frozen during the
+ * countdown, then released to VexBot's SwordPvP AI when the match goes active.
+ * Apex creates two private VexBot teams: the ally team (player + ally bots)
+ * targets only enemy bots, and the enemy team targets only the player and
+ * ally bots, so a bot can never select a teammate as a target.</p>
  */
 public class TeamBotMatch extends Match {
 
+    private static final long SPAWN_TIMEOUT_MS = 15_000L;
+
     private final BotFightMode mode;
     private final BotTierProfile tierProfile;
+    private final String playerName;
 
-    private final List<NPC> bots = new ArrayList<>();
-    private final Map<NPC, Integer> botTeams = new LinkedHashMap<>();
-    private final List<OnnxBotController> controllers = new ArrayList<>();
+    private final List<BotEntry> bots = new ArrayList<>();
+    private final Map<UUID, String> botNamesByUuid = new ConcurrentHashMap<>();
+
+    @Nullable private String allyTeamName;
+    @Nullable private String enemyTeamName;
+    private long spawnRequestedAt;
+    @Nullable private BukkitTask spawnWaitTask;
+
+    private static final class BotEntry {
+        final String name;
+        final int teamIndex;
+        final Location spawn;
+        @Nullable UUID uuid;
+
+        BotEntry(String name, int teamIndex, Location spawn) {
+            this.name = name;
+            this.teamIndex = teamIndex;
+            this.spawn = spawn;
+        }
+    }
 
     public TeamBotMatch(@NotNull ApexPvPPlugin plugin,
                         @NotNull ArenaInstance arena,
@@ -47,43 +72,87 @@ public class TeamBotMatch extends Match {
         super(plugin, arena, kit);
         this.mode = mode;
         this.tierProfile = tierProfile;
+        this.playerName = player.getName();
         addParticipant(player, 0);
     }
 
     @Override
     public void start() {
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge == null || !bridge.isAvailable()) {
+            broadcast("<red>Practice bots are unavailable because VexBot is not installed.");
+            if (plugin.getMatchManager() != null) {
+                plugin.getMatchManager().unregisterMatch(getMatchId());
+            }
+            return;
+        }
+
         super.start();
-        if (arena.getState() != ArenaState.IN_USE) {
+        if (getState() != MatchState.COUNTDOWN) {
+            return; // Arena acquisition failed; Match.start() already aborted.
+        }
+
+        Location allyBase = arena.getTeamSpawn(0);
+        Location enemyBase = arena.getTeamSpawn(1);
+        if (enemyBase == null || enemyBase.getWorld() == null
+                || (mode.allyBots() > 0 && (allyBase == null || allyBase.getWorld() == null))) {
+            broadcast("<red>Practice bots are unavailable because the arena has no bot spawns.");
+            cleanup();
             return;
         }
-        if (!plugin.isCitizensAvailable()) {
-            broadcast("<red>Practice bots are unavailable because Citizens is not installed.");
+
+        spawnRequestedAt = System.currentTimeMillis();
+        List<String> allyNames = spawnTeam(bridge, 0, mode.allyBots(), "ApexAlly", allyBase);
+        List<String> enemyNames = spawnTeam(bridge, 1, mode.enemyBots(), "ApexEnemy", enemyBase);
+        if (allyNames == null || enemyNames == null) {
+            broadcast("<red>The practice bots could not be spawned. Please try again.");
+            cleanup();
             return;
         }
-        spawnTeam(0, mode.allyBots(), "AllyBot");
-        spawnTeam(1, mode.enemyBots(), "EnemyBot");
+
+        allyTeamName = VexBotBridge.nextTeamName("A");
+        enemyTeamName = VexBotBridge.nextTeamName("E");
+
+        List<String> enemyTargets = new ArrayList<>();
+        enemyTargets.add(playerName);
+        enemyTargets.addAll(allyNames);
+
+        boolean teamsReady = bridge.createFightTeam(allyTeamName, allyNames, List.of(playerName), enemyNames)
+                && bridge.createFightTeam(enemyTeamName, enemyNames, List.of(), enemyTargets);
+        if (!teamsReady) {
+            broadcast("<red>Practice bots could not be assigned to fight teams. Please try again.");
+            cleanup();
+            return;
+        }
+
+        pollBotSpawn();
+        if (!allAttached() && getState() == MatchState.COUNTDOWN) {
+            spawnWaitTask = Bukkit.getScheduler().runTaskTimer(plugin, this::pollBotSpawn, 2L, 2L);
+        }
     }
 
-    private void spawnTeam(int teamIndex, int count, String prefix) {
+    @Nullable
+    private List<String> spawnTeam(@NotNull VexBotBridge bridge,
+                                   int teamIndex,
+                                   int count,
+                                   @NotNull String prefix,
+                                   @Nullable Location base) {
+        List<String> names = new ArrayList<>();
         if (count <= 0) {
-            return;
+            return names;
         }
-        Location base = arena.getTeamSpawn(teamIndex);
         for (int i = 0; i < count; i++) {
             Location spawn = offsetSpawn(base, i, count);
-            NPC bot = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, prefix + "_" + tierProfile.id() + "_" + (i + 1));
-            bot.setProtected(false);
-            bot.spawn(spawn);
-            if (bot.getEntity() instanceof Player botPlayer) {
-                botPlayer.setGameMode(GameMode.SURVIVAL);
-                kit.apply(botPlayer, null);
-                addParticipant(botPlayer, teamIndex);
-                plugin.getMatchManager().registerParticipant(botPlayer.getUniqueId(), this);
-                plugin.getMatchManager().registerParticipant(bot.getUniqueId(), this);
+            String name = bridge.spawnBot(spawn, prefix, tierProfile, kit.getId(), false);
+            if (name == null) {
+                return null;
             }
-            bots.add(bot);
-            botTeams.put(bot, teamIndex);
+            // Freeze during the countdown; released to VexBot AI in enterActive().
+            bridge.setManualControl(name, true);
+            bots.add(new BotEntry(name, teamIndex, spawn));
+            names.add(name);
         }
+        return names;
     }
 
     private static Location offsetSpawn(Location base, int index, int count) {
@@ -98,28 +167,110 @@ public class TeamBotMatch extends Match {
         return loc;
     }
 
+    private boolean allAttached() {
+        for (BotEntry bot : bots) {
+            if (bot.uuid == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void pollBotSpawn() {
+        if (getState() == MatchState.CLEANUP || getState() == MatchState.ENDING) {
+            cancelSpawnWaitTask();
+            return;
+        }
+        tryAttachPendingBots();
+        if (allAttached()) {
+            cancelSpawnWaitTask();
+            return;
+        }
+        if (System.currentTimeMillis() - spawnRequestedAt > SPAWN_TIMEOUT_MS) {
+            cancelSpawnWaitTask();
+            broadcast("<red>The practice bots failed to join the arena in time.");
+            cleanup();
+        }
+    }
+
+    private void tryAttachPendingBots() {
+        if (getState() == MatchState.CLEANUP) {
+            return;
+        }
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge == null || !bridge.isAvailable()) {
+            return;
+        }
+        for (BotEntry entry : bots) {
+            if (entry.uuid != null) {
+                continue;
+            }
+            Player botPlayer = bridge.getBotPlayer(entry.name);
+            if (botPlayer == null || !botPlayer.isOnline()) {
+                continue;
+            }
+            botPlayer.setGameMode(GameMode.SURVIVAL);
+            botPlayer.teleport(entry.spawn);
+            kit.apply(botPlayer, null);
+            entry.uuid = botPlayer.getUniqueId();
+            botNamesByUuid.put(entry.uuid, entry.name);
+            addParticipant(botPlayer, entry.teamIndex);
+            if (plugin.getMatchManager() != null) {
+                plugin.getMatchManager().registerParticipant(entry.uuid, this);
+            }
+        }
+    }
+
     @Override
     protected void enterActive() {
+        if (getState() != MatchState.COUNTDOWN) {
+            return;
+        }
+        if (!allAttached()) {
+            tryAttachPendingBots();
+        }
+        if (!allAttached()) {
+            if (System.currentTimeMillis() - spawnRequestedAt > SPAWN_TIMEOUT_MS) {
+                broadcast("<red>The practice bots failed to join the arena in time.");
+                cleanup();
+                return;
+            }
+            // Wait for the asynchronous VexBot joins before starting the fight.
+            Bukkit.getScheduler().runTaskLater(plugin, this::enterActive, 2L);
+            return;
+        }
+
         super.enterActive();
-        List<MatchParticipant> participants = getParticipants();
-        for (NPC bot : bots) {
-            if (bot == null || !bot.isSpawned()) {
-                continue;
+
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge != null) {
+            for (BotEntry entry : bots) {
+                bridge.setManualControl(entry.name, false);
             }
-            int team = botTeams.getOrDefault(bot, 1);
-            List<UUID> targets = resolveTargetUuids(participants, team);
-            if (targets.isEmpty()) {
-                continue;
+        }
+    }
+
+    @Override
+    public synchronized void onPlayerDeath(@NotNull Player victim, @Nullable Player killer) {
+        String botName = botNamesByUuid.get(victim.getUniqueId());
+        boolean wasAliveBot = botName != null
+                && getParticipant(victim.getUniqueId()) != null
+                && getParticipant(victim.getUniqueId()).isAlive();
+        super.onPlayerDeath(victim, killer);
+        if (wasAliveBot) {
+            // Defeated bots are moved to spectator mode by Match.onPlayerDeath;
+            // take them off VexBot AI so they cannot keep fighting.
+            VexBotBridge bridge = plugin.getVexBotBridge();
+            if (bridge != null) {
+                bridge.clearAttackTarget(botName);
+                bridge.setManualControl(botName, true);
             }
-            OnnxBotController controller = new OnnxBotController(plugin, this, bot, targets, tierProfile);
-            controller.start();
-            controllers.add(controller);
         }
     }
 
     /**
-     * Pure target filter used by every bot controller: only participants on a
-     * different team are ever eligible targets.
+     * Pure target filter helper: only participants on a different team are
+     * ever eligible targets.
      */
     @NotNull
     public static List<UUID> resolveTargetUuids(@NotNull Collection<MatchParticipant> participants, int ownTeam) {
@@ -150,28 +301,45 @@ public class TeamBotMatch extends Match {
 
     @Override
     public void cleanup() {
-        super.cleanup();
+        cancelSpawnWaitTask();
 
-        for (OnnxBotController controller : controllers) {
-            try {
-                controller.stop();
-            } catch (Throwable ignored) {
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge != null) {
+            for (BotEntry entry : bots) {
+                bridge.clearAttackTarget(entry.name);
+                bridge.setManualControl(entry.name, true);
+            }
+            if (allyTeamName != null) {
+                bridge.removePlayerFromTeam(allyTeamName, playerName);
+                bridge.deleteTeam(allyTeamName);
+            }
+            if (enemyTeamName != null) {
+                bridge.removePlayerFromTeam(enemyTeamName, playerName);
+                bridge.deleteTeam(enemyTeamName);
             }
         }
-        controllers.clear();
 
-        for (NPC bot : bots) {
-            try {
-                if (bot.getEntity() != null) {
-                    plugin.getMatchManager().unregisterParticipant(bot.getEntity().getUniqueId());
-                }
-                plugin.getMatchManager().unregisterParticipant(bot.getUniqueId());
-                bot.destroy();
-            } catch (Throwable ignored) {
+        for (BotEntry entry : bots) {
+            if (entry.uuid != null && plugin.getMatchManager() != null) {
+                plugin.getMatchManager().unregisterParticipant(entry.uuid);
+            }
+            if (bridge != null) {
+                bridge.despawnBot(entry.name);
             }
         }
         bots.clear();
-        botTeams.clear();
+        botNamesByUuid.clear();
+        allyTeamName = null;
+        enemyTeamName = null;
+
+        super.cleanup();
+    }
+
+    private void cancelSpawnWaitTask() {
+        if (spawnWaitTask != null) {
+            spawnWaitTask.cancel();
+            spawnWaitTask = null;
+        }
     }
 
     @NotNull public BotFightMode getMode() { return mode; }

@@ -2,32 +2,43 @@ package com.apexpvp.match.types;
 
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
+import com.apexpvp.bot.BotDifficulty;
+import com.apexpvp.integration.vexbot.VexBotBridge;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.match.Match;
-import com.apexpvp.bot.BotDifficulty;
+import com.apexpvp.match.MatchState;
 import com.apexpvp.training.bot.BotTierProfile;
-import com.apexpvp.training.bot.OnnxBotController;
-import com.apexpvp.training.bot.OnnxBotModelManager;
-import net.citizensnpcs.api.CitizensAPI;
-import net.citizensnpcs.api.npc.NPC;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.entity.EntityType;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
 /**
- * Single-player PvE practice match fighting a Citizens 2 combat NPC.
+ * Single-player PvE practice match fighting a real VexBot fake player.
+ *
+ * <p>The bot is spawned in VexBot's manual-control mode so it stays frozen
+ * during the countdown. Once the match goes active it is released to
+ * VexBot's SwordPvP AI with the chosen tier's difficulty preset and a forced
+ * attack target on the human player.</p>
  */
 public class BotMatch extends Match {
 
+    private static final long SPAWN_TIMEOUT_MS = 15_000L;
+
     private final UUID playerUuid;
+    private final String playerName;
     private final String difficulty;
     private final BotTierProfile tierProfile;
-    private NPC practiceBot;
-    private OnnxBotController onnxBot;
+
+    @Nullable private String botName;
+    @Nullable private UUID botUuid;
+    private long spawnRequestedAt;
+    @Nullable private BukkitTask spawnWaitTask;
 
     public BotMatch(@NotNull ApexPvPPlugin plugin,
                     @NotNull ArenaInstance arena,
@@ -53,6 +64,7 @@ public class BotMatch extends Match {
                      @NotNull String difficulty) {
         super(plugin, arena, kit);
         this.playerUuid = player.getUniqueId();
+        this.playerName = player.getName();
         this.tierProfile = tierProfile;
         this.difficulty = difficulty.toUpperCase();
 
@@ -69,46 +81,134 @@ public class BotMatch extends Match {
 
     @Override
     public void start() {
-        super.start();
-
-        // Spawn Citizens Practice Bot on Team 1 (Spawn B)
-        if (plugin.isCitizensAvailable()) {
-            this.practiceBot = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, "Bot_" + difficulty);
-            practiceBot.setProtected(false); // Make bot vulnerable to player attacks!
-            practiceBot.spawn(arena.getSpawnB());
-
-            // Equip bot with Kit gear and register combat participant
-            if (practiceBot.getEntity() instanceof Player botPlayer) {
-                botPlayer.setGameMode(GameMode.SURVIVAL);
-                kit.apply(botPlayer, null);
-                addParticipant(botPlayer, 1);
-                plugin.getMatchManager().registerParticipant(botPlayer.getUniqueId(), this);
-                plugin.getMatchManager().registerParticipant(practiceBot.getUniqueId(), this);
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge == null || !bridge.isAvailable()) {
+            broadcast("<red>Practice bots are unavailable because VexBot is not installed.");
+            if (plugin.getMatchManager() != null) {
+                plugin.getMatchManager().unregisterMatch(getMatchId());
             }
+            return;
+        }
+
+        super.start();
+        if (getState() != MatchState.COUNTDOWN) {
+            return; // Arena acquisition failed; Match.start() already aborted.
+        }
+
+        Location spawn = arena.getSpawnB();
+        if (spawn == null || spawn.getWorld() == null) {
+            broadcast("<red>Practice bots are unavailable because the arena has no enemy spawn.");
+            cleanup();
+            return;
+        }
+
+        spawnRequestedAt = System.currentTimeMillis();
+        botName = bridge.spawnBot(spawn, "ApexBot", tierProfile, kit.getId(), false);
+        if (botName == null) {
+            broadcast("<red>The practice bot could not be spawned. Please try again.");
+            cleanup();
+            return;
+        }
+        // Hold the bot still during the countdown; released in enterActive().
+        bridge.setManualControl(botName, true);
+
+        pollBotSpawn();
+        if (botUuid == null && getState() == MatchState.COUNTDOWN) {
+            spawnWaitTask = Bukkit.getScheduler().runTaskTimer(plugin, this::pollBotSpawn, 2L, 2L);
+        }
+    }
+
+    private void pollBotSpawn() {
+        if (getState() == MatchState.CLEANUP || getState() == MatchState.ENDING) {
+            cancelSpawnWaitTask();
+            return;
+        }
+        if (botUuid != null) {
+            cancelSpawnWaitTask();
+            return;
+        }
+        tryAttachPendingBot();
+        if (botUuid != null) {
+            cancelSpawnWaitTask();
+            return;
+        }
+        if (System.currentTimeMillis() - spawnRequestedAt > SPAWN_TIMEOUT_MS) {
+            cancelSpawnWaitTask();
+            broadcast("<red>The practice bot failed to join the arena in time.");
+            cleanup();
+        }
+    }
+
+    private void tryAttachPendingBot() {
+        if (botUuid != null || botName == null || getState() == MatchState.CLEANUP) {
+            return;
+        }
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge == null || !bridge.isAvailable()) {
+            return;
+        }
+        Player botPlayer = bridge.getBotPlayer(botName);
+        if (botPlayer == null || !botPlayer.isOnline()) {
+            return;
+        }
+        botPlayer.setGameMode(GameMode.SURVIVAL);
+        Location spawn = arena.getSpawnB();
+        if (spawn != null) {
+            botPlayer.teleport(spawn);
+        }
+        kit.apply(botPlayer, null);
+        botUuid = botPlayer.getUniqueId();
+        addParticipant(botPlayer, 1);
+        if (plugin.getMatchManager() != null) {
+            plugin.getMatchManager().registerParticipant(botUuid, this);
         }
     }
 
     @Override
     protected void enterActive() {
+        if (getState() != MatchState.COUNTDOWN) {
+            return;
+        }
+        if (botUuid == null) {
+            tryAttachPendingBot();
+        }
+        if (botUuid == null) {
+            if (System.currentTimeMillis() - spawnRequestedAt > SPAWN_TIMEOUT_MS) {
+                broadcast("<red>The practice bot failed to join the arena in time.");
+                cleanup();
+                return;
+            }
+            // Wait for the asynchronous VexBot join before starting the fight.
+            Bukkit.getScheduler().runTaskLater(plugin, this::enterActive, 2L);
+            return;
+        }
+
         super.enterActive();
 
-        Player player = Bukkit.getPlayer(playerUuid);
-        if (player != null && practiceBot != null && practiceBot.isSpawned()) {
-            OnnxBotModelManager modelManager = plugin.getBotModelManager();
-            boolean modelReady = modelManager != null && modelManager.isRuntimeAvailable()
-                    && modelManager.hasModel(kit.getId());
-            String modelKey = modelReady
-                    ? modelManager.resolveModelKey(kit.getId(), tierProfile.id()) : null;
-            // Always use the hybrid controller: without a model the Java baseline
-            // and kit modules run with a neutral ONNX action (e.g. mesh-less spear).
-            this.onnxBot = new OnnxBotController(plugin, this, practiceBot, player, tierProfile);
-            this.onnxBot.start();
-            if (modelReady) {
-                plugin.getLogger().info("Practice bot using Behavior Cloning ONNX model "
-                        + modelKey + " + kit hybrid modules (tier " + tierProfile.id() + ")");
-            } else {
-                plugin.getLogger().info("Practice bot using Java-only Kit-Aware Hybrid fallback "
-                        + "(no ONNX model for kit '" + kit.getId() + "', tier " + tierProfile.id() + ")");
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge != null && botName != null) {
+            bridge.setManualControl(botName, false);
+            Player player = Bukkit.getPlayer(playerUuid);
+            if (player != null && player.isOnline()) {
+                bridge.setAttackTarget(botName, player.getName());
+            }
+        }
+    }
+
+    @Override
+    public synchronized void onPlayerDeath(@NotNull Player victim, @Nullable Player killer) {
+        boolean wasBot = botUuid != null && botUuid.equals(victim.getUniqueId())
+                && getParticipant(victim.getUniqueId()) != null
+                && getParticipant(victim.getUniqueId()).isAlive();
+        super.onPlayerDeath(victim, killer);
+        if (wasBot) {
+            // The match listener puts defeated participants into spectator mode
+            // rather than killing them; hand the bot back to manual control so
+            // its VexBot AI stops fighting for the remainder of the match.
+            VexBotBridge bridge = plugin.getVexBotBridge();
+            if (bridge != null && botName != null) {
+                bridge.clearAttackTarget(botName);
+                bridge.setManualControl(botName, true);
             }
         }
     }
@@ -124,21 +224,27 @@ public class BotMatch extends Match {
 
     @Override
     public void cleanup() {
-        super.cleanup();
+        cancelSpawnWaitTask();
 
-        if (onnxBot != null) {
-            onnxBot.stop();
-            onnxBot = null;
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (botUuid != null && plugin.getMatchManager() != null) {
+            plugin.getMatchManager().unregisterParticipant(botUuid);
         }
+        if (bridge != null && botName != null) {
+            bridge.clearAttackTarget(botName);
+            bridge.setManualControl(botName, true);
+            bridge.despawnBot(botName);
+        }
+        botName = null;
+        botUuid = null;
 
-        // Destroy practice bot NPC safely
-        if (practiceBot != null) {
-            if (practiceBot.getEntity() != null) {
-                plugin.getMatchManager().unregisterParticipant(practiceBot.getEntity().getUniqueId());
-            }
-            plugin.getMatchManager().unregisterParticipant(practiceBot.getUniqueId());
-            practiceBot.destroy();
-            practiceBot = null;
+        super.cleanup();
+    }
+
+    private void cancelSpawnWaitTask() {
+        if (spawnWaitTask != null) {
+            spawnWaitTask.cancel();
+            spawnWaitTask = null;
         }
     }
 
@@ -147,8 +253,14 @@ public class BotMatch extends Match {
         return difficulty;
     }
 
-    public NPC getPracticeBot() {
-        return practiceBot;
+    @Nullable
+    public String getBotName() {
+        return botName;
+    }
+
+    @Nullable
+    public UUID getBotUuid() {
+        return botUuid;
     }
 
     @NotNull
