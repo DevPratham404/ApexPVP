@@ -6,14 +6,16 @@ package com.apexpvp.practice.drills;
  * not a full duelist.
  */
 public enum DrillBotBehavior {
-    /** Holds a shield up and strafes side to side. */
+    /** Stands still with a genuinely raised shield until it is broken by an axe. */
     HOLD_SHIELD_STRAFE,
-    /** Strafes around the player without attacking. */
+    /** Stands still as a stable target and only faces the player. */
     PASSIVE_STRAFE,
     /** Runs directly away from the player. */
     RETREAT_RUNNER,
-    /** Runs away and periodically throws ender pearls. */
+    /** Stands still until it pearls sideways, then waits at the landing spot. */
     ESCAPE_PEARL_THROWER,
     /** Walks into range and swings an axe on a fixed cadence. */
-    AXE_PRESSURE
+    AXE_PRESSURE,
+    /** Walks toward the player (used for web/lava traps) without attacking. */
+    ADVANCE
 }

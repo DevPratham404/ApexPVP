@@ -78,7 +78,8 @@ class PracticeGuiTest {
         verify(manager).openKitSelect(player, BotFightMode.ONE_V_TWO);
 
         PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.ONE_V_TWO);
-        click(kits, 10, PracticeGui.MAIN_SIZE);
+        kits.kitSlots().put(10, "mace");
+        click(kits, 10, PracticeGui.KIT_SIZE);
         verify(manager).openTierSelect(player, BotFightMode.ONE_V_TWO, "mace");
 
         PracticeGui.TierSelectHolder tiers = new PracticeGui.TierSelectHolder(BotFightMode.ONE_V_TWO, "mace");
@@ -91,14 +92,19 @@ class PracticeGuiTest {
     }
 
     @Test
-    @DisplayName("Kit selection exposes only the five requested kits")
-    void testKitSelectionRoutingAllFive() {
+    @DisplayName("Kit selection routes every enabled kit from the shared MCPvP/PvPHQ roster")
+    void testKitSelectionRoutingSharedRoster() {
         PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.SOLO);
-        String[] expected = {"mace", "crystal", "spear", "smp", "sword"};
+        String[] expected = {"nodebuff", "crystal", "mace", "spear", "smp", "sword"};
         for (int i = 0; i < expected.length; i++) {
-            click(kits, 10 + i, PracticeGui.MAIN_SIZE);
+            int slot = com.apexpvp.ui.gui.KitMenuLayout.DISPLAY_SLOTS[i];
+            kits.kitSlots().put(slot, expected[i]);
+            click(kits, slot, PracticeGui.KIT_SIZE);
             verify(manager).openTierSelect(player, BotFightMode.SOLO, expected[i]);
         }
+        // Back button on the 54-slot kit browser returns to bot fight modes.
+        click(kits, PracticeGui.KIT_BACK_SLOT, PracticeGui.KIT_SIZE);
+        verify(manager).openBotFights(player);
     }
 
     @Test

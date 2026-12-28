@@ -58,7 +58,7 @@ public class DrillListener implements Listener {
         return plugin.getPracticeManager();
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
         PracticeManager manager = manager();
         if (manager == null) {
@@ -84,9 +84,13 @@ public class DrillListener implements Listener {
         } else if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player p) {
             attacker = p;
         }
-        if (attacker != null) {
+        if (attacker != null && attacker != victim) {
             DrillSession session = manager.getSession(attacker);
             if (session != null && session.knowsBot(victim.getUniqueId()) && !session.isAwaitingNextRep()) {
+                // Grade every landed hit, even when another plugin cancels the
+                // damage (a raised shield nullifies it, and teleport-protection
+                // plugins like EssentialsX cancel PvP damage to freshly
+                // teleported defenders). The drill is graded on player input.
                 handleBotHit(session, attacker);
                 return;
             }
@@ -121,10 +125,16 @@ public class DrillListener implements Listener {
         }
     }
 
+    private boolean isAxe(Player attacker) {
+        ItemStack main = attacker.getInventory().getItemInMainHand();
+        Material hand = main != null ? main.getType() : Material.AIR;
+        return hand.name().endsWith("_AXE") || hand == Material.WOODEN_AXE;
+    }
+
     private void handleBotHit(DrillSession session, Player attacker) {
         ItemStack main = attacker.getInventory().getItemInMainHand();
         Material hand = main != null ? main.getType() : Material.AIR;
-        boolean axe = hand.name().endsWith("_AXE") || hand == Material.WOODEN_AXE;
+        boolean axe = isAxe(attacker);
         boolean mace = hand == Material.MACE;
 
         if (axe && session.isBotShieldRaised()) {
@@ -137,6 +147,13 @@ public class DrillListener implements Listener {
             return;
         }
         session.accept(DrillSignal.PLAYER_HIT);
+    }
+
+    private boolean holdingTotem(Player player) {
+        ItemStack main = player.getInventory().getItemInMainHand();
+        ItemStack off = player.getInventory().getItemInOffHand();
+        return (main != null && main.getType() == Material.TOTEM_OF_UNDYING)
+                || (off != null && off.getType() == Material.TOTEM_OF_UNDYING);
     }
 
     private boolean isBlocking(Player player) {
@@ -167,9 +184,12 @@ public class DrillListener implements Listener {
                     return;
                 }
                 if (remaining <= 0.0) {
-                    event.setCancelled(true);
-                    player.setHealth(20.0);
-                    playerSession.failExternal("You died");
+                    // Let a real totem save work like it does in a MCPvP/PvPHQ match.
+                    if (!holdingTotem(player)) {
+                        event.setCancelled(true);
+                        player.setHealth(20.0);
+                        playerSession.failExternal("You died");
+                    }
                 }
                 return;
             }
@@ -373,9 +393,6 @@ public class DrillListener implements Listener {
             return;
         }
         Entity entity = event.getEntity();
-        if (!(entity instanceof Minecart) && !(entity instanceof TNTPrimed)) {
-            return;
-        }
         Location location = entity.getLocation();
         if (location.getWorld() == null) {
             return;
@@ -383,9 +400,13 @@ public class DrillListener implements Listener {
         // Locate the active drill whose arena contains this explosion.
         ArenaInstance arena = plugin.getArenaManager().findInstanceAt(location);
         DrillSession session = manager.getSessionInArena(arena);
-        if (session != null) {
-            // Keep the arena floor intact between reps; crystals/carts still damage entities.
-            event.blockList().clear();
+        if (session == null) {
+            return;
+        }
+        // Keep the arena floor intact between reps; crystals/anchors/carts still
+        // damage entities and the event listener still records the damage itself.
+        event.blockList().clear();
+        if (entity instanceof Minecart || entity instanceof TNTPrimed) {
             session.accept(DrillSignal.PLAYER_CART_DETONATED);
         }
     }
@@ -431,12 +452,18 @@ public class DrillListener implements Listener {
             return;
         }
         Entity hit = event.getHitEntity();
-        if (!(hit instanceof Minecart) || !(projectile.getShooter() instanceof Player shooter)) {
+        if (!(projectile.getShooter() instanceof Player shooter)) {
             return;
         }
         DrillSession session = manager.getSession(shooter);
-        if (session != null) {
+        if (session == null || hit == null) {
+            return;
+        }
+        if (hit instanceof Minecart) {
             session.accept(DrillSignal.PLAYER_CART_SHOT);
+        } else if (projectile instanceof WindCharge && session.knowsBot(hit.getUniqueId())) {
+            // Direct wind charge hits are counted here as well as from damage.
+            session.accept(DrillSignal.PLAYER_WIND_CHARGE_HIT);
         }
     }
 

@@ -103,6 +103,8 @@ public class DrillSession {
     private boolean crystalTouched;
     private boolean anchorCharged;
     private boolean cartPlaced;
+    private long lastWindHitAt;
+    private int pearlThrowCount;
 
     public DrillSession(@NotNull ApexPvPPlugin plugin,
                         @NotNull PracticeManager manager,
@@ -321,20 +323,6 @@ public class DrillSession {
         return CONTROL_VALUE_MENU.equals(readControlTag(stack));
     }
 
-    private void equipBotForBehavior(Player botPlayer) {
-        DrillBotBehavior behavior = definition.behavior();
-        botShieldRaised = false;
-        if (behavior == DrillBotBehavior.HOLD_SHIELD_STRAFE) {
-            botPlayer.getInventory().setItemInOffHand(new ItemStack(Material.SHIELD));
-            botShieldRaised = true;
-        } else if (behavior == DrillBotBehavior.AXE_PRESSURE) {
-            botPlayer.getInventory().setItemInMainHand(new ItemStack(Material.NETHERITE_AXE));
-        } else if (behavior == DrillBotBehavior.ESCAPE_PEARL_THROWER) {
-            botPlayer.getInventory().setItemInMainHand(new ItemStack(Material.ENDER_PEARL, 16));
-        }
-        botPlayer.updateInventory();
-    }
-
     private void beginRep() {
         if (!active) {
             return;
@@ -356,12 +344,17 @@ public class DrillSession {
             return;
         }
         online.setGameMode(GameMode.SURVIVAL);
-        kit.apply(online, null);
+        online.setAllowFlight(false);
+        online.setFlying(false);
+        online.setGravity(true);
+        DrillLoadout.applyPlayer(online, definition, kit);
         giveDrillControls(online);
+        online.teleport(playerStartLocation());
         online.setFireTicks(0);
-        online.setFallDistance(0.0f);
-        online.setVelocity(new Vector(0, 0, 0));
-        online.teleport(arena.getSpawnA());
+        online.setFallDistance(isFallingStart() ? 1.5f : 0.0f);
+        // A tiny upward nudge keeps a falling combo start in reach long enough
+        // for an axe -> mace swap without feeling floaty.
+        online.setVelocity(definition.id().equals("STUN_SLAM") ? new Vector(0, 0.10, 0) : new Vector(0, 0, 0));
 
         resetBot();
         resetRepContext();
@@ -382,11 +375,59 @@ public class DrillSession {
         botPlayer.setFireTicks(0);
         botPlayer.setFallDistance(0.0f);
         botPlayer.setVelocity(new Vector(0, 0, 0));
-        kit.apply(botPlayer, null);
-        equipBotForBehavior(botPlayer);
+        DrillLoadout.clearVitals(botPlayer);
+        DrillLoadout.applyBot(botPlayer, definition, kit);
         botPlayer.setHealth(botPlayer.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH) != null
                 ? botPlayer.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()
                 : 20.0);
+        botShieldRaised = definition.behavior() == DrillBotBehavior.HOLD_SHIELD_STRAFE;
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge != null) {
+            if (botShieldRaised) {
+                bridge.setUsingItem(botName, true);
+            } else {
+                bridge.stopUsingItem(botName);
+            }
+        }
+    }
+
+    private boolean isFallingStart() {
+        return definition.id().equals("STUN_SLAM");
+    }
+
+    /** Where the player starts each rep, relative to the bot's pad. */
+    private Location playerStartLocation() {
+        Location bot = arena.getSpawnB().clone();
+        Location reference = arena.getSpawnA();
+        Vector dir = reference != null
+                ? reference.toVector().subtract(bot.toVector()).setY(0.0)
+                : new Vector(0, 0, 1);
+        if (dir.lengthSquared() < 1.0e-6) {
+            dir = new Vector(0, 0, 1);
+        } else {
+            dir.normalize();
+        }
+        double distance;
+        double height;
+        switch (definition.id()) {
+            case "STUN_SLAM" -> { distance = 0.0; height = 3.0; }
+            case "ELYTRA_MACE" -> { distance = 5.0; height = 9.0; }
+            case "LUNGE_SWAP" -> { distance = 8.0; height = 0.0; }
+            case "PEARL_CATCH" -> { distance = 6.0; height = 0.0; }
+            case "PEARL_MACE" -> { distance = 5.0; height = 0.0; }
+            case "WIND_LAUNCH_SMASH", "WIND_BURST_CHAIN", "INSTA_CART", "CROSSBOW_CART" -> { distance = 4.0; height = 0.0; }
+            case "WEB_TRAP_LAVA" -> { distance = 4.5; height = 0.0; }
+            case "ANTI_STUN_DROP", "SAFE_PEARL_ESCAPE" -> { distance = 2.8; height = 0.0; }
+            case "HIT_SELECT_SPACING" -> { distance = 3.0; height = 0.0; }
+            case "HIT_CRYSTAL", "DTAP_CRYSTAL", "ANCHOR_COMBO", "PEARL_FLASH_COMBO" -> { distance = 3.5; height = 0.0; }
+            default -> { distance = 3.2; height = 0.0; }
+        }
+        Location start = bot.clone().add(dir.multiply(distance)).add(0.0, height, 0.0);
+        Vector look = bot.clone().add(0.0, 1.0, 0.0).toVector().subtract(start.toVector());
+        if (look.lengthSquared() > 1.0e-6) {
+            start.setDirection(look);
+        }
+        return start;
     }
 
     private void resetRepContext() {
@@ -397,12 +438,10 @@ public class DrillSession {
         anchorCharged = false;
         cartPlaced = false;
         nextAxeSwingAt = System.currentTimeMillis() + 1_500L;
-        nextPearlAt = System.currentTimeMillis() + 1_500L;
-        if (definition.behavior() != DrillBotBehavior.HOLD_SHIELD_STRAFE) {
-            botShieldRaised = false;
-        } else {
-            botShieldRaised = true;
-        }
+        nextPearlAt = System.currentTimeMillis() + 1_000L;
+        lastWindHitAt = 0L;
+        pearlThrowCount = 0;
+        botShieldRaised = definition.behavior() == DrillBotBehavior.HOLD_SHIELD_STRAFE;
     }
 
     public void stop() {
@@ -622,9 +661,9 @@ public class DrillSession {
             flat.normalize();
         }
         Vector perpendicular = new Vector(-flat.getZ(), 0.0, flat.getX());
-        double speedBoost = hardMode ? 1.45 : 1.0;
+        double speedBoost = hardMode ? 1.35 : 1.0;
 
-        // Face the player.
+        // Face the player (drill bots are under VexBot manual control).
         try {
             Location look = botLoc.clone();
             look.setDirection(toPlayer);
@@ -632,45 +671,37 @@ public class DrillSession {
         } catch (Throwable ignored) {
         }
 
-        Vector move;
+        Vector move = new Vector();
         switch (definition.behavior()) {
             case HOLD_SHIELD_STRAFE -> {
-                if (distance > 3.2) {
-                    move = flat.clone().multiply(0.16 * speedBoost);
-                } else {
-                    double sign = ((ticksInRep / 35) % 2 == 0) ? 1.0 : -1.0;
-                    move = perpendicular.clone().multiply(sign * 0.14 * speedBoost);
+                // Stand on the pad and genuinely block with the offhand shield
+                // until the player's axe breaks it.
+                VexBotBridge bridge = plugin.getVexBotBridge();
+                if (botShieldRaised && bridge != null && !botPlayer.isBlocking()) {
+                    bridge.setUsingItem(botName, true);
                 }
             }
             case PASSIVE_STRAFE -> {
-                double sign = ((ticksInRep / 40) % 2 == 0) ? 1.0 : -1.0;
-                move = perpendicular.clone().multiply(sign * 0.14 * speedBoost);
-                if (distance > 4.5) {
-                    move.add(flat.clone().multiply(0.12 * speedBoost));
-                } else if (distance < 2.2) {
-                    move.subtract(flat.clone().multiply(0.10 * speedBoost));
-                }
+                // Stable target: no movement, only facing.
             }
-            case RETREAT_RUNNER -> {
-                move = flat.clone().multiply(-0.22 * speedBoost);
-            }
+            case RETREAT_RUNNER -> move = flat.clone().multiply(-0.17 * speedBoost);
             case ESCAPE_PEARL_THROWER -> {
-                move = flat.clone().multiply(-0.18 * speedBoost);
+                // Stay put; the thrown pearl teleports the bot sideways to its
+                // landing spot, where the player must pearl-catch and hit it.
                 if (now >= nextPearlAt) {
                     nextPearlAt = now + (hardMode ? 1_600L : 2_600L);
-                    Vector away = flat.clone().multiply(-1.0).setY(0.18);
+                    double sign = (pearlThrowCount++ % 2 == 0) ? 1.0 : -1.0;
+                    Vector sideways = perpendicular.clone().multiply(sign * 0.34).setY(0.26);
                     try {
-                        botPlayer.launchProjectile(EnderPearl.class, away.multiply(0.9));
+                        botPlayer.launchProjectile(EnderPearl.class, sideways);
                     } catch (Throwable ignored) {
                     }
                     accept(DrillSignal.BOT_PEARL_THROWN);
                 }
             }
             case AXE_PRESSURE -> {
-                if (distance > 2.4) {
-                    move = flat.clone().multiply(0.19 * speedBoost);
-                } else {
-                    move = perpendicular.clone().multiply(0.05 * speedBoost);
+                if (distance > 2.5) {
+                    move = flat.clone().multiply(0.17 * speedBoost);
                 }
                 if (distance <= 3.6 && now >= nextAxeSwingAt) {
                     nextAxeSwingAt = now + (hardMode ? 750L : 1_250L);
@@ -681,20 +712,39 @@ public class DrillSession {
                     accept(DrillSignal.BOT_AXE_SWING);
                 }
             }
+            case ADVANCE -> {
+                if (distance > 2.0 && !isTrapped(botLoc)) {
+                    move = flat.clone().multiply(0.16 * speedBoost);
+                }
+            }
             default -> move = new Vector();
         }
 
         // Keep bots inside the arena bounds by steering back toward spawn if needed.
-        Location next = botLoc.clone().add(move);
-        if (!arena.getBounds().contains(next)) {
-            Location spawn = arena.getSpawnB();
-            Vector home = spawn.toVector().subtract(botLoc.toVector()).setY(0.0);
-            if (home.lengthSquared() > 0.01) {
-                move = home.normalize().multiply(0.2 * speedBoost);
+        if (move.lengthSquared() > 1.0e-6) {
+            Location next = botLoc.clone().add(move);
+            if (!arena.getBounds().contains(next)) {
+                Location spawn = arena.getSpawnB();
+                Vector home = spawn.toVector().subtract(botLoc.toVector()).setY(0.0);
+                if (home.lengthSquared() > 0.01) {
+                    move = home.normalize().multiply(0.18 * speedBoost);
+                } else {
+                    move = new Vector();
+                }
             }
         }
         Vector currentVelocity = botPlayer.getVelocity();
         botPlayer.setVelocity(new Vector(move.getX(), currentVelocity.getY(), move.getZ()));
+    }
+
+    private static boolean isTrapped(Location location) {
+        if (location.getWorld() == null) {
+            return false;
+        }
+        Material feet = location.getBlock().getType();
+        Material body = location.clone().add(0.0, 1.0, 0.0).getBlock().getType();
+        return feet == Material.COBWEB || body == Material.COBWEB
+                || feet == Material.LAVA || body == Material.LAVA;
     }
 
     private void updateActionbar(boolean force) {
@@ -729,6 +779,13 @@ public class DrillSession {
         if (!active || awaitingNextRep) {
             return;
         }
+        if (signal == DrillSignal.PLAYER_WIND_CHARGE_HIT) {
+            long now = System.currentTimeMillis();
+            if (now - lastWindHitAt < 150L) {
+                return;
+            }
+            lastWindHitAt = now;
+        }
         if (definition.id().equals("ANTI_STUN_DROP") && signal == DrillSignal.BOT_AXE_SWING) {
             if (isPlayerBlocking()) {
                 failRep("You blocked into the axe");
@@ -759,6 +816,10 @@ public class DrillSession {
         botShieldRaised = false;
         if (botEntityUuid == null) {
             return;
+        }
+        VexBotBridge bridge = plugin.getVexBotBridge();
+        if (bridge != null) {
+            bridge.stopUsingItem(botName);
         }
         Player botPlayer = resolveBotPlayer();
         if (botPlayer != null) {

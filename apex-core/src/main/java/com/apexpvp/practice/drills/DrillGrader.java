@@ -61,7 +61,8 @@ public final class DrillGrader {
         }
 
         DrillSignal expected = sequence.get(index);
-        if (signal == expected) {
+        DrillSignal effective = normalize(expected, signal);
+        if (effective == expected) {
             index++;
             if (index >= sequence.size()) {
                 return new Result(Status.COMPLETED, null, signal);
@@ -72,12 +73,28 @@ public final class DrillGrader {
         // Only a signal that belongs to a *future* step is truly out of order.
         // Repeating an already-consumed action is harmless and ignored.
         for (int i = index + 1; i < sequence.size(); i++) {
-            if (sequence.get(i) == signal) {
+            if (sequence.get(i) == signal || sequence.get(i) == effective) {
                 failed = true;
                 return new Result(Status.FAILED, expected, signal);
             }
         }
         return new Result(Status.IGNORED, expected, signal);
+    }
+
+
+    /**
+     * A falling mace smash is also a valid mace hit; any mace strike counts as
+     * a generic melee hit when the drill only asks for "hit".
+     */
+    private static DrillSignal normalize(DrillSignal expected, DrillSignal received) {
+        if (expected == DrillSignal.PLAYER_MACE_HIT && received == DrillSignal.PLAYER_MACE_SMASH) {
+            return DrillSignal.PLAYER_MACE_HIT;
+        }
+        if (expected == DrillSignal.PLAYER_HIT
+                && (received == DrillSignal.PLAYER_MACE_HIT || received == DrillSignal.PLAYER_MACE_SMASH)) {
+            return DrillSignal.PLAYER_HIT;
+        }
+        return received;
     }
 
     @Nullable

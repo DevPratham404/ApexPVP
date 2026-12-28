@@ -28,7 +28,7 @@ public final class DrillRegistry {
         List<DrillDefinition> all = new ArrayList<>();
 
         // ── Mace ──────────────────────────────────────────────────────────
-        all.add(def("STUN_SLAM", "Stun Slam", "Break a raised shield with an axe, then land a falling mace smash.",
+        all.add(def("STUN_SLAM", "Stun Slam", "You start falling with an axe and mace. Break the bot's raised shield with the axe, then land a falling mace smash.",
                 DrillCategory.MACE, "mace", Material.MACE, DrillBotBehavior.HOLD_SHIELD_STRAFE,
                 List.of(PLAYER_AXE_HIT_SHIELD, PLAYER_MACE_SMASH), 5, 8_000L));
         all.add(def("WIND_LAUNCH_SMASH", "Wind Launch Smash", "Launch the bot with a wind charge, then land a falling mace smash.",
@@ -37,7 +37,7 @@ public final class DrillRegistry {
         all.add(def("WIND_BURST_CHAIN", "Wind Burst Chain", "Land two wind charge hits, then finish with a falling mace smash.",
                 DrillCategory.MACE, "mace", Material.WIND_CHARGE, DrillBotBehavior.PASSIVE_STRAFE,
                 List.of(PLAYER_WIND_CHARGE_HIT, PLAYER_WIND_CHARGE_HIT, PLAYER_MACE_SMASH), 5, 10_000L));
-        all.add(def("ELYTRA_MACE", "Elytra Mace", "Take off with your elytra and land a mace hit while gliding.",
+        all.add(def("ELYTRA_MACE", "Elytra Mace", "You start airborne with an elytra and mace. Take off and land a mace hit while gliding.",
                 DrillCategory.MACE, "elytra-mace", Material.ELYTRA, DrillBotBehavior.PASSIVE_STRAFE,
                 List.of(PLAYER_ELYTRA_GLIDE, PLAYER_MACE_HIT), 5, 10_000L));
         all.add(def("PEARL_MACE", "Pearl Mace", "Throw an ender pearl, then land a mace hit after teleporting in.",
@@ -59,7 +59,7 @@ public final class DrillRegistry {
                 List.of(PLAYER_PEARL_THROWN, PLAYER_CRYSTAL_PLACED, PLAYER_CRYSTAL_HIT, PLAYER_HIT), 5, 12_000L));
 
         // ── Cart & Spear ──────────────────────────────────────────────────
-        all.add(def("LUNGE_SWAP", "Lunge Swap", "Use a spear lunge to close the gap, then swap to a mace and land a hit.",
+        all.add(def("LUNGE_SWAP", "Lunge Swap", "Lunge with the spear to close the gap, then swap to the mace and land a hit.",
                 DrillCategory.CART_SPEAR, "spear-mace", Material.NETHERITE_SPEAR, DrillBotBehavior.RETREAT_RUNNER,
                 List.of(PLAYER_RIPTIDE, PLAYER_MACE_HIT), 5, 10_000L));
         all.add(def("INSTA_CART", "Insta Cart", "Place a TNT minecart and detonate it immediately on the runner.",
@@ -81,11 +81,11 @@ public final class DrillRegistry {
                 List.of(PLAYER_HIT, PLAYER_SPACED_OUT, PLAYER_HIT), 5, 10_000L));
 
         // ── Movement & Utility ────────────────────────────────────────────
-        all.add(def("PEARL_CATCH", "Pearl Catch", "Counter-pearl after the bot throws, then land a hit.",
+        all.add(def("PEARL_CATCH", "Pearl Catch", "The bot pearls away. Catch up with your pearl and wind charge, then land a hit.",
                 DrillCategory.MOVEMENT_UTILITY, "mace", Material.ENDER_PEARL, DrillBotBehavior.ESCAPE_PEARL_THROWER,
                 List.of(BOT_PEARL_THROWN, PLAYER_PEARL_THROWN, PLAYER_HIT), 5, 10_000L));
-        all.add(def("WEB_TRAP_LAVA", "Web Trap Lava", "Trap the bot in a cobweb, pour lava, and burn it.",
-                DrillCategory.MOVEMENT_UTILITY, "smp", Material.COBWEB, DrillBotBehavior.PASSIVE_STRAFE,
+        all.add(def("WEB_TRAP_LAVA", "Web Trap Lava", "Trap the advancing bot in a cobweb, pour lava, and burn it.",
+                DrillCategory.MOVEMENT_UTILITY, "smp", Material.COBWEB, DrillBotBehavior.ADVANCE,
                 List.of(PLAYER_WEB_PLACED, PLAYER_LAVA_PLACED, BOT_FIRE_DAMAGE), 5, 12_000L));
         all.add(def("SAFE_PEARL_ESCAPE", "Safe Pearl Escape", "Escape the axe pressure with an ender pearl and land safely at distance.",
                 DrillCategory.MOVEMENT_UTILITY, "mace", Material.ENDER_PEARL, DrillBotBehavior.AXE_PRESSURE,

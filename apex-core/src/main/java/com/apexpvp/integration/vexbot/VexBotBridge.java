@@ -85,6 +85,12 @@ public final class VexBotBridge {
     // vexbot.command.ControlCli
     private Field controlManualField;
 
+    // NMS ServerPlayer item/combat helpers used by manual drill bots.
+    private Method botStartUsingItemMethod;
+    private Method botStopUsingItemMethod;
+    private Object mainHandConstant;
+    private Object offHandConstant;
+
     // vexbot.SettingsPersistence
     private Method saveSettingsMethod;
 
@@ -185,6 +191,27 @@ public final class VexBotBridge {
 
         this.controlManualField = controlCli.getDeclaredField("MANUAL");
         this.controlManualField.setAccessible(true);
+
+        Class<?> serverPlayerClass = resolveTrackedBotMethod.getReturnType();
+        for (Method candidate : serverPlayerClass.getMethods()) {
+            if (candidate.getName().equals("startUsingItem") && candidate.getParameterCount() == 1
+                    && candidate.getParameterTypes()[0].isEnum()) {
+                this.botStartUsingItemMethod = candidate;
+                for (Object constant : candidate.getParameterTypes()[0].getEnumConstants()) {
+                    String name = ((Enum<?>) constant).name();
+                    if (name.equals("MAIN_HAND")) {
+                        this.mainHandConstant = constant;
+                    } else if (name.equals("OFF_HAND")) {
+                        this.offHandConstant = constant;
+                    }
+                }
+            } else if (candidate.getName().equals("stopUsingItem") && candidate.getParameterCount() == 0) {
+                this.botStopUsingItemMethod = candidate;
+            }
+        }
+        if (this.botStartUsingItemMethod == null || this.mainHandConstant == null || this.offHandConstant == null) {
+            throw new NoSuchMethodException("ServerPlayer.startUsingItem(InteractionHand)");
+        }
 
         this.saveSettingsMethod = settingsPersistence.getMethod("save", nmsServer);
     }
@@ -387,6 +414,43 @@ public final class VexBotBridge {
             removePlayerFromTeamMethod.invoke(null, teamName, playerName);
         } catch (Throwable t) {
             warn("remove player from VexBot team", t);
+        }
+    }
+
+    /**
+     * Makes a manual drill bot actually use its offhand (for example raise a
+     * shield) through the NMS use-item state so blocking is real on the server.
+     *
+     * @return true when the bot was resolved and the call succeeded
+     */
+    public boolean setUsingItem(@Nullable String botName, boolean offHand) {
+        if (!isAvailable() || botName == null || botName.isBlank()) {
+            return false;
+        }
+        try {
+            Object serverPlayer = resolveTrackedBotMethod.invoke(null, getMinecraftServer(), botName);
+            if (serverPlayer == null) {
+                return false;
+            }
+            botStartUsingItemMethod.invoke(serverPlayer, offHand ? offHandConstant : mainHandConstant);
+            return true;
+        } catch (Throwable t) {
+            warn("start using item for VexBot bot", t);
+            return false;
+        }
+    }
+
+    /** Stops a manual drill bot from using/blocking with its held item. */
+    public void stopUsingItem(@Nullable String botName) {
+        if (!isAvailable() || botName == null || botName.isBlank() || botStopUsingItemMethod == null) {
+            return;
+        }
+        try {
+            Object serverPlayer = resolveTrackedBotMethod.invoke(null, getMinecraftServer(), botName);
+            if (serverPlayer != null) {
+                botStopUsingItemMethod.invoke(serverPlayer);
+            }
+        } catch (Throwable ignored) {
         }
     }
 

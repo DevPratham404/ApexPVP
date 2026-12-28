@@ -94,6 +94,30 @@ class DrillGraderTest {
     }
 
     @Test
+    @DisplayName("A falling mace smash satisfies a generic mace hit step")
+    void testFallingSmashCountsAsMaceHit() {
+        DrillGrader pearlMace = new DrillGrader(DrillRegistry.byId("PEARL_MACE"));
+        assertEquals(DrillGrader.Status.ADVANCED, pearlMace.record(DrillSignal.PLAYER_PEARL_THROWN).status());
+        assertEquals(DrillGrader.Status.COMPLETED, pearlMace.record(DrillSignal.PLAYER_MACE_SMASH).status());
+
+        // A non-falling mace hit still must not satisfy a drill that requires a smash.
+        DrillGrader stunSlam = new DrillGrader(DrillRegistry.byId("STUN_SLAM"));
+        assertEquals(DrillGrader.Status.ADVANCED, stunSlam.record(DrillSignal.PLAYER_AXE_HIT_SHIELD).status());
+        assertEquals(DrillGrader.Status.IGNORED, stunSlam.record(DrillSignal.PLAYER_MACE_HIT).status());
+        assertFalse(stunSlam.isComplete());
+    }
+
+    @Test
+    @DisplayName("Any mace strike satisfies a generic melee hit step")
+    void testMaceSatisfiesGenericHit() {
+        DrillGrader anchor = new DrillGrader(DrillRegistry.byId("ANCHOR_COMBO"));
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_PLACED).status());
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_CHARGED).status());
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_DETONATED).status());
+        assertEquals(DrillGrader.Status.COMPLETED, anchor.record(DrillSignal.PLAYER_MACE_SMASH).status());
+    }
+
+    @Test
     @DisplayName("Grader reset clears progress and failure state")
     void testReset() {
         DrillGrader grader = new DrillGrader(List.of(DrillSignal.PLAYER_HIT, DrillSignal.PLAYER_MACE_SMASH));

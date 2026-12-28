@@ -8,6 +8,7 @@ import com.apexpvp.practice.drills.DrillCategory;
 import com.apexpvp.practice.drills.DrillDefinition;
 import com.apexpvp.practice.drills.DrillRegistry;
 import com.apexpvp.training.bot.BotTierProfile;
+import com.apexpvp.ui.gui.KitMenuLayout;
 import com.apexpvp.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -37,7 +38,6 @@ import java.util.Objects;
  */
 public class PracticeGui implements Listener {
 
-    private static final List<String> BOT_FIGHT_KITS = List.of("mace", "crystal", "spear", "smp", "sword");
     private static final BotTierProfile[] TIERS = {
             BotTierProfile.LT5, BotTierProfile.LT4, BotTierProfile.LT3,
             BotTierProfile.LT2, BotTierProfile.LT1, BotTierProfile.HT1
@@ -47,7 +47,9 @@ public class PracticeGui implements Listener {
     public static final int MAIN_BOT_FIGHTS_SLOT = 11;
     public static final int MAIN_DRILLS_SLOT = 15;
     public static final int BACK_SLOT = 22;
+    public static final int KIT_BACK_SLOT = 45;
     public static final int TIER_BACK_SLOT = 22;
+    public static final int KIT_SIZE = 54;
     public static final int DRILL_SIZE = 54;
     public static final int DRILL_BACK_SLOT = 45;
     public static final int DRILL_HARD_SLOT = 49;
@@ -68,11 +70,22 @@ public class PracticeGui implements Listener {
 
     public static final class KitSelectHolder implements InventoryHolder {
         private final BotFightMode mode;
+        private final int page;
+        private final int totalPages;
+        private final Map<Integer, String> kitSlots = new HashMap<>();
         private Inventory inventory;
-        public KitSelectHolder(@NotNull BotFightMode mode) { this.mode = mode; }
+        public KitSelectHolder(@NotNull BotFightMode mode) { this(mode, 0, 1); }
+        public KitSelectHolder(@NotNull BotFightMode mode, int page, int totalPages) {
+            this.mode = mode;
+            this.page = page;
+            this.totalPages = Math.max(1, totalPages);
+        }
         @Override public @NotNull Inventory getInventory() { return inventory; }
         void setInventory(Inventory inventory) { this.inventory = inventory; }
         @NotNull public BotFightMode mode() { return mode; }
+        public int page() { return page; }
+        public int totalPages() { return totalPages; }
+        @NotNull public Map<Integer, String> kitSlots() { return kitSlots; }
     }
 
     public static final class TierSelectHolder implements InventoryHolder {
@@ -140,7 +153,7 @@ public class PracticeGui implements Listener {
                         "<gray>or team modes with your chosen kit.</gray>",
                         "",
                         "<gray>Modes: <yellow>Solo 1v1</yellow> <dark_gray>•</dark_gray> <yellow>1v2</yellow> <dark_gray>•</dark_gray> <yellow>2v2</yellow> <dark_gray>•</dark_gray> <yellow>3v3</yellow>",
-                        "<gray>Kits: <gold>mace, crystal, spear, smp, sword</gold>",
+                        "<gray>Kits: <gold>all MCPvP + PvPHQ kits</gold> <gray>(same roster as Ranked & Duels)</gray>",
                         "",
                         "<green><bold>CLICK</bold></green> <yellow>» Choose Bot Fight</yellow>"
                 )));
@@ -188,29 +201,47 @@ public class PracticeGui implements Listener {
     }
 
     public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode) {
-        KitSelectHolder holder = new KitSelectHolder(mode);
-        Inventory inv = Bukkit.createInventory(holder, MAIN_SIZE, TextUtil.parse("<dark_gray>Bot Fights » " + mode.displayName() + " » Kit"));
-        holder.setInventory(inv);
-        fill(inv, MAIN_SIZE);
-        inv.setItem(4, item(Material.NETHER_STAR, "<gold><bold>Select Kit</bold></gold>", List.of(
-                "<gray>Mode: <yellow>" + mode.displayName() + "</yellow>",
-                "<gray>Pick the loadout for you and the bots.</gray>"
-        )));
+        openKitSelect(player, mode, 0);
+    }
 
-        for (int i = 0; i < BOT_FIGHT_KITS.size(); i++) {
-            String kitId = BOT_FIGHT_KITS.get(i);
-            Kit kit = plugin.getKitManager() != null ? plugin.getKitManager().getKit(kitId) : null;
-            Material icon = kit != null ? kit.getIcon().getType() : fallbackKitIcon(kitId);
-            String name = kit != null ? kit.getDisplayName() : "<gold>" + kitId + "</gold>";
-            boolean enabled = kit != null && kit.isEnabled();
-            List<String> lore = new ArrayList<>();
-            lore.add("<gray>Kit: <gold>" + kitId + "</gold>");
-            lore.add(enabled ? "<green>Enabled</green>" : "<red>Unavailable</red>");
-            lore.add("");
-            lore.add("<green><bold>CLICK</bold></green> <yellow>» Select bot tier</yellow>");
-            inv.setItem(10 + i, item(icon, name, lore));
+    public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode, int requestedPage) {
+        List<Kit> enabled = plugin.getKitManager() != null
+                ? List.copyOf(plugin.getKitManager().getEnabledKits())
+                : List.of();
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(enabled);
+        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        KitMenuLayout.Page page = pages.get(pageIndex);
+
+        KitSelectHolder holder = new KitSelectHolder(mode, pageIndex, pages.size());
+        Inventory inv = Bukkit.createInventory(holder, KIT_SIZE,
+                TextUtil.parse("<dark_gray>Bot Fights » " + mode.displayName() + " » " + page.categoryTitle()));
+        holder.setInventory(inv);
+        fill(inv, KIT_SIZE);
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
+
+        int slotIdx = 0;
+        for (Kit kit : page.getKits()) {
+            if (slotIdx >= KitMenuLayout.DISPLAY_SLOTS.length) {
+                break;
+            }
+            int slot = KitMenuLayout.DISPLAY_SLOTS[slotIdx++];
+            holder.kitSlots().put(slot, kit.getId());
+            ItemStack icon = kit.getIcon().clone();
+            ItemMeta meta = icon.getItemMeta();
+            if (meta != null) {
+                meta.displayName(TextUtil.parse(kit.getDisplayName()));
+                meta.lore(List.of(
+                        TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"),
+                        TextUtil.parse("<gray>Kit: <yellow>" + kit.getId() + "</yellow>"),
+                        TextUtil.parse("<gray>Same loadout used by Ranked & Duels.</gray>"),
+                        TextUtil.parse(""),
+                        TextUtil.parse("<green><bold>CLICK</bold></green> <yellow>» Select bot tier</yellow>")
+                ));
+                icon.setItemMeta(meta);
+            }
+            inv.setItem(slot, icon);
         }
-        inv.setItem(BACK_SLOT, backItem("Return to bot fight modes."));
+        inv.setItem(KIT_BACK_SLOT, backItem("Return to bot fight modes."));
         player.openInventory(inv);
     }
 
@@ -354,13 +385,28 @@ public class PracticeGui implements Listener {
         }
 
         if (holder instanceof KitSelectHolder kitHolder) {
-            if (slot == BACK_SLOT) {
+            if (slot == KIT_BACK_SLOT) {
                 manager.openBotFights(player);
                 return;
             }
-            int index = slot - 10;
-            if (index >= 0 && index < BOT_FIGHT_KITS.size()) {
-                manager.openTierSelect(player, kitHolder.mode(), BOT_FIGHT_KITS.get(index));
+            if (slot == KitMenuLayout.SLOT_PREV) {
+                if (kitHolder.page() > 0) {
+                    openKitSelect(player, kitHolder.mode(), kitHolder.page() - 1);
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_NEXT) {
+                if (kitHolder.page() < kitHolder.totalPages() - 1) {
+                    openKitSelect(player, kitHolder.mode(), kitHolder.page() + 1);
+                }
+                return;
+            }
+            if (slot == KitMenuLayout.SLOT_INFO) {
+                return;
+            }
+            String kitId = kitHolder.kitSlots().get(slot);
+            if (kitId != null) {
+                manager.openTierSelect(player, kitHolder.mode(), kitId);
             }
             return;
         }
