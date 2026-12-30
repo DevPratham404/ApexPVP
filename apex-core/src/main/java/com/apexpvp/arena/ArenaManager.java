@@ -913,9 +913,28 @@ public class ArenaManager {
         return templates.get(id.toLowerCase());
     }
 
+    /**
+     * Returns every player-selectable arena template. Internal templates such as
+     * the built-in practice drill arena are kept out of playable arena pickers and
+     * the admin arena editor.
+     */
     @NotNull
     public Collection<ArenaTemplate> getAllTemplates() {
-        return Collections.unmodifiableCollection(templates.values());
+        List<ArenaTemplate> visible = new ArrayList<>();
+        for (ArenaTemplate template : templates.values()) {
+            if (!isInternalTemplateId(template.getId())) {
+                visible.add(template);
+            }
+        }
+        return Collections.unmodifiableList(visible);
+    }
+
+    /**
+     * True for built-in arenas that exist only to back an internal system
+     * (the practice drill arena) and must never be shown or edited as playable arenas.
+     */
+    public static boolean isInternalTemplateId(@Nullable String id) {
+        return id != null && DRILL_TEMPLATE_ID.equalsIgnoreCase(id);
     }
 
     @NotNull
@@ -1438,11 +1457,15 @@ public class ArenaManager {
 
     public boolean deleteArena(@NotNull String templateId) {
         String key = templateId.toLowerCase();
+        if (isInternalTemplateId(key)) return false;
         if (!templates.containsKey(key)) return false;
         templates.remove(key);
         java.util.List<ArenaInstance> instList = instances.remove(key);
         if (instList != null) {
             for (ArenaInstance instance : instList) {
+                // Wipe the removed arena's cell so deleted junk arenas do not leave
+                // ghost platforms or blocks behind in the arena world.
+                clearArenaRegion(instance);
                 instance.removeChunkTickets(plugin);
             }
             instList.clear();

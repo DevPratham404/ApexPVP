@@ -42,7 +42,7 @@ commands:
     usage: /rankup [player]
   apex:
     description: Master administrative command and solo combat simulator
-    usage: /apex <editor|arena|simduel|eco|elo|rank|leave|reload|help>
+    usage: /apex <editor|simduel|eco|elo|rank|leave|reload|help>
   stats:
     description: View your or another player's competitive stats and rank
     usage: /stats [player]
@@ -68,7 +68,7 @@ commands:
     aliases: [editkit, layout]
   arena:
     description: Arena management, instance inspection, and spawn configuration
-    usage: /arena <create|wizard|wand|list|tp|setspawn|toggle|prebuilt|seticon|reload>
+    usage: /arena <list|create|wizard|wand|import|delete|tp|setspawn|toggle|seticon|reload|rebuild>
     permission: apexpvp.arena.admin
   ranked:
     description: Competitive ranked matchmaking hub, direct kit queuing, and status

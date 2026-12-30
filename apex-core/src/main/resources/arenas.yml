@@ -3,267 +3,213 @@
 # ==============================================================================
 
 templates:
-  colosseum:
-    template-id: 1
-    display-name: "<gradient:#FFAA00:#FF5555>Colosseum</gradient>"
-    prebuilt: true
-    icon: "CRACKED_STONE_BRICKS"
-    bounds:
-      min-x: -30
-      min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
-    spawns:
-      spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
-      spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
-      spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
-    rules:
-      allow-build: true
-      allow-block-break: true
-      min-build-y: 64
-      max-build-y: 84
-    schematic: "colosseum.schem"
 
-  temple:
-    template-id: 2
-    display-name: "<gradient:#00FFAA:#00AAFF>Temple of Olympus</gradient>"
-    prebuilt: true
-    icon: "QUARTZ_PILLAR"
-    bounds:
-      min-x: -30
-      min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
-    spawns:
-      spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
-      spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
-      spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
-    rules:
-      allow-build: true
-      allow-block-break: true
-      min-build-y: 64
-      max-build-y: 84
-    schematic: "temple.schem"
-
-  netherforge:
+  celestial:
     template-id: 3
-    display-name: "<gradient:#FF3333:#880000>Nether Forge</gradient>"
-    prebuilt: true
-    icon: "POLISHED_BLACKSTONE_BRICKS"
+    display-name: Celestial
     bounds:
-      min-x: -30
+      min-x: -79
       min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
+      min-z: -99
+      max-x: 79
+      max-y: 121
+      max-z: 99
     spawns:
       spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
+        x: -5.528468330144278
+        y: 25.0
+        z: -49.40481044457102
+        yaw: 1.2141113
+        pitch: -4.2318673
       spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
+        x: -34.53525529885292
+        y: 24.0
+        z: 6.472381579758257
+        yaw: -90.421814
+        pitch: -1.9557502
+      spawn-c:
+        x: -5.553463933198145
+        y: 25.0
+        z: 62.36920556552634
+        yaw: 178.58398
+        pitch: -3.6248357
+      spawn-d:
+        x: 23.60370803936894
+        y: 24.0
+        z: 6.5119557474372884
+        yaw: 90.52237
+        pitch: -3.6248732
       spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
+        x: -6.4856606448897764
+        y: 24.0
+        z: 6.496689160885017
+        yaw: -2.191986
+        pitch: 90.0
+      ffa:
+        x: -6.4856606448897764
+        y: 24.0
+        z: 6.496689160885017
+        yaw: -2.191986
+        pitch: 90.0
+    enabled: true
+    prebuilt: false
+    regeneration: true
+    teleport-to-lobby: true
+    allowed-modes: []
     rules:
       allow-build: true
       allow-block-break: true
+      allow-hunger: true
+      allow-mobs: false
+      natural-regeneration: true
+      fall-damage: true
       min-build-y: 64
-      max-build-y: 84
-    schematic: "netherforge.schem"
+      max-build-y: 185
+    settings:
+      safe-zone: true
+      match-duration-seconds: 600
+      border-shrink-delay-seconds: 180
+      border-shrink-duration-seconds: 60
+      border-minimum-radius: 6.0
+      border-damage-per-second: 2.0
+    schematic: celestial.schem
 
-  cybervoid:
-    template-id: 4
-    display-name: "<gradient:#FF00FF:#00FFFF>Cyber Void</gradient>"
-    prebuilt: true
-    icon: "CRYING_OBSIDIAN"
+  glaciem:
+    template-id: 2
+    display-name: Glaciem
     bounds:
-      min-x: -30
+      min-x: -31
       min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
-    spawns:
-      spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
-      spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
-      spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
-    rules:
-      allow-build: true
-      allow-block-break: true
-      min-build-y: 64
-      max-build-y: 84
-    schematic: "cybervoid.schem"
-
-  desertdune:
-    template-id: 5
-    display-name: "<gradient:#FFCC00:#FF6600>Desert Dune</gradient>"
-    prebuilt: true
-    icon: "SMOOTH_SANDSTONE"
-    bounds:
-      min-x: -30
-      min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
-    spawns:
-      spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
-      spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
-      spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
-    rules:
-      allow-build: true
-      allow-block-break: true
-      min-build-y: 64
-      max-build-y: 84
-    schematic: "desertdune.schem"
-
-  frostpeak:
-    template-id: 6
-    display-name: "<gradient:#AACCFF:#FFFFFF>Frost Peak</gradient>"
-    prebuilt: true
-    icon: "BLUE_ICE"
-    bounds:
-      min-x: -30
-      min-y: 0
-      min-z: -30
-      max-x: 30
-      max-y: 40
-      max-z: 30
-    spawns:
-      spawn-a:
-        x: -18.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
-      spawn-b:
-        x: 18.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
-      spectator:
-        x: 0.5
-        y: 15.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
-    rules:
-      allow-build: true
-      allow-block-break: true
-      min-build-y: 64
-      max-build-y: 84
-    schematic: "frostpeak.schem"
-
-  sumo:
-    template-id: 7
-    display-name: "<gradient:#FF5555:#FFAA00>Sumo Ring</gradient>"
-    prebuilt: true
-    icon: "SLIME_BLOCK"
-    bounds:
-      min-x: -15
-      min-y: 0
-      min-z: -15
-      max-x: 15
+      min-z: -53
+      max-x: 31
       max-y: 30
-      max-z: 15
+      max-z: 53
     spawns:
       spawn-a:
-        x: -4.5
-        y: 1.0
-        z: 0.5
-        yaw: -90.0
-        pitch: 0.0
+        x: -3.4460305640955085
+        y: 12.0
+        z: -33.50880539955635
+        yaw: -0.69158936
+        pitch: -1.2139276
       spawn-b:
-        x: 4.5
-        y: 1.0
-        z: 0.5
-        yaw: 90.0
-        pitch: 0.0
+        x: -3.562685966317531
+        y: 12.0
+        z: 31.56979925780556
+        yaw: -179.59546
+        pitch: -1.365667
+      spawn-c:
+        x: -3.4460305640955085
+        y: 12.0
+        z: -33.50880539955635
+        yaw: -0.69158936
+        pitch: -1.2139276
+      spawn-d:
+        x: -3.562685966317531
+        y: 12.0
+        z: 31.56979925780556
+        yaw: -179.59546
+        pitch: -1.365667
       spectator:
-        x: 0.5
-        y: 8.0
-        z: 0.5
-        yaw: 0.0
-        pitch: 45.0
+        x: -2.5268670581122024
+        y: 12.0
+        z: -3.5189550128748253
+        yaw: -97.58699
+        pitch: 85.75121
+      ffa:
+        x: -2.5268670581122024
+        y: 12.0
+        z: -3.5189550128748253
+        yaw: -97.58699
+        pitch: 85.75121
+    enabled: true
+    prebuilt: false
+    regeneration: true
+    teleport-to-lobby: true
+    allowed-modes: []
     rules:
-      allow-build: false
-      allow-block-break: false
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      allow-mobs: false
+      natural-regeneration: true
+      fall-damage: true
       min-build-y: 64
-      max-build-y: 70
+      max-build-y: 94
+    settings:
+      safe-zone: true
+      match-duration-seconds: 600
+      border-shrink-delay-seconds: 180
+      border-shrink-duration-seconds: 60
+      border-minimum-radius: 6.0
+      border-damage-per-second: 2.0
+    schematic: glaciem.schem
+
+  spiritual:
+    template-id: 1
+    display-name: Spiritual
+    bounds:
+      min-x: -84
+      min-y: 0
+      min-z: -84
+      max-x: 84
+      max-y: 83
+      max-z: 84
+    spawns:
+      spawn-a:
+        x: -48.57020099591796
+        y: 18.0
+        z: 0.4598955575945609
+        yaw: -90.387634
+        pitch: -5.0075116
+      spawn-b:
+        x: -1.4586694073027502
+        y: 18.0
+        z: 48.53915501582692
+        yaw: 176.74597
+        pitch: 84.68902
+      spawn-c:
+        x: 46.452045054023074
+        y: 18.0
+        z: 0.5288070865225828
+        yaw: 90.48871
+        pitch: -2.107472
+      spawn-d:
+        x: -1.4069023592622898
+        y: 18.0
+        z: -47.4668304280826
+        yaw: 0.35375977
+        pitch: 86.96515
+      spectator:
+        x: -1.4068560007910946
+        y: 19.0
+        z: 0.5312012589023518
+        yaw: 90.48865
+        pitch: 88.02733
+      ffa:
+        x: -1.4068560007910946
+        y: 19.0
+        z: 0.5312012589023518
+        yaw: 90.48865
+        pitch: 88.02733
+    enabled: true
+    prebuilt: false
+    regeneration: true
+    teleport-to-lobby: true
+    allowed-modes: []
+    rules:
+      allow-build: true
+      allow-block-break: true
+      allow-hunger: true
+      allow-mobs: false
+      natural-regeneration: true
+      fall-damage: true
+      min-build-y: 64
+      max-build-y: 147
+    settings:
+      safe-zone: true
+      match-duration-seconds: 600
+      border-shrink-delay-seconds: 180
+      border-shrink-duration-seconds: 60
+      border-minimum-radius: 6.0
+      border-damage-per-second: 2.0
+    schematic: spiritual.schematic

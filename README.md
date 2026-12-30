@@ -277,9 +277,7 @@ If this fails, Vault is not connected to an economy plugin. Fix that first, beca
 /arena list
 ```
 
-The plugin ships with built-in arena templates: `colosseum`, `temple`, `netherforge`, `cybervoid`, `desertdune`, `frostpeak`, `sumo`.
-
-Built-in arenas use generated platforms. To use a real map, import a schematic (Step 5).
+The plugin ships with three playable arena templates: `celestial`, `glaciem`, and `spiritual`, each using its bundled schematic. The built-in practice drill arena is internal and hidden from the playable arena lists and admin editor.
 
 ### 4. Create or import an arena
 
@@ -757,7 +755,6 @@ Use the editor to move items between your inventory and the kit slots, then save
 | Command | Permission | Description |
 | :--- | :--- | :--- |
 | `/apex editor` | `apexpvp.admin` | GUI editor root |
-| `/apex arena <...>` | `apexpvp.arena.admin` | Arena management |
 | `/apex simduel <kit> [difficulty] [stake]` | `apexpvp.simduel` | Player-vs-bot simulation |
 | `/apex eco give\|take\|set <player> <amount>` | `apexpvp.eco` | Vault balance admin |
 | `/apex leave` | `apexpvp.admin`/player | Forfeit match |
@@ -775,14 +772,16 @@ Use the editor to move items between your inventory and the kit slots, then save
 /arena wand                       → receive the blaze-rod selection wand
 /arena create <id> [displayName] [radius]   → legacy one-shot creation
 /arena import <file> <id> [displayName]
+/arena delete <template>          → permanently remove an arena
 /arena tp <template> [instanceIndex]
 /arena setspawn <template> <a|b|c|d|spec|ffa>
 /arena toggle <template>
 /arena seticon <template> [material]
-/arena prebuilt [enable|disable|toggle|status]
 /arena reload
 /arena rebuild <template|all>
 ```
+
+`/apex arena ...` is kept only as a compatibility alias for `/arena ...`.
 
 ---
 

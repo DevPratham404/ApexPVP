@@ -18,11 +18,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArenaThemedPlatformTest {
 
     private static final List<String> ICONIC_ARENAS = List.of(
-            "colosseum", "temple", "netherforge", "cybervoid", "desertdune", "frostpeak", "sumo"
+            "celestial", "glaciem", "spiritual"
     );
 
     @Test
-    @DisplayName("Verify all iconic arena templates are defined in arenas.yml with unique IDs")
+    @DisplayName("Verify bundled arena templates are defined in arenas.yml with unique IDs and no junk")
     void testIconicArenaTemplatesDefined() {
         InputStream stream = getClass().getClassLoader().getResourceAsStream("arenas.yml");
         assertNotNull(stream, "arenas.yml must exist in resources");
@@ -48,6 +48,10 @@ class ArenaThemedPlatformTest {
         }
 
         assertEquals(ICONIC_ARENAS.size(), registeredIds.size(), "All iconic templates must be uniquely registered");
+        assertEquals(ICONIC_ARENAS.size(), templatesSection.getKeys(false).size(),
+                "arenas.yml must only contain the bundled playable arenas");
+        assertNull(templatesSection.getConfigurationSection("practice_drill"),
+                "The internal practice drill arena must never be written to arenas.yml");
     }
 
     @Test

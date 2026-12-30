@@ -3,6 +3,7 @@ package com.apexpvp.command;
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaBounds;
 import com.apexpvp.arena.ArenaInstance;
+import com.apexpvp.arena.ArenaManager;
 import com.apexpvp.arena.ArenaTemplate;
 import com.apexpvp.util.TextUtil;
 import org.bukkit.Location;
@@ -54,7 +55,6 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>ApexPvP Arena Management</bold></gradient>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena list</yellow> <gray>- View all configured templates & instances</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena toggle <template></yellow> <gray>- Toggle arena enabled/maintenance mode</gray>"));
-            sender.sendMessage(TextUtil.parse("<yellow>/arena prebuilt [enable|disable|toggle|status]</yellow> <gray>- Toggle prebuilt arenas</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena seticon <template> [material]</yellow> <gray>- Set unique map icon (uses held item if omitted)</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena create</yellow> <gray>- Start the guided in-game arena wizard</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena wizard</yellow> <gray>- Alias for the guided arena creation wizard</gray>"));
@@ -64,6 +64,7 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(TextUtil.parse("<yellow>/arena setspawn <template> <a|b|c|d|spec|ffa></yellow> <gray>- Update spawn point</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena reload</yellow> <gray>- Reload arenas.yml and regenerate platforms</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena rebuild <template|all></yellow> <gray>- Clear & re-paste arena cells (removes leftover bedrock)</gray>"));
+            sender.sendMessage(TextUtil.parse("<yellow>/arena delete <template></yellow> <gray>- Permanently remove an arena</gray>"));
             return true;
         }
 
@@ -101,6 +102,10 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                 String id = args[2].toLowerCase();
                 String displayName = args.length >= 4 ? String.join(" ", Arrays.copyOfRange(args, 3, args.length)) : id;
 
+                if (ArenaManager.isInternalTemplateId(id)) {
+                    sender.sendMessage(TextUtil.parse("<red>That arena id is reserved for an internal arena."));
+                    return true;
+                }
                 if (plugin.getArenaManager().getTemplate(id) != null) {
                     sender.sendMessage(TextUtil.parse("<red>An arena template with ID '<yellow>" + id + "</yellow>' already exists!"));
                     return true;
@@ -149,6 +154,10 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 String id = args[1].toLowerCase();
+                if (ArenaManager.isInternalTemplateId(id)) {
+                    TextUtil.sendPrefixed(player, "<red>That arena id is reserved for an internal arena.");
+                    return true;
+                }
                 if (plugin.getArenaManager().getTemplate(id) != null) {
                     TextUtil.sendPrefixed(player, "<red>An arena template with ID '<yellow>" + id + "</yellow>' already exists!");
                     return true;
@@ -264,6 +273,10 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                     TextUtil.sendPrefixed(player, "<red>Usage: /arena tp <template> [instanceIndex]");
                     return true;
                 }
+                if (ArenaManager.isInternalTemplateId(args[1])) {
+                    TextUtil.sendPrefixed(player, "<red>The practice drill arena is internal and cannot be teleported to.");
+                    return true;
+                }
                 ArenaTemplate template = plugin.getArenaManager().getTemplate(args[1]);
                 if (template == null) {
                     TextUtil.sendPrefixed(player, "<red>Arena template '<yellow>" + args[1] + "</yellow>' not found.");
@@ -317,6 +330,10 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 String templateId = args[1].toLowerCase();
+                if (ArenaManager.isInternalTemplateId(templateId)) {
+                    TextUtil.sendPrefixed(player, "<red>The practice drill arena is internal and cannot be edited.");
+                    return true;
+                }
                 ArenaTemplate template = plugin.getArenaManager().getTemplate(templateId);
                 if (template == null) {
                     TextUtil.sendPrefixed(player, "<red>Arena template '<yellow>" + args[1] + "</yellow>' not found.");
@@ -377,6 +394,10 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                             + "</gold> arena instance(s) across all templates.</green>"));
                     return true;
                 }
+                if (ArenaManager.isInternalTemplateId(target)) {
+                    sender.sendMessage(TextUtil.parse("<red>The practice drill arena is managed automatically and cannot be rebuilt manually."));
+                    return true;
+                }
                 if (plugin.getArenaManager().getTemplate(target) == null) {
                     sender.sendMessage(TextUtil.parse("<red>Arena template '<yellow>" + args[1] + "</yellow>' not found."));
                     return true;
@@ -405,38 +426,16 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
-            case "prebuilt", "toggleprebuilt" -> {
-                String action = (args.length >= 2) ? args[1].toLowerCase() : "toggle";
-                switch (action) {
-                    case "enable", "on", "true" -> {
-                        int count = plugin.getArenaManager().setPrebuiltArenasEnabled(true);
-                        sender.sendMessage(TextUtil.parse("<green>All <gold>" + count + "</gold> prebuilt plugin arenas have been <bold>ENABLED</bold>."));
-                    }
-                    case "disable", "off", "false" -> {
-                        int count = plugin.getArenaManager().setPrebuiltArenasEnabled(false);
-                        sender.sendMessage(TextUtil.parse("<yellow>All <gold>" + count + "</gold> prebuilt plugin arenas have been <bold>DISABLED (MAINTENANCE)</bold>."));
-                    }
-                    case "status" -> {
-                        boolean any = plugin.getArenaManager().arePrebuiltArenasEnabled();
-                        sender.sendMessage(TextUtil.parse("<gray>Prebuilt Arenas Status: " + (any ? "<green><bold>ENABLED</bold></green>" : "<red><bold>DISABLED</bold></red>")));
-                    }
-                    case "toggle" -> {
-                        boolean newState = plugin.getArenaManager().togglePrebuiltArenas();
-                        sender.sendMessage(TextUtil.parse(newState
-                                ? "<green>All prebuilt plugin arenas are now <bold>ENABLED</bold>."
-                                : "<yellow>All prebuilt plugin arenas are now <bold>DISABLED (MAINTENANCE)</bold>."));
-                    }
-                    default -> sender.sendMessage(TextUtil.parse("<red>Usage: /arena prebuilt [enable|disable|toggle|status]"));
-                }
-                return true;
-            }
-
             case "seticon" -> {
                 if (args.length < 2) {
                     sender.sendMessage(TextUtil.parse("<red>Usage: /arena seticon <template> [material]"));
                     return true;
                 }
                 String templateId = args[1].toLowerCase();
+                if (ArenaManager.isInternalTemplateId(templateId)) {
+                    sender.sendMessage(TextUtil.parse("<red>The practice drill arena is internal and cannot be edited."));
+                    return true;
+                }
                 ArenaTemplate template = plugin.getArenaManager().getTemplate(templateId);
                 if (template == null) {
                     sender.sendMessage(TextUtil.parse("<red>Arena template '<yellow>" + args[1] + "</yellow>' not found."));
@@ -465,6 +464,30 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
 
                 plugin.getArenaManager().setArenaIcon(templateId, mat.name());
                 sender.sendMessage(TextUtil.parse("<green>Set map icon for arena <gold>" + template.getDisplayName() + "</gold> to <yellow>" + mat.name() + "</yellow>!"));
+                return true;
+            }
+
+            case "delete", "remove" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(TextUtil.parse("<red>Usage: /arena delete <template>"));
+                    return true;
+                }
+                String templateId = args[1].toLowerCase();
+                if (ArenaManager.isInternalTemplateId(templateId)) {
+                    sender.sendMessage(TextUtil.parse("<red>The practice drill arena is internal and cannot be deleted."));
+                    return true;
+                }
+                ArenaTemplate template = plugin.getArenaManager().getTemplate(templateId);
+                if (template == null) {
+                    sender.sendMessage(TextUtil.parse("<red>Arena template '<yellow>" + args[1] + "</yellow>' not found."));
+                    return true;
+                }
+                if (plugin.getArenaManager().deleteArena(templateId)) {
+                    sender.sendMessage(TextUtil.parse("<green>Deleted arena <gold>" + template.getDisplayName()
+                            + "</gold> (<yellow>" + templateId + "</yellow>)."));
+                } else {
+                    sender.sendMessage(TextUtil.parse("<red>Could not delete arena '<yellow>" + templateId + "</yellow>'."));
+                }
                 return true;
             }
 
@@ -517,11 +540,11 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             completions.add("tp");
             completions.add("setspawn");
             completions.add("toggle");
-            completions.add("prebuilt");
+            completions.add("delete");
             completions.add("seticon");
             completions.add("reload");
             completions.add("rebuild");
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("setspawn") || args[0].equalsIgnoreCase("toggle") || args[0].equalsIgnoreCase("seticon"))) {
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("setspawn") || args[0].equalsIgnoreCase("toggle") || args[0].equalsIgnoreCase("seticon") || args[0].equalsIgnoreCase("delete") || args[0].equalsIgnoreCase("remove"))) {
             for (ArenaTemplate t : plugin.getArenaManager().getAllTemplates()) {
                 completions.add(t.getId());
             }
@@ -530,11 +553,6 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             for (ArenaTemplate t : plugin.getArenaManager().getAllTemplates()) {
                 completions.add(t.getId());
             }
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("prebuilt")) {
-            completions.add("enable");
-            completions.add("disable");
-            completions.add("toggle");
-            completions.add("status");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("seticon")) {
             for (Material m : Material.values()) {
                 if (m.isItem() && !m.isAir()) completions.add(m.name().toLowerCase());

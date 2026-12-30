@@ -277,4 +277,30 @@ public class ArenaCommandTest {
         }
     }
 
+    @Test
+    @DisplayName("Verify /arena delete removes a normal arena template")
+    void testArenaDelete() {
+        CommandSender sender = mock(CommandSender.class);
+        when(sender.hasPermission("apexpvp.arena.admin")).thenReturn(true);
+        ArenaTemplate template = mock(ArenaTemplate.class);
+        when(template.getDisplayName()).thenReturn("Old Junk Arena");
+        when(arenaManager.getTemplate("selcheck")).thenReturn(template);
+        when(arenaManager.deleteArena("selcheck")).thenReturn(true);
+
+        boolean result = command.onCommand(sender, mockCmd, "arena", new String[]{"delete", "selcheck"});
+        assertTrue(result);
+        verify(arenaManager).deleteArena("selcheck");
+    }
+
+    @Test
+    @DisplayName("Verify the internal practice drill arena cannot be deleted through /arena")
+    void testPracticeDrillCannotBeDeleted() {
+        CommandSender sender = mock(CommandSender.class);
+        when(sender.hasPermission("apexpvp.arena.admin")).thenReturn(true);
+
+        boolean result = command.onCommand(sender, mockCmd, "arena", new String[]{"delete", "practice_drill"});
+        assertTrue(result);
+        verify(arenaManager, never()).deleteArena(anyString());
+    }
+
 }
