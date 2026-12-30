@@ -1,5 +1,6 @@
 package com.apexpvp.profile;
 
+import com.apexpvp.kit.CustomKit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,6 +30,8 @@ public class PlayerProfile {
 
     private final Map<String, PlayerStats> kitStats;
     private final Map<String, String> customHotbars;
+    private final Map<String, String> armorTrims;
+    private final Map<String, CustomKit> customKits;
 
     private final AtomicBoolean allowDuelRequests;
     private final AtomicBoolean dirty;
@@ -90,6 +93,8 @@ public class PlayerProfile {
 
         this.kitStats = new ConcurrentHashMap<>();
         this.customHotbars = new ConcurrentHashMap<>();
+        this.armorTrims = new ConcurrentHashMap<>();
+        this.customKits = new ConcurrentHashMap<>();
         this.dirty = new AtomicBoolean(false);
     }
 
@@ -240,6 +245,51 @@ public class PlayerProfile {
     @NotNull
     public Map<String, String> getAllCustomHotbars() {
         return Collections.unmodifiableMap(customHotbars);
+    }
+
+    /**
+     * Serialized armor trim ({@code material:pattern}) chosen by this player for a kit.
+     */
+    @Nullable
+    public String getArmorTrim(@NotNull String kitId) {
+        return armorTrims.get(kitId.toLowerCase());
+    }
+
+    public void setArmorTrim(@NotNull String kitId, @NotNull String serializedTrim) {
+        armorTrims.put(kitId.toLowerCase(), serializedTrim);
+        markDirty();
+    }
+
+    public void removeArmorTrim(@NotNull String kitId) {
+        if (armorTrims.remove(kitId.toLowerCase()) != null) {
+            markDirty();
+        }
+    }
+
+    @NotNull
+    public Map<String, String> getAllArmorTrims() {
+        return Collections.unmodifiableMap(armorTrims);
+    }
+
+    @Nullable
+    public CustomKit getCustomKit(@NotNull String kitId) {
+        return customKits.get(kitId.toLowerCase());
+    }
+
+    public void putCustomKit(@NotNull CustomKit kit) {
+        customKits.put(kit.getId().toLowerCase(), kit);
+        markDirty();
+    }
+
+    public void removeCustomKit(@NotNull String kitId) {
+        if (customKits.remove(kitId.toLowerCase()) != null) {
+            markDirty();
+        }
+    }
+
+    @NotNull
+    public Map<String, CustomKit> getAllCustomKits() {
+        return Collections.unmodifiableMap(customKits);
     }
 
     public boolean isAllowDuelRequests() {

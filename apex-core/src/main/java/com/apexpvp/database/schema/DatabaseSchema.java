@@ -75,6 +75,31 @@ public final class DatabaseSchema {
             );
             """.formatted(timestampType));
 
+        // 3b. Per-player, per-kit Armor Trim Choices
+        statements.add("""
+            CREATE TABLE IF NOT EXISTS apex_player_armor_trims (
+                uuid VARCHAR(36) NOT NULL,
+                kit_id VARCHAR(32) NOT NULL,
+                trim_value VARCHAR(64) NOT NULL,
+                updated_at %s,
+                PRIMARY KEY (uuid, kit_id),
+                FOREIGN KEY (uuid) REFERENCES apex_players(uuid) ON DELETE CASCADE
+            );
+            """.formatted(timestampType));
+
+        // 3c. Per-player Custom Kits (player-authored personal loadouts)
+        statements.add("""
+            CREATE TABLE IF NOT EXISTS apex_player_custom_kits (
+                uuid VARCHAR(36) NOT NULL,
+                kit_id VARCHAR(32) NOT NULL,
+                display_name VARCHAR(64) NOT NULL,
+                serialized_items TEXT NOT NULL,
+                updated_at %s,
+                PRIMARY KEY (uuid, kit_id),
+                FOREIGN KEY (uuid) REFERENCES apex_players(uuid) ON DELETE CASCADE
+            );
+            """.formatted(timestampType));
+
         // 4. Match Audit History Table
         statements.add("""
             CREATE TABLE IF NOT EXISTS apex_match_history (

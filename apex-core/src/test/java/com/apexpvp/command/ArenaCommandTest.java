@@ -184,4 +184,97 @@ public class ArenaCommandTest {
         assertTrue(result);
         verify(arenaManager).createTemplate(eq("castle"), eq("Castle Arena"), any(), any(), any(), any(), eq("castle.schem"));
     }
+
+    @Test
+    @DisplayName("Verify /arena create copies a WorldEdit selection into a schematic and uses it")
+    void testArenaCreateCopiesWorldEditSelection() throws Exception {
+        Player player = mock(Player.class);
+        when(player.hasPermission("apexpvp.arena.admin")).thenReturn(true);
+        World world = mock(World.class);
+        when(player.getWorld()).thenReturn(world);
+        when(arenaManager.getTemplate("selected")).thenReturn(null);
+
+        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("apex-arena-selection");
+        java.io.File schematicsFolder = tempDir.toFile();
+        when(arenaManager.getSchematicsFolder()).thenReturn(schematicsFolder);
+
+        ArenaBounds selection = new ArenaBounds(-120, 60, 40, -109, 72, 51);
+        java.io.File expectedSchematic = new java.io.File(schematicsFolder, "selected.schem");
+
+        try (org.mockito.MockedStatic<com.apexpvp.integration.worldedit.WorldEditHook> hook =
+                     mockStatic(com.apexpvp.integration.worldedit.WorldEditHook.class)) {
+            hook.when(() -> com.apexpvp.integration.worldedit.WorldEditHook.getPlayerSelectionBounds(player))
+                    .thenReturn(selection);
+            hook.when(() -> com.apexpvp.integration.worldedit.WorldEditHook.saveRegionAsSchematic(
+                            eq(world), eq(-120), eq(60), eq(40), eq(-109), eq(72), eq(51), any(java.io.File.class)))
+                    .thenReturn(true);
+            when(arenaManager.createTemplate(eq("selected"), eq("Selected"), any(ArenaBounds.class),
+                    any(), any(), any(), eq("selected.schem"))).thenReturn(true);
+
+            boolean result = command.onCommand(player, mockCmd, "arena",
+                    new String[]{"create", "selected", "Selected"});
+            assertTrue(result);
+
+            hook.verify(() -> com.apexpvp.integration.worldedit.WorldEditHook.saveRegionAsSchematic(
+                    eq(world), eq(-120), eq(60), eq(40), eq(-109), eq(72), eq(51), eq(expectedSchematic)));
+            verify(arenaManager).createTemplate(eq("selected"), eq("Selected"), argThat(bounds ->
+                            bounds.getMinX() == -6 && bounds.getMaxX() == 5
+                                    && bounds.getMinZ() == -5 && bounds.getMaxZ() == 6
+                                    && bounds.getMaxY() == 25),
+                    any(), any(), any(), eq("selected.schem"));
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tempDir.toFile().delete();
+        }
+    }
+
+    @Test
+    @DisplayName("Verify /arena create aborts when copying the WorldEdit selection fails")
+    void testArenaCreateSelectionCopyFailure() throws Exception {
+        Player player = mock(Player.class);
+        when(player.hasPermission("apexpvp.arena.admin")).thenReturn(true);
+        World world = mock(World.class);
+        when(player.getWorld()).thenReturn(world);
+        when(arenaManager.getTemplate("broken")).thenReturn(null);
+
+        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("apex-arena-selection-fail");
+        when(arenaManager.getSchematicsFolder()).thenReturn(tempDir.toFile());
+        ArenaBounds selection = new ArenaBounds(0, 64, 0, 11, 74, 11);
+
+        try (org.mockito.MockedStatic<com.apexpvp.integration.worldedit.WorldEditHook> hook =
+                     mockStatic(com.apexpvp.integration.worldedit.WorldEditHook.class)) {
+            hook.when(() -> com.apexpvp.integration.worldedit.WorldEditHook.getPlayerSelectionBounds(player))
+                    .thenReturn(selection);
+            hook.when(() -> com.apexpvp.integration.worldedit.WorldEditHook.saveRegionAsSchematic(
+                            eq(world), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), anyInt(), any(java.io.File.class)))
+                    .thenReturn(false);
+
+            boolean result = command.onCommand(player, mockCmd, "arena", new String[]{"create", "broken"});
+            assertTrue(result);
+            verify(arenaManager, never()).createTemplate(any(), any(), any(), any(), any(), any());
+            verify(arenaManager, never()).createTemplate(any(), any(), any(), any(), any(), any(), any());
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tempDir.toFile().delete();
+        }
+    }
+
+    @Test
+    @DisplayName("Verify /arena create rejects a WorldEdit selection that is too small")
+    void testArenaCreateSelectionTooSmall() {
+        Player player = mock(Player.class);
+        when(player.hasPermission("apexpvp.arena.admin")).thenReturn(true);
+        when(arenaManager.getTemplate("tiny")).thenReturn(null);
+        ArenaBounds tiny = new ArenaBounds(0, 64, 0, 2, 66, 2);
+
+        try (org.mockito.MockedStatic<com.apexpvp.integration.worldedit.WorldEditHook> hook =
+                     mockStatic(com.apexpvp.integration.worldedit.WorldEditHook.class)) {
+            hook.when(() -> com.apexpvp.integration.worldedit.WorldEditHook.getPlayerSelectionBounds(player))
+                    .thenReturn(tiny);
+            command.onCommand(player, mockCmd, "arena", new String[]{"create", "tiny"});
+            verify(arenaManager, never()).createTemplate(any(), any(), any(), any(), any(), any());
+            verify(arenaManager, never()).createTemplate(any(), any(), any(), any(), any(), any(), any());
+        }
+    }
+
 }

@@ -43,6 +43,7 @@ import com.apexpvp.training.bot.OnnxBotModelManager;
 import com.apexpvp.training.bot.SelfPlayManager;
 import com.apexpvp.ui.bossbar.LobbyBossBarManager;
 import com.apexpvp.ui.gui.KitGUI;
+import com.apexpvp.ui.gui.ArmorTrimGUI;
 import com.apexpvp.ui.gui.KitEditorGUI;
 import com.apexpvp.ui.gui.DuelKitGUI;
 import com.apexpvp.ui.gui.DuelArenaGUI;
@@ -100,6 +101,7 @@ public class ApexPvPPlugin extends JavaPlugin {
     private BettingManager bettingManager;
     private KitGUI kitGUI;
     private KitEditorGUI kitEditorGUI;
+    private ArmorTrimGUI armorTrimGUI;
     private DuelKitGUI duelKitGUI;
     private DuelArenaGUI duelArenaGUI;
     private DuelPreviewGUI duelPreviewGUI;
@@ -167,6 +169,8 @@ public class ApexPvPPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(kitGUI, this);
         this.kitEditorGUI = new KitEditorGUI(this);
         getServer().getPluginManager().registerEvents(kitEditorGUI, this);
+        this.armorTrimGUI = new ArmorTrimGUI(this);
+        getServer().getPluginManager().registerEvents(armorTrimGUI, this);
         this.duelKitGUI = new DuelKitGUI(this);
         getServer().getPluginManager().registerEvents(duelKitGUI, this);
         this.duelArenaGUI = new DuelArenaGUI(this);
@@ -420,7 +424,9 @@ public class ApexPvPPlugin extends JavaPlugin {
             getCommand("practice").setTabCompleter(practiceCmd);
         }
         if (getCommand("rankup") != null) {
-            getCommand("rankup").setExecutor(new RankupCommand(this));
+            RankupCommand rankupCmd = new RankupCommand(this);
+            getCommand("rankup").setExecutor(rankupCmd);
+            getCommand("rankup").setTabCompleter(rankupCmd);
         }
         if (getCommand("stats") != null) {
             StatsCommand statsCmd = new StatsCommand(this);
@@ -651,6 +657,11 @@ public class ApexPvPPlugin extends JavaPlugin {
     @NotNull
     public KitEditorGUI getKitEditorGUI() {
         return kitEditorGUI;
+    }
+
+    @NotNull
+    public ArmorTrimGUI getArmorTrimGUI() {
+        return armorTrimGUI;
     }
 
     @NotNull

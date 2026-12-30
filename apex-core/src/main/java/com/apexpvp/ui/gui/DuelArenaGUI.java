@@ -115,9 +115,10 @@ public class DuelArenaGUI implements Listener {
 
     private void openPage(@NotNull Player challenger, @NotNull Player target, @NotNull Kit kit,
                           double stake, int requestedPage) {
+        boolean customKit = plugin.getKitManager().getKit(kit.getId()) == null;
         List<ArenaTemplate> templates = plugin.getArenaManager().getAllTemplates().stream()
                 .filter(ArenaTemplate::isEnabled)
-                .filter(t -> t.isModeAllowed(kit.getId()))
+                .filter(t -> customKit || t.isModeAllowed(kit.getId()))
                 .toList();
 
         boolean paginated = templates.size() > 13;
@@ -345,7 +346,7 @@ public class DuelArenaGUI implements Listener {
                     TextUtil.sendPrefixed(challenger, "<red>Player is no longer online.");
                     return;
                 }
-                Kit kit = plugin.getKitManager().getKit(holder.getKitId());
+                Kit kit = resolveKit(challenger, holder.getKitId());
                 if (kit == null) {
                     challenger.closeInventory();
                     TextUtil.sendPrefixed(challenger, "<red>Selected kit is no longer available.");
@@ -364,18 +365,19 @@ public class DuelArenaGUI implements Listener {
                 return;
             }
 
-            Kit kit = plugin.getKitManager().getKit(holder.getKitId());
+            Kit kit = resolveKit(challenger, holder.getKitId());
             if (kit == null) {
                 challenger.closeInventory();
                 TextUtil.sendPrefixed(challenger, "<red>Selected kit is no longer available.");
                 return;
             }
+            boolean customKit = plugin.getKitManager().getKit(kit.getId()) == null;
 
             ArenaTemplate template;
             if (arenaId.equals(RANDOM_ARENA)) {
                 List<ArenaTemplate> valid = plugin.getArenaManager().getAllTemplates().stream()
                         .filter(ArenaTemplate::isEnabled)
-                        .filter(t -> t.isModeAllowed(kit.getId()))
+                        .filter(t -> customKit || t.isModeAllowed(kit.getId()))
                         .toList();
                 if (valid.isEmpty()) {
                     challenger.closeInventory();
@@ -385,7 +387,7 @@ public class DuelArenaGUI implements Listener {
                 template = valid.get(ThreadLocalRandom.current().nextInt(valid.size()));
             } else {
                 template = plugin.getArenaManager().getTemplate(arenaId);
-                if (template == null || !template.isEnabled() || !template.isModeAllowed(kit.getId())) {
+                if (template == null || !template.isEnabled() || (!customKit && !template.isModeAllowed(kit.getId()))) {
                     challenger.closeInventory();
                     TextUtil.sendPrefixed(challenger, "<red>Selected arena is not available for this kit.");
                     return;
@@ -396,6 +398,17 @@ public class DuelArenaGUI implements Listener {
             challenger.playSound(challenger.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.0f);
             plugin.getDuelManager().sendChallenge(challenger, target, kit, template, holder.getStake());
         }
+    }
+
+    @Nullable
+    private Kit resolveKit(@NotNull Player player, @NotNull String kitId) {
+        Kit official = plugin.getKitManager().getKit(kitId);
+        if (official != null) return official;
+        if (plugin.getProfileManager() == null) return null;
+        com.apexpvp.profile.PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
+        if (profile == null) return null;
+        com.apexpvp.kit.CustomKit custom = profile.getCustomKit(kitId);
+        return custom != null ? custom.toKit() : null;
     }
 
     @EventHandler

@@ -55,6 +55,30 @@ public class ArenaWizard implements Listener {
         NAME
     }
 
+    /**
+     * Resolved area for the wizard's first step. Explicit wand corners always win over
+     * a WorldEdit selection because they are the most recent, deliberate input and a
+     * stale selection can otherwise silently override the blocks the admin clicked.
+     */
+    record AreaSelection(@NotNull Location min, @NotNull Location max, boolean fromWand) {
+    }
+
+    @Nullable
+    static AreaSelection resolveAreaSelection(@Nullable ArenaBounds worldEditBounds,
+                                              @Nullable Location pos1,
+                                              @Nullable Location pos2,
+                                              @NotNull org.bukkit.World fallbackWorld) {
+        if (pos1 != null && pos2 != null) {
+            return new AreaSelection(pos1, pos2, true);
+        }
+        if (worldEditBounds != null) {
+            Location min = new Location(fallbackWorld, worldEditBounds.getMinX(), worldEditBounds.getMinY(), worldEditBounds.getMinZ());
+            Location max = new Location(fallbackWorld, worldEditBounds.getMaxX(), worldEditBounds.getMaxY(), worldEditBounds.getMaxZ());
+            return new AreaSelection(min, max, false);
+        }
+        return null;
+    }
+
     private static final class Session {
         private Step step = Step.AREA;
         private Location pos1;
@@ -235,15 +259,9 @@ public class ArenaWizard implements Listener {
         }
         if (lower.equals("confirm") || lower.equals("use") || lower.equals("selection")) {
             ArenaBounds we = WorldEditHook.getPlayerSelectionBounds(player);
-            if (we != null) {
-                int minY = we.getMinY();
-                Location min = new Location(player.getWorld(), we.getMinX(), minY, we.getMinZ());
-                Location max = new Location(player.getWorld(), we.getMaxX(), we.getMaxY(), we.getMaxZ());
-                applySelection(player, session, min, max);
-                return;
-            }
-            if (session.pos1 != null && session.pos2 != null) {
-                applySelection(player, session, session.pos1, session.pos2);
+            AreaSelection selection = resolveAreaSelection(we, session.pos1, session.pos2, player.getWorld());
+            if (selection != null) {
+                applySelection(player, session, selection.min(), selection.max());
                 return;
             }
             TextUtil.sendPrefixed(player, "<red>No WorldEdit selection or wand corners found. "

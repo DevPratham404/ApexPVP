@@ -224,6 +224,15 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
         }
 
         Kit kit = plugin.getKitManager().getKit(args[1]);
+        if (kit == null) {
+            PlayerProfile challengerProfile = plugin.getProfileManager() != null
+                    ? plugin.getProfileManager().getProfile(player.getUniqueId()) : null;
+            com.apexpvp.kit.CustomKit custom = challengerProfile != null
+                    ? challengerProfile.getCustomKit(args[1]) : null;
+            if (custom != null) {
+                kit = custom.toKit();
+            }
+        }
         if (kit == null || !kit.isEnabled()) {
             TextUtil.sendPrefixed(player, "<red>Kit '<yellow>" + args[1] + "</yellow>' " + (kit == null ? "not found." : "is currently disabled.") + (kit == null ? " Choose a kit in the GUI or check <yellow>/kit list</yellow>." : ""));
             return true;
@@ -269,6 +278,14 @@ public class DuelCommand implements CommandExecutor, TabCompleter {
             completions.add("item");
             for (Kit k : plugin.getKitManager().getAllKits()) {
                 if (k.isEnabled()) completions.add(k.getId());
+            }
+            if (sender instanceof Player p && plugin.getProfileManager() != null) {
+                PlayerProfile profile = plugin.getProfileManager().getProfile(p.getUniqueId());
+                if (profile != null) {
+                    for (com.apexpvp.kit.CustomKit custom : profile.getAllCustomKits().values()) {
+                        completions.add(custom.getId());
+                    }
+                }
             }
         } else if (args.length == 3) {
             completions.add("0");

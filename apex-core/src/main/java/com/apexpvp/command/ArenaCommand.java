@@ -156,10 +156,20 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
 
                 String displayName = args.length >= 3 ? args[2] : id;
                 ArenaBounds bounds = null;
+                String schematicFileName = null;
+                File copiedSchematic = null;
 
                 // 1. Try to read active WorldEdit selection
                 ArenaBounds weBounds = com.apexpvp.integration.worldedit.WorldEditHook.getPlayerSelectionBounds(player);
                 if (weBounds != null) {
+                    int width = weBounds.getMaxX() - weBounds.getMinX() + 1;
+                    int depth = weBounds.getMaxZ() - weBounds.getMinZ() + 1;
+                    if (width < 5 || depth < 5) {
+                        TextUtil.sendPrefixed(player, "<red>Your WorldEdit selection is too small. "
+                                + "Select at least a 5x5 area.");
+                        return true;
+                    }
+
                     int centerX = (weBounds.getMinX() + weBounds.getMaxX()) / 2;
                     int centerZ = (weBounds.getMinZ() + weBounds.getMaxZ()) / 2;
                     int minY = weBounds.getMinY();
@@ -171,8 +181,32 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                     int relMaxY = Math.max(25, weBounds.getMaxY() - minY);
 
                     bounds = new ArenaBounds(relMinX, 0, relMinZ, relMaxX, relMaxY, relMaxZ);
+                    schematicFileName = id + ".schem";
+
+                    // Actually copy the selected blocks into the schematic that the new
+                    // arena cell will paste. Merely registering the bounds is not enough.
+                    File schematicsFolder = plugin.getArenaManager().getSchematicsFolder();
+                    if (schematicsFolder == null && plugin.getDataFolder() != null) {
+                        schematicsFolder = new File(plugin.getDataFolder(), "schematics");
+                    }
+                    if (schematicsFolder == null) {
+                        TextUtil.sendPrefixed(player, "<red>Could not locate the arena schematics folder.");
+                        return true;
+                    }
+                    copiedSchematic = new File(schematicsFolder, schematicFileName);
+                    boolean copied = com.apexpvp.integration.worldedit.WorldEditHook.saveRegionAsSchematic(
+                            player.getWorld(),
+                            weBounds.getMinX(), weBounds.getMinY(), weBounds.getMinZ(),
+                            weBounds.getMaxX(), weBounds.getMaxY(), weBounds.getMaxZ(),
+                            copiedSchematic);
+                    if (!copied) {
+                        TextUtil.sendPrefixed(player, "<red>Could not copy your WorldEdit selection into a schematic. "
+                                + "Make sure FastAsyncWorldEdit or WorldEdit is installed and try again.");
+                        return true;
+                    }
                     TextUtil.sendPrefixed(player, "<green>Captured WorldEdit selection: <white>" +
-                            (relMaxX - relMinX) + "x" + (relMaxZ - relMinZ) + "</white> blocks!");
+                            width + "x" + depth + "</white> blocks and saved <white>" +
+                            copiedSchematic.getName() + "</white>!");
                 } else {
                     int radius = 30;
                     if (args.length >= 4) {
@@ -189,13 +223,19 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                 ArenaTemplate.SpawnPoint spawnB = new ArenaTemplate.SpawnPoint(halfX, 1.0, 0.5, 90.0f, 0.0f);
                 ArenaTemplate.SpawnPoint spec = new ArenaTemplate.SpawnPoint(0.5, 15.0, 0.5, 0.0f, 45.0f);
 
-                boolean created = plugin.getArenaManager().createTemplate(id, displayName, bounds, spawnA, spawnB, spec);
+                boolean created = schematicFileName != null
+                        ? plugin.getArenaManager().createTemplate(id, displayName, bounds, spawnA, spawnB, spec, schematicFileName)
+                        : plugin.getArenaManager().createTemplate(id, displayName, bounds, spawnA, spawnB, spec);
                 if (created) {
                     TextUtil.sendPrefixed(player, "<gradient:#00FFAA:#00AAFF><bold>ARENA CREATED!</bold></gradient> Arena <gold>" + displayName +
                             "</gold> (<yellow>" + id + "</yellow>) is now registered!\n" +
                             "<gray>Next step: Set your spawns with <yellow>/arena setspawn " + id + " <a|b|spec></yellow>.");
                     applyDefaultArenaIcon(sender, id);
                 } else {
+                    if (copiedSchematic != null) {
+                        //noinspection ResultOfMethodCallIgnored
+                        copiedSchematic.delete();
+                    }
                     TextUtil.sendPrefixed(player, "<red>Failed to create arena template.");
                 }
                 return true;

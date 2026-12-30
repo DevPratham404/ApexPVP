@@ -91,6 +91,16 @@ public class Kit {
      * Applies this kit to a player, respecting any custom hotbar layout saved in their profile.
      */
     public void apply(@NotNull Player player, @Nullable String customHotbarLayout) {
+        apply(player, customHotbarLayout, null);
+    }
+
+    /**
+     * Applies this kit to a player with an optional per-player cosmetic armor trim.
+     * Callers are responsible for checking the Iron+ rank requirement before passing a trim.
+     */
+    public void apply(@NotNull Player player,
+                      @Nullable String customHotbarLayout,
+                      @Nullable ArmorTrimSelection trim) {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
@@ -144,8 +154,16 @@ public class Kit {
         // Set storage contents (slots 0..35) without wiping armor/offhand
         player.getInventory().setStorageContents(finalContents);
 
-        // Set armor contents (slots 36..39)
-        player.getInventory().setArmorContents(cloneItemArray(armorContents, 4));
+        // Set armor contents (slots 36..39), applying the player's chosen trim when present
+        ItemStack[] finalArmor = cloneItemArray(armorContents, 4);
+        if (trim != null) {
+            org.bukkit.inventory.meta.trim.TrimMaterial material = trim.resolveMaterial();
+            org.bukkit.inventory.meta.trim.TrimPattern pattern = trim.resolvePattern();
+            if (material != null && pattern != null) {
+                finalArmor = ArmorTrimSelection.applyToArmor(finalArmor, material, pattern);
+            }
+        }
+        player.getInventory().setArmorContents(finalArmor);
 
         // Set offhand (slot 40)
         if (offHand != null) {

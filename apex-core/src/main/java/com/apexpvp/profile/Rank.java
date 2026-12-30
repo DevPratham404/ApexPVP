@@ -116,6 +116,55 @@ public enum Rank {
         return bestMatch;
     }
 
+    /**
+     * @return {@code true} when this rank is the same tier as or higher than {@code other}.
+     */
+    public boolean isAtLeast(@NotNull Rank other) {
+        return this.ordinal() >= other.ordinal();
+    }
+
+    /**
+     * Strict parser used by admin commands and validation. Unlike {@link #fromString(String)}
+     * this returns {@code null} for unknown names instead of silently defaulting to COPPER_1.
+     * Accepts canonical names, compact names like {@code iron1}, spacing/dash variants and
+     * legacy sub-rank aliases such as {@code IRON_ST}.
+     */
+    @Nullable
+    public static Rank parseStrict(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String norm = raw.trim().toUpperCase(java.util.Locale.ROOT)
+                .replace(' ', '_')
+                .replace('-', '_');
+        if (norm.matches("(COPPER|IRON|GOLD|DIAMOND|EMERALD|NETHERITE)[123]")) {
+            norm = norm.substring(0, norm.length() - 1) + "_" + norm.charAt(norm.length() - 1);
+        }
+        switch (norm) {
+            case "IRON_ST" -> { return IRON_1; }
+            case "IRON_LT" -> { return IRON_2; }
+            case "IRON_MT", "IRON_HT" -> { return IRON_3; }
+            case "GOLD_ST" -> { return GOLD_1; }
+            case "GOLD_LT" -> { return GOLD_2; }
+            case "GOLD_MT", "GOLD_HT" -> { return GOLD_3; }
+            case "DIAMOND_ST" -> { return DIAMOND_1; }
+            case "DIAMOND_LT" -> { return DIAMOND_2; }
+            case "DIAMOND_MT", "DIAMOND_HT" -> { return DIAMOND_3; }
+            case "EMERALD_ST" -> { return EMERALD_1; }
+            case "EMERALD_LT" -> { return EMERALD_2; }
+            case "EMERALD_MT", "EMERALD_HT" -> { return EMERALD_3; }
+            case "NETHERITE_ST" -> { return NETHERITE_1; }
+            case "NETHERITE_LT" -> { return NETHERITE_2; }
+            case "NETHERITE_MT", "NETHERITE_HT" -> { return NETHERITE_3; }
+            default -> {}
+        }
+        try {
+            return valueOf(norm);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     @NotNull
     public static Rank fromString(@Nullable String raw) {
         if (raw == null || raw.isBlank()) {

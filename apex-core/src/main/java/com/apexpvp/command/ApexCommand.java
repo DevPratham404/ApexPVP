@@ -8,6 +8,7 @@ import com.apexpvp.kit.Kit;
 import com.apexpvp.match.Match;
 import com.apexpvp.match.types.SimulatedDuelMatch;
 import com.apexpvp.profile.PlayerProfile;
+import com.apexpvp.profile.Rank;
 import com.apexpvp.util.TextUtil;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
@@ -74,6 +75,12 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
             }
             case "eco" -> {
                 return handleEco(sender, args);
+            }
+            case "elo" -> {
+                return handleElo(sender, args);
+            }
+            case "rank" -> {
+                return handleRank(sender, args);
             }
             case "leave" -> {
                 return handleLeave(sender);
@@ -270,6 +277,144 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
         }
 
         return true;
+    }
+
+    private boolean handleElo(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("apexpvp.admin")) {
+            sender.sendMessage(TextUtil.parse("<red>You do not have permission to manage player ELO."));
+            return true;
+        }
+        if (args.length < 3) {
+            sender.sendMessage(TextUtil.parse("<yellow>Usage: /apex elo <get|give|take|set> <player> [amount]"));
+            return true;
+        }
+        String action = args[1].toLowerCase();
+        if (!action.equals("get") && !action.equals("give") && !action.equals("take") && !action.equals("set")) {
+            sender.sendMessage(TextUtil.parse("<yellow>Unknown ELO action. Usage: /apex elo <get|give|take|set> <player> [amount]"));
+            return true;
+        }
+        Player target = Bukkit.getPlayerExact(args[2]);
+        if (target == null || !target.isOnline()) {
+            TextUtil.sendPrefixed(sender, "<red>Player '<yellow>" + args[2] + "</yellow>' is not online.");
+            return true;
+        }
+        PlayerProfile profile = plugin.getProfileManager().getProfile(target.getUniqueId());
+        if (profile == null) {
+            TextUtil.sendPrefixed(sender, "<red>Profile data for " + target.getName() + " is not loaded.");
+            return true;
+        }
+        if (action.equals("get")) {
+            TextUtil.sendPrefixed(sender, "<gold>" + target.getName() + "</gold> has <yellow>" + profile.getElo()
+                    + " ELO</yellow> and rank " + profile.getRank().getMiniMessageDisplay() + "<reset>.");
+            return true;
+        }
+        if (args.length < 4) {
+            sender.sendMessage(TextUtil.parse("<yellow>Usage: /apex elo <give|take|set> <player> <amount>"));
+            return true;
+        }
+        int amount;
+        try {
+            amount = Integer.parseInt(args[3]);
+            if (amount < 0) throw new NumberFormatException();
+        } catch (NumberFormatException e) {
+            sender.sendMessage(TextUtil.parse("<red>ELO amount must be a non-negative integer."));
+            return true;
+        }
+        int before = profile.getElo();
+        int after;
+        switch (action) {
+            case "give" -> after = profile.modifyElo(amount);
+            case "take" -> after = profile.modifyElo(-amount);
+            default -> {
+                profile.setElo(amount);
+                after = profile.getElo();
+            }
+        }
+        plugin.getProfileManager().saveProfile(profile);
+        TextUtil.sendPrefixed(sender, "<green>Updated ELO of <gold>" + target.getName() + "</gold>: <gray>"
+                + before + " → <yellow>" + after + "</yellow> <gray>(rank "
+                + profile.getRank().getDisplayName() + ").</gray>");
+        return true;
+    }
+
+    private boolean handleRank(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("apexpvp.admin")) {
+            sender.sendMessage(TextUtil.parse("<red>You do not have permission to manage player ranks."));
+            return true;
+        }
+        if (args.length < 3) {
+            sender.sendMessage(TextUtil.parse("<yellow>Usage: /apex rank <get|set|rankup|reset> <player> [rank]"));
+            return true;
+        }
+        String action = args[1].toLowerCase();
+        if (!action.equals("get") && !action.equals("set") && !action.equals("rankup") && !action.equals("reset")) {
+            sender.sendMessage(TextUtil.parse("<yellow>Unknown rank action. Usage: /apex rank <get|set|rankup|reset> <player> [rank]"));
+            return true;
+        }
+        Player target = Bukkit.getPlayerExact(args[2]);
+        if (target == null || !target.isOnline()) {
+            TextUtil.sendPrefixed(sender, "<red>Player '<yellow>" + args[2] + "</yellow>' is not online.");
+            return true;
+        }
+        PlayerProfile profile = plugin.getProfileManager().getProfile(target.getUniqueId());
+        if (profile == null) {
+            TextUtil.sendPrefixed(sender, "<red>Profile data for " + target.getName() + " is not loaded.");
+            return true;
+        }
+        switch (action) {
+            case "get" -> {
+                TextUtil.sendPrefixed(sender, "<gold>" + target.getName() + "</gold> is rank "
+                        + profile.getRank().getMiniMessageDisplay() + "<reset> with <yellow>"
+                        + profile.getElo() + " ELO</yellow>.");
+            }
+            case "set" -> {
+                if (args.length < 4) {
+                    sender.sendMessage(TextUtil.parse("<yellow>Usage: /apex rank set <player> <rank>"));
+                    sender.sendMessage(TextUtil.parse("<gray>Valid ranks: " + rankNames()));
+                    return true;
+                }
+                Rank rank = Rank.parseStrict(args[3]);
+                if (rank == null) {
+                    TextUtil.sendPrefixed(sender, "<red>Unknown rank '<yellow>" + args[3] + "</yellow>'. Valid ranks: <gray>"
+                            + rankNames());
+                    return true;
+                }
+                Rank before = profile.getRank();
+                profile.setRank(rank);
+                plugin.getProfileManager().saveProfile(profile);
+                TextUtil.sendPrefixed(sender, "<green>Set rank of <gold>" + target.getName() + "</gold> from "
+                        + before.getMiniMessageDisplay() + "<green> to " + rank.getMiniMessageDisplay() + "<green>.");
+            }
+            case "rankup" -> {
+                Rank before = profile.getRank();
+                Rank next = before.getNextRank();
+                boolean promoted = plugin.getProfileManager().adminRankup(profile, target);
+                if (promoted) {
+                    TextUtil.sendPrefixed(sender, "<green>Promoted <gold>" + target.getName() + "</gold> to "
+                            + profile.getRank().getMiniMessageDisplay() + "<green> (ELO " + profile.getElo() + ").");
+                } else if (next == null) {
+                    TextUtil.sendPrefixed(sender, "<yellow>" + target.getName() + " is already at the pinnacle rank.");
+                } else {
+                    TextUtil.sendPrefixed(sender, "<yellow>" + target.getName() + " needs <gold>"
+                            + next.getEloThreshold() + " ELO</gold> to reach " + next.getMiniMessageDisplay()
+                            + "<yellow> (currently " + profile.getElo() + ").");
+                }
+            }
+            case "reset" -> {
+                profile.setRank(Rank.COPPER_1);
+                profile.setElo(800);
+                plugin.getProfileManager().saveProfile(profile);
+                TextUtil.sendPrefixed(sender, "<green>Reset <gold>" + target.getName()
+                        + "</gold> to <yellow>COPPER_1</yellow> and <yellow>800 ELO</yellow>.");
+            }
+            default -> {
+            }
+        }
+        return true;
+    }
+
+    private static String rankNames() {
+        return Arrays.stream(Rank.values()).map(Rank::name).reduce((a, b) -> a + ", " + b).orElse("");
     }
 
     private boolean handleArena(CommandSender sender, String[] args) {
@@ -486,6 +631,8 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(TextUtil.parse("<gold>/apex arena <list|create|dupe|tp|setspawnA|setspawnB|setspec|seticon> <gray>- Arena grid manager"));
         sender.sendMessage(TextUtil.parse("<gold>/apex simduel <kit> [difficulty] [stake] <gray>- Solo 2-player combat simulation"));
         sender.sendMessage(TextUtil.parse("<gold>/apex eco <give|take|set> <player> <amount> <gray>- Administrative economy management"));
+        sender.sendMessage(TextUtil.parse("<gold>/apex elo <get|give|take|set> <player> [amount] <gray>- View or adjust player ELO"));
+        sender.sendMessage(TextUtil.parse("<gold>/apex rank <get|set|rankup|reset> <player> [rank] <gray>- View or manage player ranks"));
         sender.sendMessage(TextUtil.parse("<gold>/apex leave <gray>- Forfeit your current match"));
         sender.sendMessage(TextUtil.parse("<gold>/apex reload <gray>- Reload configuration files"));
         sender.sendMessage(TextUtil.parse("<gold>/stats [player] <gray>- View player ranking profile"));
@@ -500,7 +647,7 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
                                                 @NotNull String label,
                                                 @NotNull String[] args) {
         if (args.length == 1) {
-            List<String> list = new ArrayList<>(Arrays.asList("editor", "arena", "simduel", "eco", "leave", "reload", "help"));
+            List<String> list = new ArrayList<>(Arrays.asList("editor", "arena", "simduel", "eco", "elo", "rank", "leave", "reload", "help"));
             return list;
         }
 
@@ -524,6 +671,28 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
                 return Arrays.asList("EASY", "MEDIUM", "HARD", "HACKER");
             } else if (args.length == 4) {
                 return Arrays.asList("0", "50", "100", "250", "500");
+            }
+        } else if (sub.equals("elo")) {
+            if (args.length == 2) {
+                return Arrays.asList("get", "give", "take", "set");
+            } else if (args.length == 3) {
+                List<String> players = new ArrayList<>();
+                for (Player p : Bukkit.getOnlinePlayers()) players.add(p.getName());
+                return players;
+            } else if (args.length == 4) {
+                return Arrays.asList("50", "100", "250", "500");
+            }
+        } else if (sub.equals("rank")) {
+            if (args.length == 2) {
+                return Arrays.asList("get", "set", "rankup", "reset");
+            } else if (args.length == 3) {
+                List<String> players = new ArrayList<>();
+                for (Player p : Bukkit.getOnlinePlayers()) players.add(p.getName());
+                return players;
+            } else if (args.length == 4 && args[1].equalsIgnoreCase("set")) {
+                List<String> ranks = new ArrayList<>();
+                for (Rank rank : Rank.values()) ranks.add(rank.name());
+                return ranks;
             }
         } else if (sub.equals("eco")) {
             if (args.length == 2) {

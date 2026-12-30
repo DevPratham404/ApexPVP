@@ -4,6 +4,7 @@ import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.arena.ArenaTemplate;
 import com.apexpvp.arena.SafeSpawnFinder;
+import com.apexpvp.kit.ArmorTrimSelection;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.profile.PlayerProfile;
 import com.apexpvp.util.TextUtil;
@@ -138,7 +139,8 @@ public abstract class Match {
             if (!ownInventory) {
                 PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
                 String customLayout = (profile != null) ? profile.getCustomHotbar(kit.getId()) : null;
-                kit.apply(player, customLayout);
+                ArmorTrimSelection trim = ArmorTrimSelection.forProfile(profile, kit.getId());
+                kit.apply(player, customLayout, trim);
             }
         }
 

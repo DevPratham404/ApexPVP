@@ -27,6 +27,10 @@ class DatabaseSchemaTest {
             assertTrue(hasPlayersTable, "Must create apex_players for " + type);
             assertTrue(hasStatsTable, "Must create apex_player_stats for " + type);
             assertTrue(hasLayoutsTable, "Must create apex_player_kit_layouts for " + type);
+            assertTrue(statements.stream().anyMatch(s -> s.contains("apex_player_armor_trims")),
+                    "Must create apex_player_armor_trims for " + type);
+            assertTrue(statements.stream().anyMatch(s -> s.contains("apex_player_custom_kits")),
+                    "Must create apex_player_custom_kits for " + type);
             assertTrue(hasHistoryTable, "Must create apex_match_history for " + type);
 
             assertTrue(statements.stream().anyMatch(s -> s.contains("current_streak")), "Must define current_streak for " + type);

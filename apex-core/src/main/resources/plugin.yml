@@ -38,11 +38,11 @@ commands:
     description: Open the Practice Hub (Bot Fights + PvP Skill Drills), check progress, or leave a drill
     usage: /practice [stop|leave|progress|restart|<kit> [tier]]
   rankup:
-    description: Advance to the next competitive rank tier
-    usage: /rankup
+    description: Advance your competitive rank (or promote another player as an admin)
+    usage: /rankup [player]
   apex:
     description: Master administrative command and solo combat simulator
-    usage: /apex <editor|arena|simduel|eco|leave|reload|help>
+    usage: /apex <editor|arena|simduel|eco|elo|rank|leave|reload|help>
   stats:
     description: View your or another player's competitive stats and rank
     usage: /stats [player]
@@ -60,7 +60,7 @@ commands:
     aliases: [spectate, watch]
   kits:
     description: Open the kit selection menu or configure combat kits
-    usage: /kits [list|create|set|seticon|delete|give|editor]
+    usage: /kits [list|editor|trim|custom|create|clone|set|seticon|category|delete|give|get|reload]
     aliases: [kit]
   kiteditor:
     description: Open the visual kit layout editor to customize your hotbar

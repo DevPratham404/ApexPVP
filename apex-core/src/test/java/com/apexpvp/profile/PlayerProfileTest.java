@@ -1,5 +1,6 @@
 package com.apexpvp.profile;
 
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -98,5 +99,25 @@ class PlayerProfileTest {
         assertEquals(5, successfulDeductions.get(), "Exactly 5 deductions should succeed");
         assertEquals(5, failedDeductions.get(), "Remaining 5 deductions must fail due to zero balance");
         assertEquals(0.0, profile.getCoins(), 0.0001, "Final balance must be exactly 0.0 and never negative");
+    }
+
+    @Test
+    @DisplayName("Armor trim and custom kit choices are scoped per profile and mark dirty")
+    void testArmorTrimsAndCustomKits() {
+        PlayerProfile profile = new PlayerProfile(UUID.randomUUID(), "Steve");
+        assertNull(profile.getArmorTrim("nodebuff"));
+        profile.setArmorTrim("NodeBuff", "gold:vex");
+        assertEquals("gold:vex", profile.getArmorTrim("nodebuff"));
+        assertTrue(profile.getAllArmorTrims().containsKey("nodebuff"));
+        profile.removeArmorTrim("nodebuff");
+        assertNull(profile.getArmorTrim("nodebuff"));
+
+        com.apexpvp.kit.CustomKit custom = new com.apexpvp.kit.CustomKit("mykit", "My Kit",
+                new ItemStack[36], new ItemStack[4], null);
+        profile.putCustomKit(custom);
+        assertSame(custom, profile.getCustomKit("MYKIT"));
+        assertEquals(1, profile.getAllCustomKits().size());
+        profile.removeCustomKit("mykit");
+        assertNull(profile.getCustomKit("mykit"));
     }
 }

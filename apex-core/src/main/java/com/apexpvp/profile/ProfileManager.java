@@ -1,6 +1,7 @@
 package com.apexpvp.profile;
 
 import com.apexpvp.database.DatabaseManager;
+import com.apexpvp.kit.CustomKit;
 import com.apexpvp.database.DatabaseType;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -137,6 +138,34 @@ public class ProfileManager {
                     }
                 }
 
+                // 4. Fetch per-player armor trim selections
+                String queryTrims = "SELECT kit_id, trim_value FROM apex_player_armor_trims WHERE uuid = ?";
+                try (PreparedStatement ps = conn.prepareStatement(queryTrims)) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            profile.setArmorTrim(rs.getString("kit_id"), rs.getString("trim_value"));
+                        }
+                    }
+                }
+
+                // 5. Fetch player-authored custom kits
+                String queryCustomKits = "SELECT kit_id, display_name, serialized_items FROM apex_player_custom_kits WHERE uuid = ?";
+                try (PreparedStatement ps = conn.prepareStatement(queryCustomKits)) {
+                    ps.setString(1, uuid.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            CustomKit custom = CustomKit.deserialize(
+                                    rs.getString("kit_id"),
+                                    rs.getString("display_name"),
+                                    rs.getString("serialized_items"));
+                            if (custom != null) {
+                                profile.putCustomKit(custom);
+                            }
+                        }
+                    }
+                }
+
                 profile.markClean();
                 profileCache.put(uuid, profile);
                 return profile;
@@ -180,6 +209,8 @@ public class ProfileManager {
                     savePlayerInternal(conn, profile);
                     saveStatsInternal(conn, profile);
                     saveLayoutsInternal(conn, profile);
+                    saveArmorTrimsInternal(conn, profile);
+                    saveCustomKitsInternal(conn, profile);
 
                     conn.commit();
                     profile.markClean();
@@ -314,6 +345,119 @@ public class ProfileManager {
             }
             ps.executeBatch();
         }
+    }
+
+    private void saveArmorTrimsInternal(@NotNull Connection conn, @NotNull PlayerProfile profile) throws SQLException {
+        if (profile.getAllArmorTrims().isEmpty()) return;
+
+        DatabaseType type = databaseManager.getDatabaseType();
+        String sql = switch (type) {
+            case SQLITE, POSTGRESQL -> """
+                INSERT INTO apex_player_armor_trims (uuid, kit_id, trim_value, updated_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(uuid, kit_id) DO UPDATE SET
+                    trim_value = EXCLUDED.trim_value,
+                    updated_at = CURRENT_TIMESTAMP;
+                """;
+            case MYSQL, MARIADB -> """
+                INSERT INTO apex_player_armor_trims (uuid, kit_id, trim_value, updated_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON DUPLICATE KEY UPDATE
+                    trim_value = VALUES(trim_value),
+                    updated_at = CURRENT_TIMESTAMP;
+                """;
+        };
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (Map.Entry<String, String> entry : profile.getAllArmorTrims().entrySet()) {
+                ps.setString(1, profile.getUuid().toString());
+                ps.setString(2, entry.getKey());
+                ps.setString(3, entry.getValue());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private void saveCustomKitsInternal(@NotNull Connection conn, @NotNull PlayerProfile profile) throws SQLException {
+        if (profile.getAllCustomKits().isEmpty()) return;
+
+        DatabaseType type = databaseManager.getDatabaseType();
+        String sql = switch (type) {
+            case SQLITE, POSTGRESQL -> """
+                INSERT INTO apex_player_custom_kits (uuid, kit_id, display_name, serialized_items, updated_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(uuid, kit_id) DO UPDATE SET
+                    display_name = EXCLUDED.display_name,
+                    serialized_items = EXCLUDED.serialized_items,
+                    updated_at = CURRENT_TIMESTAMP;
+                """;
+            case MYSQL, MARIADB -> """
+                INSERT INTO apex_player_custom_kits (uuid, kit_id, display_name, serialized_items, updated_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON DUPLICATE KEY UPDATE
+                    display_name = VALUES(display_name),
+                    serialized_items = VALUES(serialized_items),
+                    updated_at = CURRENT_TIMESTAMP;
+                """;
+        };
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (CustomKit kit : profile.getAllCustomKits().values()) {
+                ps.setString(1, profile.getUuid().toString());
+                ps.setString(2, kit.getId());
+                ps.setString(3, kit.getDisplayName());
+                ps.setString(4, kit.serialize());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /**
+     * Removes a player's custom kit from memory and deletes its database row.
+     */
+    @NotNull
+    public CompletableFuture<Void> deleteCustomKit(@NotNull UUID uuid, @NotNull String kitId) {
+        PlayerProfile profile = getProfile(uuid);
+        if (profile != null) {
+            profile.removeCustomKit(kitId);
+        }
+        return CompletableFuture.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection()) {
+                String sql = "DELETE FROM apex_player_custom_kits WHERE uuid = ? AND kit_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, uuid.toString());
+                    ps.setString(2, kitId.toLowerCase());
+                    ps.executeUpdate();
+                }
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to delete custom kit for " + uuid + " (" + kitId + ")", e);
+            }
+        });
+    }
+
+    /**
+     * Removes a player's armor trim choice for a kit in memory and deletes the database row.
+     */
+    @NotNull
+    public CompletableFuture<Void> resetArmorTrim(@NotNull UUID uuid, @NotNull String kitId) {
+        PlayerProfile profile = getProfile(uuid);
+        if (profile != null) {
+            profile.removeArmorTrim(kitId);
+        }
+        return CompletableFuture.runAsync(() -> {
+            try (Connection conn = databaseManager.getConnection()) {
+                String sql = "DELETE FROM apex_player_armor_trims WHERE uuid = ? AND kit_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, uuid.toString());
+                    ps.setString(2, kitId.toLowerCase());
+                    ps.executeUpdate();
+                }
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to delete armor trim for " + uuid + " (" + kitId + ")", e);
+            }
+        });
     }
 
     /**
@@ -469,6 +613,49 @@ public class ProfileManager {
         try {
             plugin.getServer().broadcast(com.apexpvp.util.TextUtil.prefixed("<gold>" + profile.getUsername() + "</gold> reached rank " + targetRank.getMiniMessageDisplay() + "<reset>!"));
         } catch (Throwable ignored) {}
+        return true;
+    }
+
+    /**
+     * Administrative promotion used by {@code /rankup <player>} and
+     * {@code /apex rank rankup <player>}. Promotes directly to the highest rank
+     * unlocked by the player's current ELO without charging an economy fee.
+     *
+     * @return {@code true} if the rank was advanced.
+     */
+    public boolean adminRankup(@NotNull PlayerProfile profile, @Nullable Player player) {
+        Rank current = profile.getRank();
+        Rank target = Rank.fromElo(profile.getElo());
+        if (target.ordinal() <= current.ordinal()) {
+            return false;
+        }
+        profile.setRank(target);
+        if (player != null && player.isOnline()) {
+            net.kyori.adventure.title.Title title = net.kyori.adventure.title.Title.title(
+                    com.apexpvp.util.TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>RANK PROMOTION!</bold></gradient>"),
+                    com.apexpvp.util.TextUtil.parse("<yellow>You reached " + target.getDisplayName() + "!</yellow>"),
+                    net.kyori.adventure.title.Title.Times.times(
+                            java.time.Duration.ofMillis(100),
+                            java.time.Duration.ofMillis(2500),
+                            java.time.Duration.ofMillis(500)
+                    )
+            );
+            player.showTitle(title);
+            try {
+                player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f, 1.0f);
+            } catch (Throwable ignored) {}
+            com.apexpvp.util.TextUtil.sendPrefixed(player,
+                    "<gradient:#00FFAA:#00AAFF><bold>RANK PROMOTION!</bold></gradient> You are now "
+                            + target.getMiniMessageDisplay() + "<reset>!");
+        }
+        if (plugin instanceof com.apexpvp.ApexPvPPlugin apex && apex.getLobbyBossBarManager() != null && player != null) {
+            apex.getLobbyBossBarManager().update(player);
+        }
+        try {
+            plugin.getServer().broadcast(com.apexpvp.util.TextUtil.prefixed("<gold>" + profile.getUsername()
+                    + "</gold> reached rank " + target.getMiniMessageDisplay() + "<reset>!"));
+        } catch (Throwable ignored) {
+        }
         return true;
     }
 

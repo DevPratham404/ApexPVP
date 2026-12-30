@@ -2,6 +2,7 @@ package com.apexpvp.command;
 
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.kit.Kit;
+import com.apexpvp.profile.PlayerProfile;
 import com.apexpvp.ui.gui.KitGUI;
 import com.apexpvp.util.TextUtil;
 import org.bukkit.Bukkit;
@@ -129,7 +130,9 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                     TextUtil.sendPrefixed(player, "<red>Kit '" + id + "' not found.");
                     return true;
                 }
-                kit.apply(player, null);
+                PlayerProfile profile = plugin.getProfileManager() != null
+                        ? plugin.getProfileManager().getProfile(player.getUniqueId()) : null;
+                kit.apply(player, null, com.apexpvp.kit.ArmorTrimSelection.forProfile(profile, kit.getId()));
                 TextUtil.sendPrefixed(player, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow> into your inventory.");
                 TextUtil.sendPrefixed(player, "<gray>Tip: Modify items in your inventory and run <yellow>/kit set " + kit.getId() + "</yellow> to update it!");
                 return true;
@@ -305,6 +308,77 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 }
                 return true;
             }
+            case "custom", "customkit", "customkits" -> {
+                handleCustomKit(sender, args);
+                return true;
+            }
+            case "trim", "trims", "armortrim" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(TextUtil.parse("<red>Only in-game players can customize armor trims."));
+                    return true;
+                }
+                if (args.length < 2) {
+                    TextUtil.sendPrefixed(player, "<yellow>Usage: /kit trim <kit> [material pattern|clear]");
+                    TextUtil.sendPrefixed(player, "<gray>Materials: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
+                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
+                    TextUtil.sendPrefixed(player, "<gray>Or run <yellow>/kit trim <kit></yellow> to open the trim picker GUI.");
+                    return true;
+                }
+                String kitId = args[1].toLowerCase();
+                Kit kit = plugin.getKitManager().getKit(kitId);
+                if (kit == null) {
+                    TextUtil.sendPrefixed(player, "<red>Kit '" + kitId + "' not found.");
+                    return true;
+                }
+                PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
+                if (profile == null) {
+                    TextUtil.sendPrefixed(player, "<red>Profile data not loaded.");
+                    return true;
+                }
+                if (!com.apexpvp.kit.ArmorTrimSelection.canUseTrims(profile.getRank())) {
+                    TextUtil.sendPrefixed(player, "<red>Armor trims are only available to <gold>Iron</gold> rank and above.");
+                    return true;
+                }
+                if (args.length == 2) {
+                    if (plugin.getArmorTrimGUI() != null) {
+                        plugin.getArmorTrimGUI().open(player, kit);
+                    } else {
+                        TextUtil.sendPrefixed(player, "<red>Trim picker is unavailable.");
+                    }
+                    return true;
+                }
+                String action = args[2].toLowerCase();
+                if (action.equals("clear") || action.equals("remove") || action.equals("reset") || action.equals("off") || action.equals("none")) {
+                    plugin.getProfileManager().resetArmorTrim(player.getUniqueId(), kit.getId());
+                    TextUtil.sendPrefixed(player, "<yellow>Armor trim removed for <gold>" + kit.getDisplayName() + "</gold>.");
+                    return true;
+                }
+                if (args.length < 4) {
+                    TextUtil.sendPrefixed(player, "<red>Usage: /kit trim <kit> <material> <pattern>");
+                    TextUtil.sendPrefixed(player, "<gray>Materials: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
+                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
+                    return true;
+                }
+                com.apexpvp.kit.ArmorTrimSelection selection =
+                        new com.apexpvp.kit.ArmorTrimSelection(args[2], args[3]);
+                if (!selection.isValid()) {
+                    TextUtil.sendPrefixed(player, "<red>Unknown trim material or pattern. Materials: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
+                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
+                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
+                    return true;
+                }
+                profile.setArmorTrim(kit.getId(), selection.serialize());
+                plugin.getProfileManager().saveProfile(profile);
+                TextUtil.sendPrefixed(player, "<green>Armor trim set for <gold>" + kit.getDisplayName()
+                        + "</gold>: <yellow>" + selection.material() + "</yellow> / <yellow>"
+                        + selection.pattern() + "</yellow>.");
+                return true;
+            }
             case "give" -> {
                 if (!sender.hasPermission("apexpvp.kit.admin")) {
                     sender.sendMessage(TextUtil.parse("<red>You do not have permission to give kits."));
@@ -324,7 +398,9 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                     TextUtil.sendPrefixed(sender, "<red>Kit '" + args[2] + "' not found.");
                     return true;
                 }
-                kit.apply(target, null);
+                PlayerProfile targetProfile = plugin.getProfileManager() != null
+                        ? plugin.getProfileManager().getProfile(target.getUniqueId()) : null;
+                kit.apply(target, null, com.apexpvp.kit.ArmorTrimSelection.forProfile(targetProfile, kit.getId()));
                 TextUtil.sendPrefixed(sender, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow> to " + target.getName() + ".");
                 TextUtil.sendPrefixed(target, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow>.");
                 return true;
@@ -333,11 +409,148 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 if (sender instanceof Player player) {
                     kitGUI.open(player);
                 } else {
-                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|create|clone|set|seticon|category|delete|give|reload>");
+                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|trim|custom|create|clone|set|seticon|category|delete|give|reload>");
                 }
                 return true;
             }
         }
+    }
+
+    private void handleCustomKit(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(TextUtil.parse("<red>Only in-game players can manage custom kits."));
+            return;
+        }
+        if (plugin.getProfileManager() == null) {
+            TextUtil.sendPrefixed(player, "<red>Profile manager is unavailable.");
+            return;
+        }
+        PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
+        if (profile == null) {
+            TextUtil.sendPrefixed(player, "<red>Profile data not loaded.");
+            return;
+        }
+        if (args.length < 2) {
+            sendCustomKitUsage(player);
+            return;
+        }
+        String action = args[1].toLowerCase();
+        switch (action) {
+            case "create" -> {
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(player, "<red>Usage: /kit custom create <id> [displayName]");
+                    return;
+                }
+                String id = args[2].toLowerCase();
+                if (!com.apexpvp.kit.CustomKit.isValidId(id)) {
+                    TextUtil.sendPrefixed(player, "<red>Custom kit ids must be 1-16 characters of <yellow>a-z, 0-9, _ or -</yellow>.");
+                    return;
+                }
+                if (plugin.getKitManager().getKit(id) != null) {
+                    TextUtil.sendPrefixed(player, "<red>'" + id + "' is an official kit id. Choose a different name.");
+                    return;
+                }
+                if (profile.getCustomKit(id) != null) {
+                    TextUtil.sendPrefixed(player, "<red>You already have a custom kit named <yellow>" + id
+                            + "</yellow>. Use <yellow>/kit custom update " + id + "</yellow> to overwrite it.");
+                    return;
+                }
+                if (profile.getAllCustomKits().size() >= com.apexpvp.kit.CustomKit.MAX_CUSTOM_KITS) {
+                    TextUtil.sendPrefixed(player, "<red>You already have the maximum of <yellow>"
+                            + com.apexpvp.kit.CustomKit.MAX_CUSTOM_KITS + "</yellow> custom kits. Delete one first.");
+                    return;
+                }
+                String requestedName = args.length >= 4
+                        ? String.join(" ", Arrays.copyOfRange(args, 3, args.length))
+                        : id;
+                String displayName = com.apexpvp.kit.CustomKit.sanitizeDisplayName(requestedName, id);
+                com.apexpvp.kit.CustomKit kit = com.apexpvp.kit.CustomKit.fromPlayer(id, displayName, player);
+                if (kit.isEmpty()) {
+                    TextUtil.sendPrefixed(player, "<red>Your inventory and armor are empty. Put items in your inventory to create a custom kit.");
+                    return;
+                }
+                profile.putCustomKit(kit);
+                plugin.getProfileManager().saveProfile(profile);
+                TextUtil.sendPrefixed(player, "<green>Created custom kit <gold>" + kit.getDisplayName()
+                        + "</gold> (<yellow>" + id + "</yellow>) from your inventory (<white>"
+                        + profile.getAllCustomKits().size() + "/" + com.apexpvp.kit.CustomKit.MAX_CUSTOM_KITS
+                        + "</white>).");
+                TextUtil.sendPrefixed(player, "<gray>Equip it with <yellow>/kit custom give " + id
+                        + "</yellow> or duel with <yellow>/duel <player> " + id + "</yellow>.");
+            }
+            case "update", "set", "save" -> {
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(player, "<red>Usage: /kit custom update <id>");
+                    return;
+                }
+                String id = args[2].toLowerCase();
+                com.apexpvp.kit.CustomKit existing = profile.getCustomKit(id);
+                if (existing == null) {
+                    TextUtil.sendPrefixed(player, "<red>You do not have a custom kit named <yellow>" + id + "</yellow>.");
+                    return;
+                }
+                com.apexpvp.kit.CustomKit kit = com.apexpvp.kit.CustomKit.fromPlayer(id, existing.getDisplayName(), player);
+                if (kit.isEmpty()) {
+                    TextUtil.sendPrefixed(player, "<red>Your inventory and armor are empty. Put items in your inventory to update a custom kit.");
+                    return;
+                }
+                profile.putCustomKit(kit);
+                plugin.getProfileManager().saveProfile(profile);
+                TextUtil.sendPrefixed(player, "<green>Updated custom kit <gold>" + kit.getDisplayName()
+                        + "</gold> (<yellow>" + id + "</yellow>) from your current inventory.");
+            }
+            case "delete", "remove" -> {
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(player, "<red>Usage: /kit custom delete <id>");
+                    return;
+                }
+                String id = args[2].toLowerCase();
+                if (profile.getCustomKit(id) == null) {
+                    TextUtil.sendPrefixed(player, "<red>You do not have a custom kit named <yellow>" + id + "</yellow>.");
+                    return;
+                }
+                plugin.getProfileManager().deleteCustomKit(player.getUniqueId(), id);
+                TextUtil.sendPrefixed(player, "<green>Deleted custom kit <yellow>" + id + "</yellow>.");
+            }
+            case "give", "equip" -> {
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(player, "<red>Usage: /kit custom give <id>");
+                    return;
+                }
+                String id = args[2].toLowerCase();
+                com.apexpvp.kit.CustomKit custom = profile.getCustomKit(id);
+                if (custom == null) {
+                    TextUtil.sendPrefixed(player, "<red>You do not have a custom kit named <yellow>" + id + "</yellow>.");
+                    return;
+                }
+                custom.toKit().apply(player, null);
+                TextUtil.sendPrefixed(player, "<green>Equipped custom kit <gold>" + custom.getDisplayName()
+                        + "</gold> (<yellow>" + id + "</yellow>) into your inventory.");
+            }
+            case "list" -> {
+                java.util.Map<String, com.apexpvp.kit.CustomKit> kits = profile.getAllCustomKits();
+                sender.sendMessage(TextUtil.parse("<dark_gray>================= <gradient:#00FFAA:#00AAFF><bold>YOUR CUSTOM KITS</bold></gradient> <dark_gray>================="));
+                if (kits.isEmpty()) {
+                    sender.sendMessage(TextUtil.parse(" <gray>You have no custom kits yet. Create one with <yellow>/kit custom create <id> [name]</yellow>."));
+                } else {
+                    for (com.apexpvp.kit.CustomKit custom : kits.values()) {
+                        sender.sendMessage(TextUtil.parse(" <dark_gray>»</dark_gray> <yellow>" + custom.getId() + "</yellow>: <white>"
+                                + custom.getDisplayName() + "</white> <dark_gray>(</dark_gray><gray>/kit custom give "
+                                + custom.getId() + "</gray><dark_gray>)</dark_gray>"));
+                    }
+                    sender.sendMessage(TextUtil.parse(" <gray>Used <yellow>" + kits.size() + "/"
+                            + com.apexpvp.kit.CustomKit.MAX_CUSTOM_KITS + "</yellow> custom kit slots."));
+                }
+                sender.sendMessage(TextUtil.parse("<dark_gray>=================================================="));
+            }
+            default -> sendCustomKitUsage(player);
+        }
+    }
+
+    private static void sendCustomKitUsage(@NotNull Player player) {
+        TextUtil.sendPrefixed(player, "<yellow>Custom kits: <gold>/kit custom create <id> [name]</gold> <gray>|</gray> "
+                + "<gold>/kit custom update <id></gold> <gray>|</gray> <gold>/kit custom delete <id></gold> <gray>|</gray> "
+                + "<gold>/kit custom give <id></gold> <gray>|</gray> <gold>/kit custom list</gold>");
     }
 
     @Override
@@ -358,6 +571,8 @@ public class KitCommand implements CommandExecutor, TabCompleter {
             List<String> list = new ArrayList<>();
             list.add("list");
             list.add("editor");
+            list.add("trim");
+            list.add("custom");
             if (sender.hasPermission("apexpvp.kit.admin")) {
                 list.add("create");
                 list.add("clone");
@@ -393,6 +608,35 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 }
                 cats.add("auto");
                 return cats;
+            }
+            return Collections.emptyList();
+        }
+        if (sub.equals("trim") || sub.equals("trims") || sub.equals("armortrim")) {
+            if (args.length == 2) {
+                List<String> kits = new ArrayList<>();
+                for (Kit k : plugin.getKitManager().getEnabledKits()) kits.add(k.getId());
+                return kits;
+            } else if (args.length == 3) {
+                List<String> opts = new ArrayList<>(com.apexpvp.kit.ArmorTrimSelection.availableMaterials());
+                opts.add("clear");
+                return opts;
+            } else if (args.length == 4) {
+                return com.apexpvp.kit.ArmorTrimSelection.availablePatterns();
+            }
+            return Collections.emptyList();
+        }
+        if (sub.equals("custom") || sub.equals("customkit") || sub.equals("customkits")) {
+            if (args.length == 2) {
+                return Arrays.asList("create", "update", "delete", "give", "list");
+            }
+            if (args.length == 3 && (args[1].equalsIgnoreCase("delete") || args[1].equalsIgnoreCase("update")
+                    || args[1].equalsIgnoreCase("set") || args[1].equalsIgnoreCase("save")
+                    || args[1].equalsIgnoreCase("give") || args[1].equalsIgnoreCase("equip")
+                    || args[1].equalsIgnoreCase("remove"))) {
+                if (sender instanceof Player p && plugin.getProfileManager() != null) {
+                    PlayerProfile profile = plugin.getProfileManager().getProfile(p.getUniqueId());
+                    if (profile != null) return new ArrayList<>(profile.getAllCustomKits().keySet());
+                }
             }
             return Collections.emptyList();
         }

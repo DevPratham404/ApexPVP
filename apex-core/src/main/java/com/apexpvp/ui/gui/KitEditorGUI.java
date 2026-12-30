@@ -177,6 +177,30 @@ public class KitEditorGUI implements Listener {
         }
         inv.setItem(32, resetBtn);
 
+        // Slot 33: Armor Trim customization (Iron rank+ per-player cosmetic)
+        ItemStack trimBtn = new ItemStack(Material.WARD_ARMOR_TRIM_SMITHING_TEMPLATE);
+        ItemMeta trimMeta = trimBtn.getItemMeta();
+        if (trimMeta != null) {
+            trimMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF55FF><bold>ARMOR TRIM</bold></gradient>"));
+            List<Component> trimLore = new ArrayList<>();
+            trimLore.add(TextUtil.parse("<gray>Choose a per-player armor trim</gray>"));
+            trimLore.add(TextUtil.parse("<gray>material and pattern for this kit.</gray>"));
+            trimLore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
+            if (profile != null && com.apexpvp.kit.ArmorTrimSelection.canUseTrims(profile.getRank())) {
+                com.apexpvp.kit.ArmorTrimSelection current =
+                        com.apexpvp.kit.ArmorTrimSelection.decode(profile.getArmorTrim(kit.getId()));
+                trimLore.add(current == null
+                        ? TextUtil.parse("<gray>Current: <red>None</red>")
+                        : TextUtil.parse("<gray>Current: <gold>" + current.material() + "</gold> / <gold>" + current.pattern() + "</gold>"));
+                trimLore.add(TextUtil.parse("<yellow>Click to customize your trim</yellow>"));
+            } else {
+                trimLore.add(TextUtil.parse("<red>Requires Iron rank or above</red>"));
+            }
+            trimMeta.lore(trimLore);
+            trimBtn.setItemMeta(trimMeta);
+        }
+        inv.setItem(33, trimBtn);
+
         // 3. Hotbar row (inventory 0-8 -> GUI slots 36-44)
         for (int i = 0; i < 9; i++) {
             inv.setItem(36 + i, arranged[i]);
@@ -249,6 +273,12 @@ public class KitEditorGUI implements Listener {
             } else if (slot == 32) {
                 // Reset layout
                 handleReset(player, holder.getKit());
+            } else if (slot == 33) {
+                // Armor trim picker
+                ArmorTrimGUI trimGUI = plugin.getArmorTrimGUI();
+                if (trimGUI != null) {
+                    trimGUI.open(player, holder.getKit());
+                }
             }
         }
     }
