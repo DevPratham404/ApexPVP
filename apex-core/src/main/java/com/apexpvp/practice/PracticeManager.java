@@ -90,6 +90,11 @@ public class PracticeManager {
         gui.openKitSelect(player, mode);
     }
 
+    public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode,
+                              @Nullable com.apexpvp.ui.gui.KitMenuLayout.Category category, int page) {
+        gui.openKitSelect(player, mode, category, page);
+    }
+
     public void openTierSelect(@NotNull Player player, @NotNull BotFightMode mode, @NotNull String kitId) {
         gui.openTierSelect(player, mode, kitId);
     }

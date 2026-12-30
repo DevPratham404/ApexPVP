@@ -58,16 +58,30 @@ class DrillGraderTest {
     }
 
     @Test
-    @DisplayName("Duplicate required steps work for WIND_BURST_CHAIN")
+    @DisplayName("Duplicate required steps work for WIND_BURST_CHAIN (smash, bounce, smash)")
     void testWindBurstChainDuplicates() {
         DrillGrader grader = new DrillGrader(DrillRegistry.byId("WIND_BURST_CHAIN"));
 
-        // Mace smash before the two wind hits is out of order.
+        assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_MACE_SMASH).status());
+        assertEquals(DrillSignal.PLAYER_MACE_SMASH, grader.expected());
+        assertEquals(DrillGrader.Status.COMPLETED, grader.record(DrillSignal.PLAYER_MACE_SMASH).status());
+
+        // A non-falling mace hit is not a smash and must not complete the chain.
+        grader.reset();
+        assertEquals(DrillGrader.Status.IGNORED, grader.record(DrillSignal.PLAYER_MACE_HIT).status());
+        assertFalse(grader.isComplete());
+    }
+
+    @Test
+    @DisplayName("WIND_LAUNCH_SMASH requires the self wind launch before the smash")
+    void testWindLaunchSmashOrder() {
+        DrillGrader grader = new DrillGrader(DrillRegistry.byId("WIND_LAUNCH_SMASH"));
         assertEquals(DrillGrader.Status.FAILED, grader.record(DrillSignal.PLAYER_MACE_SMASH).status());
 
         grader.reset();
-        assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_WIND_CHARGE_HIT).status());
-        assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_WIND_CHARGE_HIT).status());
+        assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_WIND_LAUNCHED).status());
+        // A wind charge hit on the bot is not a replacement for launching yourself.
+        assertEquals(DrillGrader.Status.IGNORED, grader.record(DrillSignal.PLAYER_WIND_CHARGE_HIT).status());
         assertEquals(DrillGrader.Status.COMPLETED, grader.record(DrillSignal.PLAYER_MACE_SMASH).status());
     }
 
@@ -108,13 +122,41 @@ class DrillGraderTest {
     }
 
     @Test
-    @DisplayName("Any mace strike satisfies a generic melee hit step")
-    void testMaceSatisfiesGenericHit() {
+    @DisplayName("ANCHOR_COMBO needs the blast to damage the bot before the follow-up hit")
+    void testAnchorComboNeedsBlastDamage() {
         DrillGrader anchor = new DrillGrader(DrillRegistry.byId("ANCHOR_COMBO"));
         assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_PLACED).status());
         assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_CHARGED).status());
         assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_DETONATED).status());
-        assertEquals(DrillGrader.Status.COMPLETED, anchor.record(DrillSignal.PLAYER_MACE_SMASH).status());
+        // Swinging too early, before the explosion connects, is out of order.
+        assertEquals(DrillGrader.Status.FAILED, anchor.record(DrillSignal.PLAYER_HIT).status());
+
+        anchor.reset();
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_PLACED).status());
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_CHARGED).status());
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.PLAYER_ANCHOR_DETONATED).status());
+        assertEquals(DrillGrader.Status.ADVANCED, anchor.record(DrillSignal.BOT_CRYSTAL_DAMAGE).status());
+        assertEquals(DrillGrader.Status.COMPLETED, anchor.record(DrillSignal.PLAYER_HIT).status());
+
+        // Any mace strike still satisfies the generic melee hit step.
+        DrillGrader direct = new DrillGrader(List.of(DrillSignal.PLAYER_HIT));
+        assertEquals(DrillGrader.Status.COMPLETED, direct.record(DrillSignal.PLAYER_MACE_SMASH).status());
+    }
+
+    @Test
+    @DisplayName("Cart drills need the blast to connect with the bot")
+    void testCartDrillsNeedBlastDamage() {
+        for (String id : List.of("INSTA_CART", "CROSSBOW_CART")) {
+            DrillGrader grader = new DrillGrader(DrillRegistry.byId(id));
+            assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_CART_PLACED).status());
+            if (id.equals("INSTA_CART")) {
+                assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_CART_DETONATED).status());
+            } else {
+                assertEquals(DrillGrader.Status.ADVANCED, grader.record(DrillSignal.PLAYER_CART_SHOT).status());
+            }
+            assertFalse(grader.isComplete(), id + " cannot pass without damaging the bot");
+            assertEquals(DrillGrader.Status.COMPLETED, grader.record(DrillSignal.BOT_CRYSTAL_DAMAGE).status());
+        }
     }
 
     @Test

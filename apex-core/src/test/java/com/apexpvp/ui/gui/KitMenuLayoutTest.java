@@ -83,6 +83,49 @@ class KitMenuLayoutTest {
     }
 
     @Test
+    @DisplayName("Explicit kit category overrides id-based classification")
+    void testExplicitCategoryOverride() {
+        Kit custom = mock(Kit.class);
+        when(custom.getId()).thenReturn("my-custom-mace");
+        when(custom.getCategory()).thenReturn("classic");
+        assertEquals(KitMenuLayout.Category.CLASSIC, KitMenuLayout.categorize(custom));
+
+        Kit mace = kit("mace");
+        when(mace.getCategory()).thenReturn("smp");
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(List.of(mace, kit("crystal")));
+        assertEquals(KitMenuLayout.Category.SMP_UHC, pages.get(0).getCategory());
+        assertEquals(List.of("mace"), pages.get(0).getKits().stream().map(Kit::getId).toList());
+        assertEquals(KitMenuLayout.Category.CRYSTAL_ARCHERY, pages.get(1).getCategory());
+    }
+
+    @Test
+    @DisplayName("Category aliases normalize to canonical keys and page tabs slice by category")
+    void testCategoryAliasesAndTabs() {
+        assertEquals("classic", KitMenuLayout.normalizeCategory("Classic PvP"));
+        assertEquals("classic", KitMenuLayout.normalizeCategory(" classic-pvp "));
+        assertEquals("smp", KitMenuLayout.normalizeCategory("SMP & UHC"));
+        assertEquals("mace", KitMenuLayout.normalizeCategory("Mace & Spear"));
+        assertEquals("crystal", KitMenuLayout.normalizeCategory("Crystal & Archery"));
+        assertEquals("other", KitMenuLayout.normalizeCategory("misc"));
+        assertNull(KitMenuLayout.normalizeCategory("auto"));
+        assertNull(KitMenuLayout.normalizeCategory("nonsense-category"));
+        assertNull(KitMenuLayout.normalizeCategory(null));
+
+        List<Kit> kits = List.of(kit("mace"), kit("spear"), kit("crystal"), kit("anchor"));
+        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(kits);
+        List<KitMenuLayout.Page> macePages = KitMenuLayout.pagesFor(pages, KitMenuLayout.Category.MACE_SPEAR);
+        assertEquals(1, macePages.size());
+        assertEquals(List.of("mace", "spear"), macePages.get(0).getKits().stream().map(Kit::getId).toList());
+
+        // A category with no kits still yields one empty page so its tab is usable.
+        List<KitMenuLayout.Page> otherPages = KitMenuLayout.pagesFor(pages, KitMenuLayout.Category.OTHER);
+        assertEquals(1, otherPages.size());
+        assertTrue(otherPages.get(0).getKits().isEmpty());
+        assertEquals(KitMenuLayout.Category.OTHER, otherPages.get(0).getCategory());
+        assertEquals(KitMenuLayout.Category.MACE_SPEAR, KitMenuLayout.firstPopulatedCategory(pages));
+    }
+
+    @Test
     @DisplayName("Clamp keeps navigation inside the dynamically generated page book")
     void testClampPage() {
         List<Kit> kits = new ArrayList<>();

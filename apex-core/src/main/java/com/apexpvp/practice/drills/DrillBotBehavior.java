@@ -17,5 +17,7 @@ public enum DrillBotBehavior {
     /** Walks into range and swings an axe on a fixed cadence. */
     AXE_PRESSURE,
     /** Walks toward the player (used for web/lava traps) without attacking. */
-    ADVANCE
+    ADVANCE,
+    /** Walks steadily toward the player, pushing a placed minecart along the floor. */
+    CART_PUSHER
 }

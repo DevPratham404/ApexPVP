@@ -81,7 +81,9 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(TextUtil.parse("<dark_gray>================= <gradient:#00FFAA:#00AAFF><bold>AVAILABLE KITS</bold></gradient> <dark_gray>================="));
                 for (Kit kit : plugin.getKitManager().getAllKits()) {
                     sender.sendMessage(TextUtil.parse(" <dark_gray>»</dark_gray> <yellow>" + kit.getId() + "</yellow>: "
-                            + kit.getDisplayName() + " <dark_gray>(</dark_gray><gray>Icon: " + kit.getIcon().getType().name() + "</gray><dark_gray>)</dark_gray>"));
+                            + kit.getDisplayName() + " <dark_gray>(</dark_gray><gray>Icon: " + kit.getIcon().getType().name()
+                            + ", Category: " + com.apexpvp.ui.gui.KitMenuLayout.categorize(kit).key()
+                            + (kit.isEnabled() ? "" : ", DISABLED") + "</gray><dark_gray>)</dark_gray>"));
                 }
                 sender.sendMessage(TextUtil.parse("<dark_gray>=================================================="));
                 return true;
@@ -193,6 +195,43 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
             }
+            case "reload" -> {
+                if (!sender.hasPermission("apexpvp.kit.admin")) {
+                    sender.sendMessage(TextUtil.parse("<red>You do not have permission to reload kits."));
+                    return true;
+                }
+                plugin.getKitManager().reload();
+                TextUtil.sendPrefixed(sender, "<green>Reloaded <yellow>" + plugin.getKitManager().getAllKits().size()
+                        + "</yellow> kits from kits.yml.");
+                return true;
+            }
+            case "category", "setcategory" -> {
+                if (!sender.hasPermission("apexpvp.kit.admin")) {
+                    sender.sendMessage(TextUtil.parse("<red>You do not have permission to move kits between categories."));
+                    return true;
+                }
+                if (args.length < 3) {
+                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit category <kit> <classic|smp|mace|crystal|other|auto>");
+                    TextUtil.sendPrefixed(sender, "<gray>Accepted: <yellow>" + com.apexpvp.ui.gui.KitMenuLayout.categoryKeys() + "</yellow>");
+                    return true;
+                }
+                String id = args[1].toLowerCase();
+                Kit kit = plugin.getKitManager().getKit(id);
+                if (kit == null) {
+                    TextUtil.sendPrefixed(sender, "<red>Kit '" + id + "' not found.");
+                    return true;
+                }
+                boolean ok = plugin.getKitManager().setKitCategory(id, args[2]);
+                if (ok) {
+                    TextUtil.sendPrefixed(sender, "<green>Moved kit <yellow>" + id + "</yellow> to category <gold>"
+                            + com.apexpvp.ui.gui.KitMenuLayout.categorize(plugin.getKitManager().getKit(id)).displayName()
+                            + "</gold> (saved to kits.yml).");
+                } else {
+                    TextUtil.sendPrefixed(sender, "<red>Unknown category '" + args[2] + "'. Accepted: <yellow>"
+                            + com.apexpvp.ui.gui.KitMenuLayout.categoryKeys() + "</yellow>");
+                }
+                return true;
+            }
             case "create" -> {
                 if (!sender.hasPermission("apexpvp.kit.admin")) {
                     sender.sendMessage(TextUtil.parse("<red>You do not have permission to create kits."));
@@ -294,7 +333,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 if (sender instanceof Player player) {
                     kitGUI.open(player);
                 } else {
-                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|create|clone|set|get|delete|give>");
+                    TextUtil.sendPrefixed(sender, "<red>Usage: /kit <list|editor|create|clone|set|seticon|category|delete|give|reload>");
                 }
                 return true;
             }
@@ -326,7 +365,9 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 list.add("give");
                 list.add("set");
                 list.add("seticon");
+                list.add("category");
                 list.add("get");
+                list.add("reload");
             }
             return list;
         }
@@ -337,6 +378,21 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 List<String> kits = new ArrayList<>();
                 for (Kit k : plugin.getKitManager().getAllKits()) kits.add(k.getId());
                 return kits;
+            }
+            return Collections.emptyList();
+        }
+        if (sub.equals("category") || sub.equals("setcategory")) {
+            if (args.length == 2) {
+                List<String> kits = new ArrayList<>();
+                for (Kit k : plugin.getKitManager().getAllKits()) kits.add(k.getId());
+                return kits;
+            } else if (args.length == 3) {
+                List<String> cats = new ArrayList<>();
+                for (com.apexpvp.ui.gui.KitMenuLayout.Category c : com.apexpvp.ui.gui.KitMenuLayout.Category.values()) {
+                    cats.add(c.key());
+                }
+                cats.add("auto");
+                return cats;
             }
             return Collections.emptyList();
         }

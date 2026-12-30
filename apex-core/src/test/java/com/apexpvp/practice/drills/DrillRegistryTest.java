@@ -84,6 +84,24 @@ class DrillRegistryTest {
     }
 
     @Test
+    @DisplayName("Redesigned wind, anchor and cart drills grade the full gameplay sequence")
+    void testRedesignedSequences() {
+        assertEquals(List.of(DrillSignal.PLAYER_WIND_LAUNCHED, DrillSignal.PLAYER_MACE_SMASH),
+                DrillRegistry.byId("WIND_LAUNCH_SMASH").sequence());
+        assertEquals(List.of(DrillSignal.PLAYER_MACE_SMASH, DrillSignal.PLAYER_MACE_SMASH),
+                DrillRegistry.byId("WIND_BURST_CHAIN").sequence());
+        assertEquals(List.of(DrillSignal.PLAYER_ANCHOR_PLACED, DrillSignal.PLAYER_ANCHOR_CHARGED,
+                        DrillSignal.PLAYER_ANCHOR_DETONATED, DrillSignal.BOT_CRYSTAL_DAMAGE, DrillSignal.PLAYER_HIT),
+                DrillRegistry.byId("ANCHOR_COMBO").sequence());
+        assertEquals(List.of(DrillSignal.PLAYER_CART_PLACED, DrillSignal.PLAYER_CART_DETONATED,
+                        DrillSignal.BOT_CRYSTAL_DAMAGE),
+                DrillRegistry.byId("INSTA_CART").sequence());
+        assertEquals(List.of(DrillSignal.PLAYER_CART_PLACED, DrillSignal.PLAYER_CART_SHOT,
+                        DrillSignal.BOT_CRYSTAL_DAMAGE),
+                DrillRegistry.byId("CROSSBOW_CART").sequence());
+    }
+
+    @Test
     @DisplayName("Lookup is case-insensitive and unknown ids return null")
     void testLookup() {
         assertEquals(DrillRegistry.byId("STUN_SLAM"), DrillRegistry.byId("stun_slam"));

@@ -15,6 +15,8 @@ public enum DrillSignal {
     PLAYER_MACE_HIT,
     /** A wind charge fired by the player damaged the drill bot. */
     PLAYER_WIND_CHARGE_HIT,
+    /** The player's own wind charge burst beside them and launched them upward. */
+    PLAYER_WIND_LAUNCHED,
     /** The player started gliding with an elytra. */
     PLAYER_ELYTRA_GLIDE,
     /** The player threw an ender pearl. */

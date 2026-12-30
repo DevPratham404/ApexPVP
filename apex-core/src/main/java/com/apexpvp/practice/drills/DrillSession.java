@@ -24,12 +24,15 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.minecart.ExplosiveMinecart;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.WindCharge;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
@@ -52,6 +55,8 @@ public class DrillSession {
     private static final long PASS_FEEDBACK_MILLIS = 1_400L;
     private static final long FAIL_FEEDBACK_MILLIS = 1_000L;
     private static final long BOT_SPAWN_TIMEOUT_MILLIS = 15_000L;
+    /** Gentle descent speed while the STUN_SLAM player drops toward the bot. */
+    private static final double STUN_SLAM_MAX_FALL_SPEED = 0.18;
     /** Hotbar slot holding the right-click Drill Menu / drop-to-leave item. */
     public static final int CONTROL_SLOT = 8;
     public static final String CONTROL_KEY_NAME = "drill_control";
@@ -105,6 +110,7 @@ public class DrillSession {
     private boolean cartPlaced;
     private long lastWindHitAt;
     private int pearlThrowCount;
+    private boolean stunFallActive;
 
     public DrillSession(@NotNull ApexPvPPlugin plugin,
                         @NotNull PracticeManager manager,
@@ -352,9 +358,25 @@ public class DrillSession {
         online.teleport(playerStartLocation());
         online.setFireTicks(0);
         online.setFallDistance(isFallingStart() ? 1.5f : 0.0f);
-        // A tiny upward nudge keeps a falling combo start in reach long enough
-        // for an axe -> mace swap without feeling floaty.
-        online.setVelocity(definition.id().equals("STUN_SLAM") ? new Vector(0, 0.10, 0) : new Vector(0, 0, 0));
+        online.setVelocity(new Vector(0, 0, 0));
+        stunFallActive = false;
+        if (definition.id().equals("STUN_SLAM")) {
+            // The taller drop plus the descent-speed clamp below gives the
+            // player time to break the shield with the axe and swap to the
+            // mace while still falling. Slow Falling is deliberately not used:
+            // it caps descent at 0.2 blocks/s, which made the rep crawl for
+            // half a minute.
+            stunFallActive = true;
+        }
+        // Restore full attack charge after our inventory write / item switch so
+        // the very first click of the rep is never dropped by vanilla's gate.
+        AttackCharge.refill(online);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player current = Bukkit.getPlayer(playerUuid);
+            if (current != null && current.isOnline() && active) {
+                AttackCharge.refill(current);
+            }
+        });
 
         resetBot();
         resetRepContext();
@@ -410,17 +432,21 @@ public class DrillSession {
         double distance;
         double height;
         switch (definition.id()) {
-            case "STUN_SLAM" -> { distance = 0.0; height = 3.0; }
-            case "ELYTRA_MACE" -> { distance = 5.0; height = 9.0; }
-            case "LUNGE_SWAP" -> { distance = 8.0; height = 0.0; }
+            // Slightly offset above the bot instead of directly on top of it,
+            // with enough height for a comfortable axe -> mace swap mid-fall.
+            case "STUN_SLAM" -> { distance = 1.4; height = 5.5; }
+            case "ELYTRA_MACE" -> { distance = 5.0; height = 11.0; }
+            case "LUNGE_SWAP" -> { distance = 7.0; height = 0.0; }
             case "PEARL_CATCH" -> { distance = 6.0; height = 0.0; }
-            case "PEARL_MACE" -> { distance = 5.0; height = 0.0; }
-            case "WIND_LAUNCH_SMASH", "WIND_BURST_CHAIN", "INSTA_CART", "CROSSBOW_CART" -> { distance = 4.0; height = 0.0; }
-            case "WEB_TRAP_LAVA" -> { distance = 4.5; height = 0.0; }
-            case "ANTI_STUN_DROP", "SAFE_PEARL_ESCAPE" -> { distance = 2.8; height = 0.0; }
-            case "HIT_SELECT_SPACING" -> { distance = 3.0; height = 0.0; }
-            case "HIT_CRYSTAL", "DTAP_CRYSTAL", "ANCHOR_COMBO", "PEARL_FLASH_COMBO" -> { distance = 3.5; height = 0.0; }
-            default -> { distance = 3.2; height = 0.0; }
+            case "PEARL_MACE", "PEARL_FLASH_COMBO" -> { distance = 5.0; height = 0.0; }
+            case "WIND_LAUNCH_SMASH", "WIND_BURST_CHAIN" -> { distance = 2.4; height = 0.0; }
+            case "INSTA_CART" -> { distance = 8.0; height = 0.0; }
+            case "CROSSBOW_CART" -> { distance = 8.5; height = 0.0; }
+            case "WEB_TRAP_LAVA" -> { distance = 4.0; height = 0.0; }
+            case "ANTI_STUN_DROP", "SAFE_PEARL_ESCAPE" -> { distance = 2.6; height = 0.0; }
+            case "HIT_SELECT_SPACING" -> { distance = 2.4; height = 0.0; }
+            case "HIT_CRYSTAL", "DTAP_CRYSTAL", "ANCHOR_COMBO" -> { distance = 3.0; height = 0.0; }
+            default -> { distance = 2.4; height = 0.0; }
         }
         Location start = bot.clone().add(dir.multiply(distance)).add(0.0, height, 0.0);
         Vector look = bot.clone().add(0.0, 1.0, 0.0).toVector().subtract(start.toVector());
@@ -437,8 +463,8 @@ public class DrillSession {
         crystalTouched = false;
         anchorCharged = false;
         cartPlaced = false;
-        nextAxeSwingAt = System.currentTimeMillis() + 1_500L;
-        nextPearlAt = System.currentTimeMillis() + 1_000L;
+        nextAxeSwingAt = System.currentTimeMillis() + (hardMode ? 800L : 1_300L);
+        nextPearlAt = System.currentTimeMillis() + (hardMode ? 600L : 1_000L);
         lastWindHitAt = 0L;
         pearlThrowCount = 0;
         botShieldRaised = definition.behavior() == DrillBotBehavior.HOLD_SHIELD_STRAFE;
@@ -627,6 +653,7 @@ public class DrillSession {
         }
 
         ticksInRep++;
+        applyFallControl(online, botPlayer);
         applyBehavior(botPlayer, online, now);
 
         // HIT_SELECT_SPACING: leaving four blocks of space after a hit advances the sequence.
@@ -641,6 +668,27 @@ public class DrillSession {
 
         if (now - lastActionbarAt >= 250L) {
             updateActionbar(false);
+        }
+    }
+
+    /**
+     * STUN_SLAM: keeps the starting drop slow and steady until the player
+     * touches down, so the axe shield-break and the mace swap both fit inside
+     * the fall. Once they land the slow-fall is removed and normal jumping
+     * works again.
+     */
+    private void applyFallControl(Player online, Player botPlayer) {
+        if (!stunFallActive || !definition.id().equals("STUN_SLAM")) {
+            return;
+        }
+        if (online.isOnGround()) {
+            stunFallActive = false;
+            return;
+        }
+        double botY = botPlayer.getLocation().getY();
+        Vector velocity = online.getVelocity();
+        if (online.getLocation().getY() > botY + 0.05 && velocity.getY() < -STUN_SLAM_MAX_FALL_SPEED) {
+            online.setVelocity(new Vector(velocity.getX(), -STUN_SLAM_MAX_FALL_SPEED, velocity.getZ()));
         }
     }
 
@@ -684,14 +732,15 @@ public class DrillSession {
             case PASSIVE_STRAFE -> {
                 // Stable target: no movement, only facing.
             }
-            case RETREAT_RUNNER -> move = flat.clone().multiply(-0.17 * speedBoost);
+            case RETREAT_RUNNER -> move = flat.clone().multiply(-0.13 * speedBoost);
             case ESCAPE_PEARL_THROWER -> {
-                // Stay put; the thrown pearl teleports the bot sideways to its
-                // landing spot, where the player must pearl-catch and hit it.
-                if (now >= nextPearlAt) {
-                    nextPearlAt = now + (hardMode ? 1_600L : 2_600L);
-                    double sign = (pearlThrowCount++ % 2 == 0) ? 1.0 : -1.0;
-                    Vector sideways = perpendicular.clone().multiply(sign * 0.34).setY(0.26);
+                // Stay put; the bot throws exactly one pearl per rep and then
+                // waits at the landing spot so the player can pearl-catch and hit it.
+                if (pearlThrowCount == 0 && now >= nextPearlAt) {
+                    pearlThrowCount++;
+                    double sign = hardMode ? 1.0 : 1.0;
+                    double sidewaysSpeed = hardMode ? 0.38 : 0.34;
+                    Vector sideways = perpendicular.clone().multiply(sign * sidewaysSpeed).setY(0.26);
                     try {
                         botPlayer.launchProjectile(EnderPearl.class, sideways);
                     } catch (Throwable ignored) {
@@ -717,6 +766,22 @@ public class DrillSession {
                     move = flat.clone().multiply(0.16 * speedBoost);
                 }
             }
+            case CART_PUSHER -> {
+                // Keep walking into the minecart so it stays in motion (the game
+                // only primes a destroyed cart that is moving or struck by fire).
+                // The cart keeps rolling while the bot holds position, so the
+                // player always gets a chance to hit a moving cart.
+                if (!isTrapped(botLoc)) {
+                    if (hasPrimedCart()) {
+                        holdPrimedCarts();
+                    } else {
+                        if (distance > 2.6) {
+                            move = flat.clone().multiply(0.11 * speedBoost);
+                        }
+                        pushCart(botLoc, playerLoc);
+                    }
+                }
+            }
             default -> move = new Vector();
         }
 
@@ -735,6 +800,85 @@ public class DrillSession {
         }
         Vector currentVelocity = botPlayer.getVelocity();
         botPlayer.setVelocity(new Vector(move.getX(), currentVelocity.getY(), move.getZ()));
+    }
+
+    /**
+     * True once the player has primed a TNT minecart: the bot stops dead so it
+     * stays right beside the fuse instead of wandering through/past the cart.
+     */
+    private boolean hasPrimedCart() {
+        for (UUID uuid : trackedEntities) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity instanceof ExplosiveMinecart tnt && tnt.isValid() && tnt.isIgnited()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Stops a primed TNT minecart where it was struck so the blast stays put. */
+    private void holdPrimedCarts() {
+        for (UUID uuid : trackedEntities) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (entity instanceof ExplosiveMinecart tnt && tnt.isValid() && tnt.isIgnited()) {
+                Vector velocity = tnt.getVelocity();
+                if (velocity.getX() != 0.0 || velocity.getZ() != 0.0) {
+                    tnt.setVelocity(new Vector(0.0, velocity.getY(), 0.0));
+                }
+            }
+        }
+    }
+
+    /**
+     * CART_PUSHER: the manual VexBot fake player does not push minecarts through
+     * vanilla entity collisions (it either walks through the cart or nudges it
+     * backwards), so when the bot walks into a TNT minecart placed in its path we
+     * move the cart along at the same speed a real walking player would. A cart
+     * destroyed while moving is what primes the short fuse.
+     */
+    private void pushCart(Location botLoc, Location playerLoc) {
+        if (trackedEntities.isEmpty() || botLoc.getWorld() == null) {
+            return;
+        }
+        Vector toPlayer = playerLoc.toVector().subtract(botLoc.toVector()).setY(0.0);
+        double playerDist = toPlayer.length();
+        if (playerDist < 1.0e-3) {
+            return;
+        }
+        Vector dir = toPlayer.clone().multiply(1.0 / playerDist);
+        for (UUID uuid : trackedEntities) {
+            Entity entity = Bukkit.getEntity(uuid);
+            if (!(entity instanceof Minecart cart) || cart.isDead() || !cart.isValid()) {
+                continue;
+            }
+            // Once the cart is primed it rolls on its own momentum; keep pushing
+            // it and it would detonate right on top of the player.
+            if (cart instanceof ExplosiveMinecart tnt && tnt.isIgnited()) {
+                continue;
+            }
+            Location cartLoc = cart.getLocation();
+            if (cartLoc.getWorld() == null || !cartLoc.getWorld().equals(botLoc.getWorld())) {
+                continue;
+            }
+            Vector toCart = cartLoc.toVector().subtract(botLoc.toVector()).setY(0.0);
+            double cartDist = toCart.length();
+            if (cartDist < 1.0e-3 || cartDist > 1.6) {
+                continue;
+            }
+            // Only push a cart that sits between the bot and the player.
+            if (toCart.dot(dir) / cartDist < 0.4) {
+                continue;
+            }
+            Vector cartFlat = cartLoc.toVector().setY(0.0);
+            double cartToPlayer = cartFlat.distance(playerLoc.toVector().setY(0.0));
+            if (cartToPlayer < 0.8 || cartToPlayer > playerDist) {
+                continue;
+            }
+            // Roll the cart along just ahead of the walking bot (same pace, so
+            // the player has time to line up a hit or crossbow shot).
+            Vector velocity = cart.getVelocity();
+            cart.setVelocity(new Vector(dir.getX() * 0.14, velocity.getY(), dir.getZ() * 0.14));
+        }
     }
 
     private static boolean isTrapped(Location location) {

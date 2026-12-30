@@ -96,22 +96,36 @@ public class KitManager {
                 // Offhand
                 ItemStack offhand = parseItem(kSec.getString("offhand"));
 
-                // Main items
+                // Optional explicit menu category (classic, smp, mace, crystal, other)
+                String category = com.apexpvp.ui.gui.KitMenuLayout.normalizeCategory(kSec.getString("category"));
+
+                // Main items: either a slot -> item map or an ordered YAML list
                 ItemStack[] main = new ItemStack[36];
-                ConfigurationSection mainSec = kSec.getConfigurationSection("main-items");
-                if (mainSec != null) {
-                    for (String slotKey : mainSec.getKeys(false)) {
-                        try {
-                            int slot = Integer.parseInt(slotKey);
-                            if (slot >= 0 && slot < 36) {
-                                main[slot] = parseItem(mainSec.getString(slotKey));
+                if (kSec.isList("main-items")) {
+                    List<?> list = kSec.getList("main-items");
+                    if (list != null) {
+                        for (int slot = 0; slot < Math.min(36, list.size()); slot++) {
+                            Object entry = list.get(slot);
+                            if (entry == null) continue;
+                            main[slot] = parseItem(String.valueOf(entry));
+                        }
+                    }
+                } else {
+                    ConfigurationSection mainSec = kSec.getConfigurationSection("main-items");
+                    if (mainSec != null) {
+                        for (String slotKey : mainSec.getKeys(false)) {
+                            try {
+                                int slot = Integer.parseInt(slotKey);
+                                if (slot >= 0 && slot < 36) {
+                                    main[slot] = parseItem(mainSec.getString(slotKey));
+                                }
+                            } catch (NumberFormatException ignored) {
                             }
-                        } catch (NumberFormatException ignored) {
                         }
                     }
                 }
 
-                Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, enabled);
+                Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, enabled, category);
                 kits.put(key.toLowerCase(), kit);
 
             } catch (Exception e) {
@@ -319,6 +333,11 @@ public class KitManager {
     }
 
     public boolean createKitFromPlayer(@NotNull String id, @NotNull String displayName, @NotNull org.bukkit.entity.Player player) {
+        return createKitFromPlayer(id, displayName, null, player);
+    }
+
+    public boolean createKitFromPlayer(@NotNull String id, @NotNull String displayName,
+                                       @Nullable String category, @NotNull org.bukkit.entity.Player player) {
         String key = id.toLowerCase();
         if (kits.containsKey(key)) {
             return false;
@@ -337,7 +356,8 @@ public class KitManager {
                 : new ItemStack(Material.DIAMOND_SWORD);
 
         KitRules rules = new KitRules(false, true, false, false);
-        Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, true);
+        Kit kit = new Kit(key, displayName, icon, main, armor, offhand, Collections.emptyList(), rules, true,
+                com.apexpvp.ui.gui.KitMenuLayout.normalizeCategory(category));
         registerKit(kit);
         saveKitToConfig(kit);
         return true;
@@ -358,7 +378,7 @@ public class KitManager {
         }
         Kit clone = new Kit(key, displayName, source.getIcon(), source.getMainContents(),
                 source.getArmorContents(), source.getOffHand(), source.getPotionEffects(), source.getRules(),
-                source.isEnabled());
+                source.isEnabled(), source.getCategory());
         registerKit(clone);
         saveKitToConfig(clone);
         return true;
@@ -384,7 +404,7 @@ public class KitManager {
                 ? main[0].clone()
                 : existing.getIcon();
 
-        Kit updated = new Kit(key, existing.getDisplayName(), icon, main, armor, offhand, existing.getPotionEffects(), existing.getRules(), existing.isEnabled());
+        Kit updated = new Kit(key, existing.getDisplayName(), icon, main, armor, offhand, existing.getPotionEffects(), existing.getRules(), existing.isEnabled(), existing.getCategory());
         registerKit(updated);
         saveKitToConfig(updated);
         return true;
@@ -459,6 +479,26 @@ public class KitManager {
         return true;
     }
 
+    /**
+     * Moves a kit to another menu category. Accepts friendly aliases such as
+     * "classic", "smp", "mace", "crystal" or "other"; pass "auto" to clear the
+     * override and fall back to the built-in id-based category.
+     */
+    public boolean setKitCategory(@NotNull String kitId, @Nullable String category) {
+        String key = kitId.toLowerCase();
+        Kit existing = kits.get(key);
+        if (existing == null) return false;
+        String normalized = com.apexpvp.ui.gui.KitMenuLayout.normalizeCategory(category);
+        if (normalized == null && category != null && !category.isBlank()
+                && !category.trim().equalsIgnoreCase("auto")) {
+            return false;
+        }
+        Kit updated = existing.withCategory(normalized);
+        registerKit(updated);
+        saveKitToConfig(updated);
+        return true;
+    }
+
     public void saveKitToConfig(@NotNull Kit kit) {
         File file = new File(plugin.getDataFolder(), "kits.yml");
         FileConfiguration config = YamlConfiguration.loadConfiguration(file);
@@ -467,6 +507,11 @@ public class KitManager {
         config.set(path + ".display-name", kit.getDisplayName());
         config.set(path + ".icon", kit.getIcon().getType().name());
         config.set(path + ".enabled", kit.isEnabled());
+        if (kit.getCategory() != null) {
+            config.set(path + ".category", kit.getCategory());
+        } else {
+            config.set(path + ".category", null);
+        }
 
         KitRules rules = kit.getRules();
         config.set(path + ".rules.allow-build", rules.allowBuild());

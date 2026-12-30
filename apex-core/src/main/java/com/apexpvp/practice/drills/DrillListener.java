@@ -35,6 +35,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -58,6 +59,30 @@ public class DrillListener implements Listener {
         return plugin.getPracticeManager();
     }
 
+    /**
+     * Melee hits are graded straight off the attack packet. The event fires
+     * for every attack the server accepts (in range, not spectator) even while
+     * a freshly spawned VexBot reports {@code hasClientLoaded() == false} and
+     * swallows the damage, or while a raised shield absorbs the hit. Grading
+     * the input here keeps melee drills reliable from the very first rep.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPreAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null || !event.willAttack()) {
+            return;
+        }
+        Player attacker = event.getPlayer();
+        Entity victim = event.getAttacked();
+        if (attacker == victim) {
+            return;
+        }
+        DrillSession session = manager.getSession(attacker);
+        if (session != null && session.knowsBot(victim.getUniqueId()) && !session.isAwaitingNextRep()) {
+            handleBotHit(session, attacker);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onDamageByEntity(EntityDamageByEntityEvent event) {
         PracticeManager manager = manager();
@@ -77,24 +102,23 @@ public class DrillListener implements Listener {
             }
         }
 
-        // Player damaging the drill bot.
-        Player attacker = null;
-        if (damager instanceof Player p) {
-            attacker = p;
-        } else if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player p) {
-            attacker = p;
-        }
-        if (attacker != null && attacker != victim) {
-            DrillSession session = manager.getSession(attacker);
+        // Projectile damaging the drill bot. Direct melee swings are graded in
+        // onPreAttack, which fires even if the damage itself is refused.
+        Player directAttacker = damager instanceof Player p ? p : null;
+        Player projectileAttacker = damager instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player p ? p : null;
+        if (projectileAttacker != null && victim != projectileAttacker) {
+            DrillSession session = manager.getSession(projectileAttacker);
             if (session != null && session.knowsBot(victim.getUniqueId()) && !session.isAwaitingNextRep()) {
                 // Grade every landed hit, even when another plugin cancels the
                 // damage (a raised shield nullifies it, and teleport-protection
                 // plugins like EssentialsX cancel PvP damage to freshly
                 // teleported defenders). The drill is graded on player input.
-                handleBotHit(session, attacker);
+                handleBotHit(session, projectileAttacker);
                 return;
             }
         }
+        Player attacker = directAttacker != null ? directAttacker : projectileAttacker;
 
         // End crystal damaged by the player.
         if (victim instanceof EnderCrystal && attacker != null) {
@@ -137,6 +161,12 @@ public class DrillListener implements Listener {
         boolean axe = isAxe(attacker);
         boolean mace = hand == Material.MACE;
 
+        // In 26.3 the Lunge enchant fires on a spear attack, launching the
+        // attacker forward. Grade the spear strike as the lunge input.
+        if (hand.name().contains("SPEAR")) {
+            session.accept(DrillSignal.PLAYER_RIPTIDE);
+            return;
+        }
         if (axe && session.isBotShieldRaised()) {
             session.accept(DrillSignal.PLAYER_AXE_HIT_SHIELD);
             return;
@@ -213,6 +243,54 @@ public class DrillListener implements Listener {
         }
     }
 
+    /**
+     * Modern Paper routes damage to minecarts through {@link VehicleDamageEvent}
+     * instead of {@link EntityDamageByEntityEvent}. A TNT minecart that is
+     * destroyed while moving (or shot by a projectile) is primed by this hit.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onVehicleDamage(VehicleDamageEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null || !(event.getVehicle() instanceof Minecart cart)) {
+            return;
+        }
+        Entity attacker = event.getAttacker();
+        Player player = null;
+        if (attacker instanceof Player p) {
+            player = p;
+        } else if (attacker instanceof Projectile projectile && projectile.getShooter() instanceof Player p) {
+            player = p;
+        }
+        if (player == null) {
+            return;
+        }
+        DrillSession session = manager.getSession(player);
+        if (session == null || session.isAwaitingNextRep()) {
+            return;
+        }
+        session.trackEntity(cart);
+        session.accept(DrillSignal.PLAYER_CART_DETONATED);
+        // Vanilla only primes a destroyed minecart that is moving at >= 0.1/tick
+        // at the moment of the hit, and friction halves the velocity every tick
+        // (plus packet order varies), which made the same hit randomly drop the
+        // item instead of exploding. A cart that was actually rolling gets a
+        // clean strike: mark it clearly in motion before the damage resolves.
+        // A stationary cart is left alone and still just drops its item.
+        if (cart instanceof org.bukkit.entity.minecart.ExplosiveMinecart tnt
+                && tnt.getFuseTicks() < 0 && !event.isCancelled()) {
+            org.bukkit.util.Vector velocity = cart.getVelocity();
+            double speed = Math.hypot(velocity.getX(), velocity.getZ());
+            if (speed > 0.005) {
+                cart.setVelocity(new org.bukkit.util.Vector(
+                        velocity.getX() / speed * 0.25, velocity.getY(), velocity.getZ() / speed * 0.25));
+            }
+        } else if (cart instanceof org.bukkit.entity.minecart.ExplosiveMinecart) {
+            // A cart whose fuse is already burning must not be destroyed (and
+            // silently defused by dropping its item) by extra hits. Let it blow.
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
         PracticeManager manager = manager();
@@ -274,10 +352,6 @@ public class DrillListener implements Listener {
         }
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
-        }
-        if (event.getAction().isRightClick() && item != null
-                && item.getType().name().contains("SPEAR")) {
-            session.accept(DrillSignal.PLAYER_RIPTIDE);
         }
         if (event.getClickedBlock() == null) {
             return;
@@ -348,11 +422,44 @@ public class DrillListener implements Listener {
         }
         if (session.isDrillControl(event.getMainHandItem()) || session.isDrillControl(event.getOffHandItem())) {
             event.setCancelled(true);
+            return;
         }
+        // Swapping hands changes the main-hand item type, which resets vanilla's
+        // attack-charge ticker. Top it back up so the next drill click counts.
+        refillAttackChargeNextTick(event.getPlayer());
+    }
+
+    /**
+     * Changing the selected hotbar slot resets vanilla's attack-charge ticker
+     * when the item type changes. Drills grade the input the player performed
+     * (for example axe -> mace mid-combo), so restore the charge immediately
+     * and again on the next tick once the slot change has been applied.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeld(org.bukkit.event.player.PlayerItemHeldEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null) {
+            return;
+        }
+        DrillSession session = manager.getSession(event.getPlayer());
+        if (session == null) {
+            return;
+        }
+        refillAttackChargeNextTick(event.getPlayer());
+    }
+
+    private void refillAttackChargeNextTick(Player player) {
+        AttackCharge.refill(player);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                AttackCharge.refill(player);
+            }
+        });
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent event) {        PracticeManager manager = manager();
+    public void onBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent event) {
+        PracticeManager manager = manager();
         if (manager == null) {
             return;
         }
@@ -367,6 +474,38 @@ public class DrillListener implements Listener {
         }
     }
 
+    /**
+     * A TNT minecart's blast radius scales with how fast it is moving when the
+     * fuse burns out. In the cart drills the cart is moving when struck and then
+     * decelerates during the fuse, which makes the blast (and grading) random:
+     * a long fuse can produce a tiny explosion that misses the bot entirely.
+     * Pin the drill cart to the full-speed radius so every successful hit
+     * detonates the same way.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onExplosionPrime(org.bukkit.event.entity.ExplosionPrimeEvent event) {
+        PracticeManager manager = manager();
+        if (manager == null || !(event.getEntity() instanceof org.bukkit.entity.minecart.ExplosiveMinecart)) {
+            return;
+        }
+        Location location = event.getEntity().getLocation();
+        if (location.getWorld() == null) {
+            return;
+        }
+        ArenaInstance arena = plugin.getArenaManager().findInstanceAt(location);
+        DrillSession session = arena == null ? null : manager.getSessionInArena(arena);
+        if (session == null) {
+            return;
+        }
+        String id = session.definition().id();
+        if (id.equals("INSTA_CART") || id.equals("CROSSBOW_CART")) {
+            // Vanilla speed-scaled radius starts at 4.0; use a slightly tighter
+            // fixed blast so a hit at sword/crossbow range always leaves the
+            // player alive while still hurting the bot standing beside the cart.
+            event.setRadius(3.2f);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent event) {
         PracticeManager manager = manager();
@@ -374,15 +513,27 @@ public class DrillListener implements Listener {
             return;
         }
         Block block = event.getBlock();
-        if (block.getType() != Material.RESPAWN_ANCHOR) {
+        if (block.getLocation().getWorld() == null) {
             return;
         }
         ArenaInstance arena = plugin.getArenaManager().findInstanceAt(block.getLocation());
-        DrillSession session = manager.getSessionInArena(arena);
-        if (session != null) {
-            // Drills keep the arena pristine between reps; entities still take damage.
-            event.blockList().clear();
+        DrillSession session = arena == null ? null : manager.getSessionInArena(arena);
+        if (session == null) {
+            return;
+        }
+        // Drills keep the arena pristine between reps; entities still take damage.
+        // Paper gives us the exploded block's original state even when the anchor
+        // has already turned to air by the time the event fires.
+        event.blockList().clear();
+        org.bukkit.block.BlockState exploded = event.getExplodedBlockState();
+        if (block.getType() == Material.RESPAWN_ANCHOR
+                || (exploded != null && exploded.getType() == Material.RESPAWN_ANCHOR)) {
             session.accept(DrillSignal.PLAYER_ANCHOR_DETONATED);
+            // Grade the blast on proximity too: a freshly spawned VexBot can miss
+            // the first EntityDamageEvent, which used to fail the first rep.
+            if (session.definition().id().equals("ANCHOR_COMBO") && botWithin(session, block.getLocation(), 5.0)) {
+                session.accept(DrillSignal.BOT_CRYSTAL_DAMAGE);
+            }
         }
     }
 
@@ -409,6 +560,28 @@ public class DrillListener implements Listener {
         if (entity instanceof Minecart || entity instanceof TNTPrimed) {
             session.accept(DrillSignal.PLAYER_CART_DETONATED);
         }
+        String drillId = session.definition().id();
+        if (entity instanceof Minecart && (drillId.equals("INSTA_CART") || drillId.equals("CROSSBOW_CART"))
+                && botWithin(session, location, 6.0)) {
+            // Same idea as the anchor: the blast landing on the bot is graded by
+            // distance so a spawn-protected first rep cannot flake the drill.
+            session.accept(DrillSignal.BOT_CRYSTAL_DAMAGE);
+        }
+        if (entity instanceof EnderCrystal && botWithin(session, location, 6.0)
+                && (drillId.equals("HIT_CRYSTAL") || drillId.equals("PEARL_FLASH_COMBO"))) {
+            // Crystal blasts are graded on proximity for the same reason: a
+            // freshly spawned VexBot can miss the very first EntityDamageEvent.
+            session.accept(DrillSignal.BOT_CRYSTAL_DAMAGE);
+        }
+    }
+
+    private boolean botWithin(DrillSession session, Location location, double radius) {
+        UUID botId = session.botEntityUuid();
+        Player bot = botId == null ? null : Bukkit.getPlayer(botId);
+        if (bot == null || location.getWorld() == null || !bot.getWorld().equals(location.getWorld())) {
+            return false;
+        }
+        return bot.getLocation().distanceSquared(location) <= radius * radius;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -456,7 +629,19 @@ public class DrillListener implements Listener {
             return;
         }
         DrillSession session = manager.getSession(shooter);
-        if (session == null || hit == null) {
+        if (session == null || session.isAwaitingNextRep()) {
+            return;
+        }
+        if (projectile instanceof WindCharge) {
+            // A wind charge that bursts right next to the shooter is a self
+            // launch (the classic jump + look-down wind charge tech).
+            Location burst = projectile.getLocation();
+            if (burst.getWorld() != null && burst.getWorld().equals(shooter.getWorld())
+                    && burst.distanceSquared(shooter.getLocation()) <= 2.5 * 2.5) {
+                session.accept(DrillSignal.PLAYER_WIND_LAUNCHED);
+            }
+        }
+        if (hit == null) {
             return;
         }
         if (hit instanceof Minecart) {

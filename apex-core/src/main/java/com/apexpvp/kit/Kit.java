@@ -29,6 +29,7 @@ public class Kit {
     private final List<PotionEffect> potionEffects;
     private final KitRules rules;
     private final boolean enabled;
+    private final String category;
     private final KitCapabilities capabilities;
 
     public Kit(@NotNull String id,
@@ -39,7 +40,7 @@ public class Kit {
                @Nullable ItemStack offHand,
                @NotNull List<PotionEffect> potionEffects,
                @NotNull KitRules rules) {
-        this(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, true);
+        this(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, true, null);
     }
 
     public Kit(@NotNull String id,
@@ -51,6 +52,19 @@ public class Kit {
                @NotNull List<PotionEffect> potionEffects,
                @NotNull KitRules rules,
                boolean enabled) {
+        this(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, enabled, null);
+    }
+
+    public Kit(@NotNull String id,
+               @NotNull String displayName,
+               @NotNull ItemStack icon,
+               @NotNull ItemStack[] mainContents,
+               @NotNull ItemStack[] armorContents,
+               @Nullable ItemStack offHand,
+               @NotNull List<PotionEffect> potionEffects,
+               @NotNull KitRules rules,
+               boolean enabled,
+               @Nullable String category) {
         this.id = Objects.requireNonNull(id, "id cannot be null").toLowerCase();
         this.displayName = Objects.requireNonNull(displayName, "displayName cannot be null");
         this.icon = Objects.requireNonNull(icon, "icon cannot be null").clone();
@@ -60,7 +74,17 @@ public class Kit {
         this.potionEffects = Collections.unmodifiableList(new ArrayList<>(potionEffects));
         this.rules = Objects.requireNonNull(rules, "rules cannot be null");
         this.enabled = enabled;
+        this.category = normalizeCategory(category);
         this.capabilities = KitCapabilities.infer(this.mainContents, this.offHand);
+    }
+
+    @Nullable
+    private static String normalizeCategory(@Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     /**
@@ -189,22 +213,37 @@ public class Kit {
 
     @NotNull
     public Kit withEnabled(boolean newEnabled) {
-        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, newEnabled);
+        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, newEnabled, category);
     }
 
     @NotNull
     public Kit withIcon(@NotNull ItemStack newIcon) {
-        return new Kit(id, displayName, newIcon, mainContents, armorContents, offHand, potionEffects, rules, enabled);
+        return new Kit(id, displayName, newIcon, mainContents, armorContents, offHand, potionEffects, rules, enabled, category);
     }
 
     @NotNull
     public Kit withRules(@NotNull KitRules newRules) {
-        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, newRules, enabled);
+        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, newRules, enabled, category);
     }
 
     @NotNull
     public Kit withDisplayName(@NotNull String newDisplayName) {
-        return new Kit(id, newDisplayName, icon, mainContents, armorContents, offHand, potionEffects, rules, enabled);
+        return new Kit(id, newDisplayName, icon, mainContents, armorContents, offHand, potionEffects, rules, enabled, category);
+    }
+
+    @NotNull
+    public Kit withCategory(@Nullable String newCategory) {
+        return new Kit(id, displayName, icon, mainContents, armorContents, offHand, potionEffects, rules, enabled, newCategory);
+    }
+
+    /**
+     * Optional explicit menu category (for example {@code "classic"},
+     * {@code "smp"}, {@code "mace"}, {@code "crystal"}). {@code null} means the
+     * category is inferred from the kit id / built-in rules.
+     */
+    @Nullable
+    public String getCategory() {
+        return category;
     }
 
     @NotNull

@@ -92,9 +92,10 @@ class PracticeGuiTest {
     }
 
     @Test
-    @DisplayName("Kit selection routes every enabled kit from the shared MCPvP/PvPHQ roster")
-    void testKitSelectionRoutingSharedRoster() {
-        PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.SOLO);
+    @DisplayName("Kit browser tabs, page tabs, nav, back and close route correctly")
+    void testKitSelectionTabsAndRouting() {
+        com.apexpvp.ui.gui.KitMenuLayout.Category classic = com.apexpvp.ui.gui.KitMenuLayout.Category.CLASSIC;
+        PracticeGui.KitSelectHolder kits = new PracticeGui.KitSelectHolder(BotFightMode.SOLO, classic, 0, 1);
         String[] expected = {"nodebuff", "crystal", "mace", "spear", "smp", "sword"};
         for (int i = 0; i < expected.length; i++) {
             int slot = com.apexpvp.ui.gui.KitMenuLayout.DISPLAY_SLOTS[i];
@@ -102,9 +103,33 @@ class PracticeGuiTest {
             click(kits, slot, PracticeGui.KIT_SIZE);
             verify(manager).openTierSelect(player, BotFightMode.SOLO, expected[i]);
         }
-        // Back button on the 54-slot kit browser returns to bot fight modes.
+
+        // Back button returns to bot fight modes; close button closes the menu.
         click(kits, PracticeGui.KIT_BACK_SLOT, PracticeGui.KIT_SIZE);
         verify(manager).openBotFights(player);
+        click(kits, PracticeGui.KIT_CLOSE_SLOT, PracticeGui.KIT_SIZE);
+        verify(player).closeInventory();
+
+        // Top-row category tab opens that category on its first page.
+        kits.categoryTabs().put(3, com.apexpvp.ui.gui.KitMenuLayout.Category.CRYSTAL_ARCHERY);
+        click(kits, 3, PracticeGui.KIT_SIZE);
+        verify(manager).openKitSelect(player, BotFightMode.SOLO,
+                com.apexpvp.ui.gui.KitMenuLayout.Category.CRYSTAL_ARCHERY, 0);
+
+        // Multi-page category: page tab, prev arrow and next arrow all stay in category.
+        PracticeGui.KitSelectHolder paged = new PracticeGui.KitSelectHolder(BotFightMode.SOLO,
+                com.apexpvp.ui.gui.KitMenuLayout.Category.MACE_SPEAR, 1, 3);
+        paged.pageTabs().put(6, 2);
+        click(paged, 6, PracticeGui.KIT_SIZE);
+        verify(manager).openKitSelect(player, BotFightMode.SOLO,
+                com.apexpvp.ui.gui.KitMenuLayout.Category.MACE_SPEAR, 2);
+        click(paged, com.apexpvp.ui.gui.KitMenuLayout.SLOT_PREV, PracticeGui.KIT_SIZE);
+        verify(manager).openKitSelect(player, BotFightMode.SOLO,
+                com.apexpvp.ui.gui.KitMenuLayout.Category.MACE_SPEAR, 0);
+        click(paged, com.apexpvp.ui.gui.KitMenuLayout.SLOT_NEXT, PracticeGui.KIT_SIZE);
+        // Page tab already routed to page 2 earlier, so NEXT reaching page 2 is the second call.
+        verify(manager, times(2)).openKitSelect(player, BotFightMode.SOLO,
+                com.apexpvp.ui.gui.KitMenuLayout.Category.MACE_SPEAR, 2);
     }
 
     @Test

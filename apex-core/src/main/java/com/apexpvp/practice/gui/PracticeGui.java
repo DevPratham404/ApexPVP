@@ -48,6 +48,11 @@ public class PracticeGui implements Listener {
     public static final int MAIN_DRILLS_SLOT = 15;
     public static final int BACK_SLOT = 22;
     public static final int KIT_BACK_SLOT = 45;
+    public static final int KIT_CLOSE_SLOT = 53;
+    /** Top-row category tabs occupy slots 0..4; page tabs continue at 5..8. */
+    public static final int KIT_CATEGORY_TAB_FIRST_SLOT = 0;
+    public static final int KIT_PAGE_TAB_FIRST_SLOT = 5;
+    public static final int KIT_PAGE_TAB_LIMIT = 4;
     public static final int TIER_BACK_SLOT = 22;
     public static final int KIT_SIZE = 54;
     public static final int DRILL_SIZE = 54;
@@ -70,22 +75,36 @@ public class PracticeGui implements Listener {
 
     public static final class KitSelectHolder implements InventoryHolder {
         private final BotFightMode mode;
+        private final KitMenuLayout.Category category;
         private final int page;
         private final int totalPages;
         private final Map<Integer, String> kitSlots = new HashMap<>();
+        private final Map<Integer, KitMenuLayout.Category> categoryTabs = new HashMap<>();
+        private final Map<Integer, Integer> pageTabs = new HashMap<>();
         private Inventory inventory;
-        public KitSelectHolder(@NotNull BotFightMode mode) { this(mode, 0, 1); }
+        public KitSelectHolder(@NotNull BotFightMode mode) { this(mode, null, 0, 1); }
         public KitSelectHolder(@NotNull BotFightMode mode, int page, int totalPages) {
+            this(mode, null, page, totalPages);
+        }
+        public KitSelectHolder(@NotNull BotFightMode mode,
+                               @Nullable KitMenuLayout.Category category,
+                               int page, int totalPages) {
             this.mode = mode;
-            this.page = page;
+            this.category = category;
+            this.page = Math.max(0, page);
             this.totalPages = Math.max(1, totalPages);
         }
         @Override public @NotNull Inventory getInventory() { return inventory; }
         void setInventory(Inventory inventory) { this.inventory = inventory; }
         @NotNull public BotFightMode mode() { return mode; }
+        @Nullable public KitMenuLayout.Category category() { return category; }
         public int page() { return page; }
         public int totalPages() { return totalPages; }
         @NotNull public Map<Integer, String> kitSlots() { return kitSlots; }
+        /** Top-row category tabs: slot -> category. */
+        @NotNull public Map<Integer, KitMenuLayout.Category> categoryTabs() { return categoryTabs; }
+        /** Top-row page tabs shown for multi-page categories: slot -> page index. */
+        @NotNull public Map<Integer, Integer> pageTabs() { return pageTabs; }
     }
 
     public static final class TierSelectHolder implements InventoryHolder {
@@ -201,24 +220,58 @@ public class PracticeGui implements Listener {
     }
 
     public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode) {
-        openKitSelect(player, mode, 0);
+        openKitSelect(player, mode, null, 0);
     }
 
-    public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode, int requestedPage) {
+    /**
+     * Bot-fight kit browser laid out exactly like the PvP Skill Drills menu:
+     * top-row category/page tabs, content in the middle rows, and the
+     * back / prev / info / next / close row along the bottom.
+     */
+    public void openKitSelect(@NotNull Player player, @NotNull BotFightMode mode,
+                              @Nullable KitMenuLayout.Category requestedCategory, int requestedPage) {
         List<Kit> enabled = plugin.getKitManager() != null
                 ? List.copyOf(plugin.getKitManager().getEnabledKits())
                 : List.of();
-        List<KitMenuLayout.Page> pages = KitMenuLayout.buildPages(enabled);
-        int pageIndex = KitMenuLayout.clampPage(requestedPage, pages);
+        List<KitMenuLayout.Page> allPages = KitMenuLayout.buildPages(enabled);
+        KitMenuLayout.Category category = requestedCategory != null
+                ? requestedCategory
+                : KitMenuLayout.firstPopulatedCategory(allPages);
+        List<KitMenuLayout.Page> pages = KitMenuLayout.pagesFor(allPages, category);
+        int pageIndex = Math.max(0, Math.min(requestedPage, pages.size() - 1));
         KitMenuLayout.Page page = pages.get(pageIndex);
 
-        KitSelectHolder holder = new KitSelectHolder(mode, pageIndex, pages.size());
+        KitSelectHolder holder = new KitSelectHolder(mode, category, pageIndex, pages.size());
+        String pageSuffix = pages.size() > 1 ? " <gray>(" + (pageIndex + 1) + "/" + pages.size() + ")</gray>" : "";
         Inventory inv = Bukkit.createInventory(holder, KIT_SIZE,
-                TextUtil.parse("<dark_gray>Bot Fights » " + mode.displayName() + " » " + page.categoryTitle()));
+                TextUtil.parse("<dark_gray>Bot Fights » " + mode.displayName() + " » " + page.categoryTitle() + pageSuffix));
         holder.setInventory(inv);
         fill(inv, KIT_SIZE);
-        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
 
+        // Top row: one tab per kit category, active tab glows like the drill menu.
+        KitMenuLayout.Category[] categories = KitMenuLayout.Category.values();
+        for (int i = 0; i < categories.length; i++) {
+            KitMenuLayout.Category tab = categories[i];
+            int slot = KIT_CATEGORY_TAB_FIRST_SLOT + i;
+            boolean active = tab == category;
+            holder.categoryTabs().put(slot, tab);
+            inv.setItem(slot, tabItem(tab.icon(), tab.title(), active,
+                    active ? "<green>Currently viewing</green>" : "<gray>Click to open this category.</gray>"));
+        }
+
+        // Optional page tabs when a category grows past one page.
+        if (pages.size() > 1) {
+            int shown = Math.min(pages.size(), KIT_PAGE_TAB_LIMIT);
+            for (int p = 0; p < shown; p++) {
+                int slot = KIT_PAGE_TAB_FIRST_SLOT + p;
+                boolean active = p == pageIndex;
+                holder.pageTabs().put(slot, p);
+                inv.setItem(slot, tabItem(Material.PAPER, "<gold><bold>Page " + (p + 1) + "</bold></gold>", active,
+                        active ? "<green>Currently viewing</green>" : "<gray>Click to open page " + (p + 1) + ".</gray>"));
+            }
+        }
+
+        // Content: same 28 display slots used by every other kit browser.
         int slotIdx = 0;
         for (Kit kit : page.getKits()) {
             if (slotIdx >= KitMenuLayout.DISPLAY_SLOTS.length) {
@@ -230,19 +283,42 @@ public class PracticeGui implements Listener {
             ItemMeta meta = icon.getItemMeta();
             if (meta != null) {
                 meta.displayName(TextUtil.parse(kit.getDisplayName()));
-                meta.lore(List.of(
-                        TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"),
-                        TextUtil.parse("<gray>Kit: <yellow>" + kit.getId() + "</yellow>"),
-                        TextUtil.parse("<gray>Same loadout used by Ranked & Duels.</gray>"),
-                        TextUtil.parse(""),
-                        TextUtil.parse("<green><bold>CLICK</bold></green> <yellow>» Select bot tier</yellow>")
-                ));
+                List<String> lore = new ArrayList<>();
+                lore.add("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>");
+                lore.add("<gray>Kit: <yellow>" + kit.getId() + "</yellow>");
+                lore.add("<gray>Same loadout used by Ranked & Duels.</gray>");
+                lore.add("");
+                lore.add("<green><bold>CLICK</bold></green> <yellow>» Select bot tier</yellow>");
+                List<Component> components = new ArrayList<>();
+                for (String line : lore) {
+                    components.add(TextUtil.parse(line));
+                }
+                meta.lore(components);
                 icon.setItemMeta(meta);
             }
             inv.setItem(slot, icon);
         }
+
+        // Bottom row: back 45, prev 48, info 49, next 50, close 53.
+        KitMenuLayout.placeNavigation(inv, pages, pageIndex);
         inv.setItem(KIT_BACK_SLOT, backItem("Return to bot fight modes."));
+        inv.setItem(KIT_CLOSE_SLOT, item(Material.BARRIER, "<red><bold>Close</bold></red>", List.of(
+                "<gray>Close the menu.</gray>",
+                "<gray>Use the tabs above to switch kit categories.</gray>"
+        )));
         player.openInventory(inv);
+    }
+
+    private static ItemStack tabItem(Material material, String name, boolean active, String loreLine) {
+        ItemStack stack = item(material, name, List.of(loreLine));
+        if (active) {
+            ItemMeta meta = stack.getItemMeta();
+            if (meta != null) {
+                meta.setEnchantmentGlintOverride(true);
+                stack.setItemMeta(meta);
+            }
+        }
+        return stack;
     }
 
     public void openTierSelect(@NotNull Player player, @NotNull BotFightMode mode, @NotNull String kitId) {
@@ -385,19 +461,33 @@ public class PracticeGui implements Listener {
         }
 
         if (holder instanceof KitSelectHolder kitHolder) {
+            KitMenuLayout.Category tabCategory = kitHolder.categoryTabs().get(slot);
+            if (tabCategory != null) {
+                manager.openKitSelect(player, kitHolder.mode(), tabCategory, 0);
+                return;
+            }
+            Integer tabPage = kitHolder.pageTabs().get(slot);
+            if (tabPage != null) {
+                manager.openKitSelect(player, kitHolder.mode(), kitHolder.category(), tabPage);
+                return;
+            }
             if (slot == KIT_BACK_SLOT) {
                 manager.openBotFights(player);
                 return;
             }
+            if (slot == KIT_CLOSE_SLOT) {
+                player.closeInventory();
+                return;
+            }
             if (slot == KitMenuLayout.SLOT_PREV) {
                 if (kitHolder.page() > 0) {
-                    openKitSelect(player, kitHolder.mode(), kitHolder.page() - 1);
+                    manager.openKitSelect(player, kitHolder.mode(), kitHolder.category(), kitHolder.page() - 1);
                 }
                 return;
             }
             if (slot == KitMenuLayout.SLOT_NEXT) {
                 if (kitHolder.page() < kitHolder.totalPages() - 1) {
-                    openKitSelect(player, kitHolder.mode(), kitHolder.page() + 1);
+                    manager.openKitSelect(player, kitHolder.mode(), kitHolder.category(), kitHolder.page() + 1);
                 }
                 return;
             }

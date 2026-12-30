@@ -40,44 +40,63 @@ public final class KitMenuLayout {
 
     public enum Category {
         CLASSIC(
+                "classic",
                 "Classic PvP",
                 "<gradient:#FFAA00:#FF5555><bold>Classic PvP</bold></gradient>",
                 Material.DIAMOND_SWORD,
-                List.of("nodebuff", "debuff", "gapple", "classic", "sword", "axe",
-                        "shield", "combo", "soup", "boxing", "sumo")),
+                List.of("nodebuff", "netherite-pot", "debuff", "gapple", "classic", "vanilla",
+                        "sword", "axe", "shield", "combo", "soup", "boxing", "sumo", "op"),
+                List.of("classic-pvp", "pvp", "pot")),
         SMP_UHC(
+                "smp",
                 "SMP & UHC",
                 "<gradient:#55FF55:#00AAFF><bold>SMP & UHC</bold></gradient>",
                 Material.NETHERITE_CHESTPLATE,
-                List.of("builduhc", "uhc", "early-game", "late-game", "end-game",
-                        "smp", "diamond-smp", "creeper", "cart")),
+                List.of("builduhc", "uhc", "hcf", "early-game", "late-game", "end-game",
+                        "smp", "diamond-smp", "netherite-smp", "creeper", "cart", "insta-cart"),
+                List.of("smp-uhc", "smp & uhc", "uhc", "smpuhc")),
         MACE_SPEAR(
+                "mace",
                 "Mace & Spear",
                 "<gradient:#00FFAA:#AA00FF><bold>Mace & Spear</bold></gradient>",
                 Material.MACE,
-                List.of("mace", "spear", "spear-mace", "elytra-mace")),
+                List.of("mace", "spear", "spear-mace", "elytra-mace"),
+                List.of("mace-spear", "mace & spear", "macespear")),
         CRYSTAL_ARCHERY(
+                "crystal",
                 "Crystal & Archery",
                 "<gradient:#FF00AA:#00AAFF><bold>Crystal & Archery</bold></gradient>",
                 Material.END_CRYSTAL,
-                List.of("crystal", "bow")),
+                List.of("crystal", "anchor", "bow", "archer"),
+                List.of("crystal-archery", "crystal & archery", "crystalarchery", "crystal-anchor", "archery")),
         OTHER(
+                "other",
                 "Other Kits",
                 "<gradient:#AAAAAA:#FFFFFF><bold>Other Kits</bold></gradient>",
                 Material.CHEST,
-                List.of());
+                List.of(),
+                List.of("misc", "custom"));
 
+        private final String key;
         private final String displayName;
         private final String title;
         private final Material icon;
         private final List<String> kitOrder;
+        private final List<String> aliases;
 
-        Category(@NotNull String displayName, @NotNull String title,
-                 @NotNull Material icon, @NotNull List<String> kitOrder) {
+        Category(@NotNull String key, @NotNull String displayName, @NotNull String title,
+                 @NotNull Material icon, @NotNull List<String> kitOrder, @NotNull List<String> aliases) {
+            this.key = key;
             this.displayName = displayName;
             this.title = title;
             this.icon = icon;
             this.kitOrder = kitOrder;
+            this.aliases = aliases;
+        }
+
+        /** Canonical lowercase key stored in kits.yml (e.g. {@code "classic"}). */
+        public String key() {
+            return key;
         }
 
         public String displayName() {
@@ -99,6 +118,46 @@ public final class KitMenuLayout {
         int orderOf(@NotNull String kitId) {
             int idx = kitOrder.indexOf(kitId.toLowerCase(Locale.ROOT));
             return idx >= 0 ? idx : Integer.MAX_VALUE;
+        }
+
+        /** Resolves a category name, key or alias; {@code null}/unknown yields null. */
+        @Nullable
+        public static Category parse(@Nullable String raw) {
+            if (raw == null) {
+                return null;
+            }
+            String normalized = raw.trim().toLowerCase(Locale.ROOT)
+                    .replace('_', '-').replace(' ', '-');
+            if (normalized.equals("auto") || normalized.equals("none")) {
+                return null;
+            }
+            for (Category category : values()) {
+                if (category.key.equals(normalized)) {
+                    return category;
+                }
+                if (category.name().toLowerCase(Locale.ROOT).equals(normalized.replace('-', '_'))) {
+                    return category;
+                }
+                for (String alias : category.aliases) {
+                    if (alias.replace(' ', '-').replace('_', '-').equals(normalized)) {
+                        return category;
+                    }
+                }
+            }
+            // Loose match: accept ids containing a distinctive keyword.
+            if (normalized.contains("crystal") || normalized.contains("anchor") || normalized.contains("arch")) {
+                return CRYSTAL_ARCHERY;
+            }
+            if (normalized.contains("mace") || normalized.contains("spear")) {
+                return MACE_SPEAR;
+            }
+            if (normalized.contains("smp") || normalized.contains("uhc") || normalized.contains("hcf")) {
+                return SMP_UHC;
+            }
+            if (normalized.contains("classic") || normalized.contains("pot") || normalized.contains("pvp")) {
+                return CLASSIC;
+            }
+            return null;
         }
     }
 
@@ -161,7 +220,7 @@ public final class KitMenuLayout {
         Map<Category, List<Kit>> grouped = new EnumMap<>(Category.class);
         for (Kit kit : kits) {
             if (kit == null || kit.getId() == null) continue;
-            Category category = categorize(kit.getId());
+            Category category = categorize(kit);
             grouped.computeIfAbsent(category, ignored -> new ArrayList<>()).add(kit);
         }
 
@@ -190,6 +249,47 @@ public final class KitMenuLayout {
         return pages;
     }
 
+    /**
+     * Picks the menu category for a kit: an explicit {@code category} field
+     * from kits.yml always wins, otherwise the built-in id ordering decides.
+     */
+    /**
+     * Returns the pages belonging to one tab category, or a single empty page
+     * when that category currently has no enabled kits.
+     */
+    @NotNull
+    public static List<Page> pagesFor(@NotNull List<Page> pages, @NotNull Category category) {
+        List<Page> result = new ArrayList<>();
+        for (Page page : pages) {
+            if (page.getCategory() == category) {
+                result.add(page);
+            }
+        }
+        if (result.isEmpty()) {
+            result.add(new Page(category, 0, 1, 0, 0, List.of()));
+        }
+        return result;
+    }
+
+    /** First category (in tab order) that actually has at least one kit. */
+    @NotNull
+    public static Category firstPopulatedCategory(@NotNull List<Page> pages) {
+        for (Page page : pages) {
+            if (page.getCategory() != null && !page.getKits().isEmpty()) {
+                return page.getCategory();
+            }
+        }
+        return Category.CLASSIC;
+    }
+
+    public static @NotNull Category categorize(@NotNull Kit kit) {
+        Category explicit = Category.parse(kit.getCategory());
+        if (explicit != null) {
+            return explicit;
+        }
+        return categorize(kit.getId());
+    }
+
     public static @NotNull Category categorize(@NotNull String kitId) {
         String id = kitId.toLowerCase(Locale.ROOT);
         for (Category category : Category.values()) {
@@ -198,6 +298,33 @@ public final class KitMenuLayout {
             }
         }
         return Category.OTHER;
+    }
+
+    /**
+     * Normalizes a user-supplied category (key, display name or alias) to the
+     * canonical lowercase key stored in kits.yml. Returns {@code null} for
+     * blank or unrecognized input.
+     */
+    @Nullable
+    public static String normalizeCategory(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        Category category = Category.parse(raw);
+        return category == null ? null : category.key();
+    }
+
+    /**
+     * Human-readable list of accepted category names for command feedback/docs.
+     */
+    @NotNull
+    public static String categoryKeys() {
+        StringBuilder sb = new StringBuilder();
+        for (Category category : Category.values()) {
+            if (!sb.isEmpty()) sb.append(", ");
+            sb.append(category.key());
+        }
+        return sb.toString();
     }
 
     public static int clampPage(int requestedPage, @NotNull List<Page> pages) {
