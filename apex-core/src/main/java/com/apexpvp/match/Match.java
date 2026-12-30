@@ -3,6 +3,7 @@ package com.apexpvp.match;
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.arena.ArenaTemplate;
+import com.apexpvp.arena.SafeSpawnFinder;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.profile.PlayerProfile;
 import com.apexpvp.util.TextUtil;
@@ -181,18 +182,27 @@ public abstract class Match {
      */
     protected Location getSpawnForParticipant(@NotNull MatchParticipant participant) {
         Location baseSpawn = arena.getTeamSpawn(participant.getTeamIndex());
-        Location spawn = (baseSpawn != null) ? baseSpawn.clone() : new Location(null, 0, 0, 0);
-        if (spawn.getWorld() != null) {
-            long teamMemberIndex = participants.values().stream()
-                    .filter(p -> p.getTeamIndex() == participant.getTeamIndex() && p.getUuid().compareTo(participant.getUuid()) < 0)
-                    .count();
-            if (teamMemberIndex > 0) {
-                double yawRad = Math.toRadians(spawn.getYaw() + 90.0);
-                double offsetMultiplier = ((teamMemberIndex % 2 == 1) ? ((teamMemberIndex + 1) / 2.0) : -(teamMemberIndex / 2.0));
-                spawn.add(offsetMultiplier * 1.5 * Math.cos(yawRad), 0, offsetMultiplier * 1.5 * Math.sin(yawRad));
-            }
+        if (baseSpawn == null) {
+            return new Location(null, 0, 0, 0);
         }
-        return spawn;
+        if (baseSpawn.getWorld() == null) {
+            return baseSpawn.clone();
+        }
+
+        // Assign each team member a deterministic slot (sorted by UUID) and resolve
+        // that slot to a validated, same-level safe standing position near the team's
+        // configured spawn. Never apply unvalidated offsets that could land in walls,
+        // over the void, or outside the arena bounds.
+        List<UUID> teamOrder = participants.values().stream()
+                .filter(p -> p.getTeamIndex() == participant.getTeamIndex())
+                .map(MatchParticipant::getUuid)
+                .sorted()
+                .toList();
+        int memberIndex = Math.max(0, teamOrder.indexOf(participant.getUuid()));
+        List<Location> teamSpawns = SafeSpawnFinder.findTeamSpawns(
+                baseSpawn, arena.getBounds(), memberIndex + 1);
+        Location spawn = teamSpawns.get(Math.min(memberIndex, teamSpawns.size() - 1));
+        return spawn != null ? spawn.clone() : baseSpawn.clone();
     }
 
     /**
@@ -475,12 +485,21 @@ public abstract class Match {
         // Detach the quitter immediately. Otherwise they stay registered to this match while
         // the arena is still running, and rejoining puts them back inside the arena dimension.
         PlayerRestoreSnapshot snapshot = snapshots.remove(player.getUniqueId());
-        if (snapshot != null && plugin.getMatchManager() != null) {
-            plugin.getMatchManager().savePendingRestore(player.getUniqueId(), snapshot);
-        }
         participants.remove(player.getUniqueId());
         if (plugin.getMatchManager() != null) {
             plugin.getMatchManager().unregisterParticipant(player.getUniqueId());
+            if (snapshot != null) {
+                // Restore the online player immediately too, so vanilla playerdata is saved at
+                // the lobby with the pre-match inventory. Even if the pending memory restore is
+                // lost (server restart/reload), the player cannot respawn stuck in the arena.
+                try {
+                    if (player.isOnline()) {
+                        snapshot.restore(player, false);
+                    }
+                } catch (Throwable ignored) {
+                }
+                plugin.getMatchManager().savePendingRestore(player.getUniqueId(), snapshot);
+            }
         }
 
         if (state.get() == MatchState.ACTIVE || state.get() == MatchState.COUNTDOWN) {
@@ -710,15 +729,10 @@ public abstract class Match {
                         p.setWorldBorder(null);
                     } catch (Throwable ignored) {
                     }
-                    Location lobby = entry.getValue().getReturnLocation();
-                    if (arena.getTemplate().isTeleportToLobby()
-                            || (lobby.getWorld() != null && lobby.getWorld().getName().equalsIgnoreCase("apex_arenas"))) {
-                        org.bukkit.World defaultWorld = Bukkit.getWorlds().get(0);
-                        if (defaultWorld != null) {
-                            lobby = defaultWorld.getSpawnLocation();
-                        }
+                    Location lobby = entry.getValue().resolveTargetLocation(arena.getTemplate().isTeleportToLobby());
+                    if (lobby != null) {
+                        p.teleport(lobby);
                     }
-                    p.teleport(lobby);
                 } else {
                     entry.getValue().restore(p, arena.getTemplate().isTeleportToLobby());
                 }

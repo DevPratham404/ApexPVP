@@ -5,7 +5,9 @@ import com.apexpvp.match.MatchManager;
 import com.apexpvp.match.MatchParticipant;
 import com.apexpvp.match.MatchState;
 import com.apexpvp.match.PlayerRestoreSnapshot;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -227,8 +229,104 @@ public class MatchListener implements Listener {
         Player player = event.getPlayer();
         PlayerRestoreSnapshot pending = matchManager.consumePendingRestore(player.getUniqueId());
         if (pending != null) {
-            pending.restore(player);
+            // Clear any stale player->match registration before restoring so no
+            // leftover match listener/packet pulls the rejoined player back in.
+            matchManager.unregisterParticipant(player.getUniqueId());
+            try {
+                pending.restore(player, false);
+            } catch (Throwable ignored) {
+            }
         }
+        scheduleJoinArenaRecovery(player, pending, 1);
+    }
+
+    /**
+     * Re-checks after join (and retries) whether a player is still in the arena world
+     * without an active match/drill/spectator session. This catches join-teleport
+     * overrides, async teleport failures, and stale pre-fix playerdata locations.
+     */
+    private void scheduleJoinArenaRecovery(@NotNull Player player,
+                                           @Nullable PlayerRestoreSnapshot pending,
+                                           int attempt) {
+        if (plugin == null) return;
+        try {
+            if (plugin.getServer() == null || !plugin.isEnabled()) return;
+            long delay = attempt <= 1 ? 1L : (attempt == 2 ? 10L : 30L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                try {
+                    if (!player.isOnline()) return;
+                    if (matchManager.getMatch(player.getUniqueId()) != null) return;
+                    if (plugin.getSpectatorManager() != null
+                            && plugin.getSpectatorManager().isSpectating(player)) {
+                        return;
+                    }
+                    if (plugin.getPracticeManager() != null
+                            && plugin.getPracticeManager().isInDrill(player)) {
+                        return;
+                    }
+
+                    Location current = player.getLocation();
+                    boolean stuckInArena = isArenaLocation(current);
+                    if (!stuckInArena) return;
+
+                    boolean retried = false;
+                    if (pending != null) {
+                        try {
+                            Location target = pending.resolveTargetLocation(false);
+                            if (target != null && !isArenaLocation(target)) {
+                                pending.restore(player, false);
+                                retried = true;
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    if (!retried) {
+                        Location lobby = PlayerRestoreSnapshot.resolveLobbySpawn();
+                        if (lobby != null) {
+                            player.setGameMode(GameMode.SURVIVAL);
+                            player.setAllowFlight(false);
+                            player.setFlying(false);
+                            player.setVelocity(new Vector(0, 0, 0));
+                            player.setFallDistance(0.0f);
+                            player.teleport(lobby, PlayerTeleportEvent.TeleportCause.PLUGIN);
+                            player.updateInventory();
+                        }
+                    }
+
+                    if (attempt < 3 && isArenaLocation(player.getLocation())) {
+                        scheduleJoinArenaRecovery(player, pending, attempt + 1);
+                    }
+                } catch (Throwable ignored) {
+                }
+            }, delay);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean isArenaLocation(@Nullable Location location) {
+        if (location == null || location.getWorld() == null) return false;
+        if (PlayerRestoreSnapshot.isArenaLocation(location)) return true;
+        if (plugin != null) {
+            try {
+                if (plugin.getArenaManager() != null) {
+                    World arenaWorld = plugin.getArenaManager().getArenaWorld();
+                    if (arenaWorld != null && arenaWorld.equals(location.getWorld())) {
+                        return true;
+                    }
+                    if (plugin.getArenaManager().findInstanceAt(location) != null) {
+                        return true;
+                    }
+                }
+                if (plugin.getConfig() != null) {
+                    String configured = plugin.getConfig().getString("arenas.world-name", "apex_arenas");
+                    if (configured != null && configured.equalsIgnoreCase(location.getWorld().getName())) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

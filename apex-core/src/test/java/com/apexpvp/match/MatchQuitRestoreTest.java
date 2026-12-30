@@ -3,7 +3,9 @@ package com.apexpvp.match;
 import com.apexpvp.ApexPvPPlugin;
 import com.apexpvp.arena.ArenaInstance;
 import com.apexpvp.kit.Kit;
+import com.apexpvp.match.listener.MatchListener;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,4 +115,34 @@ class MatchQuitRestoreTest {
         protected void processMatchResults(int winningTeamIndex) {
         }
     }
+    @Test
+    @DisplayName("Quitting while online restores the player immediately before saving pending restore")
+    void testOnlineQuitRestoresImmediately() {
+        when(player.isOnline()).thenReturn(true);
+        match.addParticipant(player, 0);
+        PlayerRestoreSnapshot snapshot = mock(PlayerRestoreSnapshot.class);
+        match.snapshots.put(uuid, snapshot);
+
+        match.onPlayerQuit(player);
+
+        verify(snapshot).restore(player, false);
+        verify(matchManager).savePendingRestore(uuid, snapshot);
+        verify(matchManager).unregisterParticipant(uuid);
+    }
+
+    @Test
+    @DisplayName("Joining consumes the pending restore and clears stale match registration")
+    void testJoinAppliesPendingRestore() {
+        PlayerRestoreSnapshot snapshot = mock(PlayerRestoreSnapshot.class);
+        when(matchManager.consumePendingRestore(uuid)).thenReturn(snapshot);
+        PlayerJoinEvent joinEvent = mock(PlayerJoinEvent.class);
+        when(joinEvent.getPlayer()).thenReturn(player);
+
+        MatchListener listener = new MatchListener(matchManager, plugin);
+        listener.onPlayerJoin(joinEvent);
+
+        verify(matchManager).unregisterParticipant(uuid);
+        verify(snapshot).restore(player, false);
+    }
+
 }

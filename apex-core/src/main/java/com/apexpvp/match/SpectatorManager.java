@@ -195,7 +195,14 @@ public class SpectatorManager implements Listener {
             return;
         }
         removeFromMatchIndex(session.matchId, player.getUniqueId());
-        // Remember the destination so a rejoin does not dump them into the arena world.
+        // Restore immediately while the player is still online so vanilla playerdata
+        // is saved outside the arena, then remember the destination for rejoin.
+        try {
+            if (player.isOnline()) {
+                restoreOnline(player, session);
+            }
+        } catch (Throwable ignored) {
+        }
         pendingJoinRestores.put(player.getUniqueId(), session);
     }
 
@@ -239,11 +246,10 @@ public class SpectatorManager implements Listener {
     private void restoreOnline(@NotNull Player player, @NotNull SpectatorSession session) {
         Location target = session.returnLocation.clone();
         World world = target.getWorld();
-        String worldName = world == null ? null : world.getName();
-        if (world == null || (worldName != null && worldName.equalsIgnoreCase("apex_arenas"))) {
-            World fallback = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
-            if (fallback != null) {
-                target = fallback.getSpawnLocation();
+        if (world == null || PlayerRestoreSnapshot.isArenaLocation(target)) {
+            Location lobby = PlayerRestoreSnapshot.resolveLobbySpawn();
+            if (lobby != null) {
+                target = lobby;
             }
         }
         GameMode mode = session.previousMode == GameMode.SPECTATOR ? GameMode.SURVIVAL : session.previousMode;

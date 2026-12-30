@@ -199,22 +199,22 @@ public class ArenaInstance {
 
     @NotNull
     public Location getSpawnA() {
-        return SafeSpawnFinder.resolveSafeSpawn(spawnA.clone());
+        return SafeSpawnFinder.resolveSafeSpawn(spawnA.clone(), bounds);
     }
 
     @NotNull
     public Location getSpawnB() {
-        return SafeSpawnFinder.resolveSafeSpawn(spawnB.clone());
+        return SafeSpawnFinder.resolveSafeSpawn(spawnB.clone(), bounds);
     }
 
     @NotNull
     public Location getSpawnC() {
-        return SafeSpawnFinder.resolveSafeSpawn(spawnC.clone());
+        return SafeSpawnFinder.resolveSafeSpawn(spawnC.clone(), bounds);
     }
 
     @NotNull
     public Location getSpawnD() {
-        return SafeSpawnFinder.resolveSafeSpawn(spawnD.clone());
+        return SafeSpawnFinder.resolveSafeSpawn(spawnD.clone(), bounds);
     }
 
     /**

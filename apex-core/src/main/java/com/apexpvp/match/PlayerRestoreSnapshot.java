@@ -1,16 +1,21 @@
 package com.apexpvp.match;
 
+import com.apexpvp.ApexPvPPlugin;
+import com.apexpvp.arena.ArenaManager;
+import com.apexpvp.arena.SafeSpawnFinder;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -80,9 +85,19 @@ public class PlayerRestoreSnapshot {
      * Restores the pre-match state and teleports the player back.
      *
      * @param teleportToLobby when true, ignore the saved return location and use the default
-     *                        world spawn (the server lobby); when false, use the saved location.
+     *                        world spawn (the server lobby); when false, use the saved location
+     *                        unless it points into an arena world/bounds.
      */
     public void restore(@NotNull Player player, boolean teleportToLobby) {
+        applyState(player);
+        teleportHome(player, teleportToLobby);
+        player.updateInventory();
+    }
+
+    /**
+     * Applies inventory, vitals, effects, game mode, and flight state without moving the player.
+     */
+    public void applyState(@NotNull Player player) {
         player.getInventory().clear();
 
         // Restore inventory items
@@ -138,19 +153,111 @@ public class PlayerRestoreSnapshot {
             player.setWorldBorder(null);
         } catch (Throwable ignored) {
         }
+    }
 
-        // Teleport back to the lobby or the original position. Never restore a saved location
-        // inside the arena world directly.
-        Location targetLoc = returnLocation;
-        if (teleportToLobby
-                || (targetLoc.getWorld() != null && targetLoc.getWorld().getName().equalsIgnoreCase("apex_arenas"))) {
-            org.bukkit.World defaultWorld = org.bukkit.Bukkit.getWorlds().get(0);
-            if (defaultWorld != null) {
-                targetLoc = defaultWorld.getSpawnLocation();
+    /**
+     * Teleports the player to the resolved lobby/return location, loading the target chunk
+     * first and falling back to async teleport if the synchronous call is refused.
+     *
+     * @return true when the synchronous teleport was accepted
+     */
+    public boolean teleportHome(@NotNull Player player, boolean teleportToLobby) {
+        Location targetLoc = resolveTargetLocation(teleportToLobby);
+        if (targetLoc == null) {
+            return false;
+        }
+        World targetWorld = targetLoc.getWorld();
+        if (targetWorld != null) {
+            try {
+                targetWorld.getChunkAt(targetLoc.getBlockX() >> 4, targetLoc.getBlockZ() >> 4);
+            } catch (Throwable ignored) {
             }
         }
-        player.teleport(targetLoc);
-        player.updateInventory();
+        try {
+            if (player.teleport(targetLoc)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.teleportAsync(targetLoc);
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    /**
+     * Resolves a safe destination for this snapshot. Saved locations inside an arena
+     * world (the source of the "stuck in arena after rejoin" bug) are always replaced
+     * with the default world lobby spawn.
+     */
+    @Nullable
+    public Location resolveTargetLocation(boolean teleportToLobby) {
+        Location target = returnLocation == null ? null : returnLocation.clone();
+        if (teleportToLobby || target == null || target.getWorld() == null || isArenaLocation(target)) {
+            Location lobby = resolveLobbySpawn();
+            if (lobby != null) {
+                return lobby;
+            }
+            target = returnLocation == null ? null : returnLocation.clone();
+        }
+        return target;
+    }
+
+    /**
+     * Returns true when the location is inside the configured arena world or any arena bounds.
+     */
+    public static boolean isArenaLocation(@Nullable Location location) {
+        if (location == null || location.getWorld() == null) {
+            return false;
+        }
+        World world = location.getWorld();
+        try {
+            ApexPvPPlugin plugin = ApexPvPPlugin.getInstance();
+            if (plugin != null) {
+                ArenaManager arenaManager = plugin.getArenaManager();
+                if (arenaManager != null) {
+                    World arenaWorld = arenaManager.getArenaWorld();
+                    if (arenaWorld != null && arenaWorld.equals(world)) {
+                        return true;
+                    }
+                    if (arenaManager.findInstanceAt(location) != null) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return world.getName() != null && world.getName().equalsIgnoreCase("apex_arenas");
+    }
+
+    /**
+     * Resolves the server lobby spawn: the first (default) world's spawn, safely snapped
+     * to solid ground when possible.
+     */
+    @Nullable
+    public static Location resolveLobbySpawn() {
+        try {
+            List<World> worlds = Bukkit.getWorlds();
+            if (worlds == null || worlds.isEmpty()) {
+                return null;
+            }
+            World defaultWorld = worlds.get(0);
+            if (defaultWorld == null) {
+                return null;
+            }
+            Location spawn = defaultWorld.getSpawnLocation().clone();
+            try {
+                Location safe = SafeSpawnFinder.resolveSafeSpawn(spawn);
+                if (safe != null && SafeSpawnFinder.isSafeStanding(safe)) {
+                    return safe;
+                }
+            } catch (Throwable ignored) {
+            }
+            return spawn;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     @NotNull
