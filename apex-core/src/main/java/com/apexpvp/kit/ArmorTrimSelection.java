@@ -194,6 +194,29 @@ public record ArmorTrimSelection(@NotNull String material, @NotNull String patte
     }
 
     /**
+     * Clones one item and applies this trim when the item has armor meta.
+     * Returns {@code null} when {@code source} is {@code null}.
+     */
+    @Nullable
+    public static ItemStack applyToItem(@Nullable ItemStack source, @Nullable ArmorTrimSelection selection) {
+        if (source == null) return null;
+        ItemStack item = source.clone();
+        if (selection == null) return item;
+        TrimMaterial material = selection.resolveMaterial();
+        TrimPattern pattern = selection.resolvePattern();
+        if (material == null || pattern == null) return item;
+        try {
+            ItemMeta meta = item.getItemMeta();
+            if (meta instanceof ArmorMeta armorMeta) {
+                armorMeta.setTrim(new ArmorTrim(material, pattern));
+                item.setItemMeta(armorMeta);
+            }
+        } catch (Throwable ignored) {
+        }
+        return item;
+    }
+
+    /**
      * Applies the resolved trim to every trimmable armor piece in a cloned array.
      * Non-armor items and items without {@link ArmorMeta} are left untouched.
      */

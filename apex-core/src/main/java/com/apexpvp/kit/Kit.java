@@ -95,12 +95,12 @@ public class Kit {
     }
 
     /**
-     * Applies this kit to a player with an optional per-player cosmetic armor trim.
-     * Callers are responsible for checking the Iron+ rank requirement before passing a trim.
+     * Applies this kit to a player with optional per-player, per-piece cosmetic armor trims.
+     * Callers are responsible for checking the Iron+ rank requirement before passing trims.
      */
     public void apply(@NotNull Player player,
                       @Nullable String customHotbarLayout,
-                      @Nullable ArmorTrimSelection trim) {
+                      @Nullable KitArmorTrims trims) {
         player.getInventory().clear();
         player.getInventory().setArmorContents(new ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
@@ -154,14 +154,10 @@ public class Kit {
         // Set storage contents (slots 0..35) without wiping armor/offhand
         player.getInventory().setStorageContents(finalContents);
 
-        // Set armor contents (slots 36..39), applying the player's chosen trim when present
+        // Set armor contents (slots 36..39), applying the player's chosen per-piece trims
         ItemStack[] finalArmor = cloneItemArray(armorContents, 4);
-        if (trim != null) {
-            org.bukkit.inventory.meta.trim.TrimMaterial material = trim.resolveMaterial();
-            org.bukkit.inventory.meta.trim.TrimPattern pattern = trim.resolvePattern();
-            if (material != null && pattern != null) {
-                finalArmor = ArmorTrimSelection.applyToArmor(finalArmor, material, pattern);
-            }
+        if (trims != null && !trims.isEmpty()) {
+            finalArmor = trims.applyToArmor(finalArmor);
         }
         player.getInventory().setArmorContents(finalArmor);
 

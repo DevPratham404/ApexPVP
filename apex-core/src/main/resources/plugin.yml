@@ -59,8 +59,8 @@ commands:
     usage: /spec [player|leave]
     aliases: [spectate, watch]
   kits:
-    description: Open the kit selection menu or configure combat kits
-    usage: /kits [list|editor|trim|custom|create|clone|set|seticon|category|delete|give|get|reload]
+    description: Open the kit selection menu or configure combat kits, armor trims, and custom kits
+    usage: /kits [...|trim <kit> [<piece> <material> <pattern>|clear]|custom ...]
     aliases: [kit]
   kiteditor:
     description: Open the visual kit layout editor to customize your hotbar

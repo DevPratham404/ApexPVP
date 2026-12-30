@@ -1,7 +1,9 @@
 package com.apexpvp.command;
 
 import com.apexpvp.ApexPvPPlugin;
+import com.apexpvp.kit.ArmorTrimSelection;
 import com.apexpvp.kit.Kit;
+import com.apexpvp.kit.KitArmorTrims;
 import com.apexpvp.profile.PlayerProfile;
 import com.apexpvp.ui.gui.KitGUI;
 import com.apexpvp.util.TextUtil;
@@ -132,7 +134,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 }
                 PlayerProfile profile = plugin.getProfileManager() != null
                         ? plugin.getProfileManager().getProfile(player.getUniqueId()) : null;
-                kit.apply(player, null, com.apexpvp.kit.ArmorTrimSelection.forProfile(profile, kit.getId()));
+                kit.apply(player, null, KitArmorTrims.forProfile(profile, kit.getId()));
                 TextUtil.sendPrefixed(player, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow> into your inventory.");
                 TextUtil.sendPrefixed(player, "<gray>Tip: Modify items in your inventory and run <yellow>/kit set " + kit.getId() + "</yellow> to update it!");
                 return true;
@@ -313,70 +315,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             case "trim", "trims", "armortrim" -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(TextUtil.parse("<red>Only in-game players can customize armor trims."));
-                    return true;
-                }
-                if (args.length < 2) {
-                    TextUtil.sendPrefixed(player, "<yellow>Usage: /kit trim <kit> [material pattern|clear]");
-                    TextUtil.sendPrefixed(player, "<gray>Materials: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
-                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
-                    TextUtil.sendPrefixed(player, "<gray>Or run <yellow>/kit trim <kit></yellow> to open the trim picker GUI.");
-                    return true;
-                }
-                String kitId = args[1].toLowerCase();
-                Kit kit = plugin.getKitManager().getKit(kitId);
-                if (kit == null) {
-                    TextUtil.sendPrefixed(player, "<red>Kit '" + kitId + "' not found.");
-                    return true;
-                }
-                PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
-                if (profile == null) {
-                    TextUtil.sendPrefixed(player, "<red>Profile data not loaded.");
-                    return true;
-                }
-                if (!com.apexpvp.kit.ArmorTrimSelection.canUseTrims(profile.getRank())) {
-                    TextUtil.sendPrefixed(player, "<red>Armor trims are only available to <gold>Iron</gold> rank and above.");
-                    return true;
-                }
-                if (args.length == 2) {
-                    if (plugin.getArmorTrimGUI() != null) {
-                        plugin.getArmorTrimGUI().open(player, kit);
-                    } else {
-                        TextUtil.sendPrefixed(player, "<red>Trim picker is unavailable.");
-                    }
-                    return true;
-                }
-                String action = args[2].toLowerCase();
-                if (action.equals("clear") || action.equals("remove") || action.equals("reset") || action.equals("off") || action.equals("none")) {
-                    plugin.getProfileManager().resetArmorTrim(player.getUniqueId(), kit.getId());
-                    TextUtil.sendPrefixed(player, "<yellow>Armor trim removed for <gold>" + kit.getDisplayName() + "</gold>.");
-                    return true;
-                }
-                if (args.length < 4) {
-                    TextUtil.sendPrefixed(player, "<red>Usage: /kit trim <kit> <material> <pattern>");
-                    TextUtil.sendPrefixed(player, "<gray>Materials: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
-                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
-                    return true;
-                }
-                com.apexpvp.kit.ArmorTrimSelection selection =
-                        new com.apexpvp.kit.ArmorTrimSelection(args[2], args[3]);
-                if (!selection.isValid()) {
-                    TextUtil.sendPrefixed(player, "<red>Unknown trim material or pattern. Materials: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availableMaterials()) + "</yellow>");
-                    TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
-                            + String.join(", ", com.apexpvp.kit.ArmorTrimSelection.availablePatterns()) + "</yellow>");
-                    return true;
-                }
-                profile.setArmorTrim(kit.getId(), selection.serialize());
-                plugin.getProfileManager().saveProfile(profile);
-                TextUtil.sendPrefixed(player, "<green>Armor trim set for <gold>" + kit.getDisplayName()
-                        + "</gold>: <yellow>" + selection.material() + "</yellow> / <yellow>"
-                        + selection.pattern() + "</yellow>.");
+                handleTrim(sender, args);
                 return true;
             }
             case "give" -> {
@@ -400,7 +339,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 }
                 PlayerProfile targetProfile = plugin.getProfileManager() != null
                         ? plugin.getProfileManager().getProfile(target.getUniqueId()) : null;
-                kit.apply(target, null, com.apexpvp.kit.ArmorTrimSelection.forProfile(targetProfile, kit.getId()));
+                kit.apply(target, null, KitArmorTrims.forProfile(targetProfile, kit.getId()));
                 TextUtil.sendPrefixed(sender, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow> to " + target.getName() + ".");
                 TextUtil.sendPrefixed(target, "<green>Equipped kit <yellow>" + kit.getId() + "</yellow>.");
                 return true;
@@ -414,6 +353,135 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
         }
+    }
+
+    private void handleTrim(@NotNull CommandSender sender, @NotNull String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(TextUtil.parse("<red>Only in-game players can customize armor trims."));
+            return;
+        }
+        if (args.length < 2) {
+            sendTrimUsage(player);
+            return;
+        }
+        String kitId = args[1].toLowerCase();
+        Kit kit = plugin.getKitManager().getKit(kitId);
+        if (kit == null) {
+            TextUtil.sendPrefixed(player, "<red>Kit '" + kitId + "' not found.");
+            return;
+        }
+        PlayerProfile profile = plugin.getProfileManager().getProfile(player.getUniqueId());
+        if (profile == null) {
+            TextUtil.sendPrefixed(player, "<red>Profile data not loaded.");
+            return;
+        }
+        if (!ArmorTrimSelection.canUseTrims(profile.getRank())) {
+            TextUtil.sendPrefixed(player, "<red>Armor trims are only available to <gold>Iron</gold> rank and above.");
+            return;
+        }
+        if (args.length == 2) {
+            if (plugin.getArmorTrimGUI() != null) {
+                plugin.getArmorTrimGUI().open(player, kit);
+            } else {
+                TextUtil.sendPrefixed(player, "<red>Trim picker is unavailable.");
+            }
+            return;
+        }
+
+        String third = args[2].toLowerCase();
+        if (isClearWord(third)) {
+            plugin.getProfileManager().resetArmorTrim(player.getUniqueId(), kit.getId());
+            TextUtil.sendPrefixed(player, "<yellow>All armor trims removed for <gold>" + kit.getDisplayName() + "</gold>.");
+            return;
+        }
+
+        KitArmorTrims current = KitArmorTrims.deserialize(profile.getArmorTrim(kit.getId()));
+        com.apexpvp.kit.KitArmorTrims.ArmorPiece piece = com.apexpvp.kit.KitArmorTrims.ArmorPiece.parse(third);
+
+        // /kit trim <kit> <piece> clear  -> remove only that piece
+        if (piece != null && args.length == 4 && isClearWord(args[3].toLowerCase())) {
+            KitArmorTrims updated = current.without(piece);
+            persistKitTrims(player, profile, kit, updated);
+            TextUtil.sendPrefixed(player, "<yellow>" + piece.getDisplayName() + " trim removed for <gold>"
+                    + kit.getDisplayName() + "</gold>.");
+            return;
+        }
+
+        ArmorTrimSelection selection;
+        KitArmorTrims updated;
+        String pieceLabel;
+        if (piece != null) {
+            // /kit trim <kit> <piece> <material> <pattern>
+            if (args.length < 5) {
+                TextUtil.sendPrefixed(player, "<red>Usage: /kit trim <kit> <piece> <material> <pattern>");
+                TextUtil.sendPrefixed(player, "<gray>Pieces: <yellow>" + String.join(", ", pieceNames()) + "</yellow>");
+                return;
+            }
+            selection = new ArmorTrimSelection(args[3], args[4]);
+            if (!selection.isValid()) {
+                sendTrimOptions(player);
+                return;
+            }
+            updated = current.with(piece, selection);
+            pieceLabel = piece.getDisplayName();
+        } else if (args.length == 4) {
+            // Legacy /kit trim <kit> <material> <pattern>: apply to every piece
+            selection = new ArmorTrimSelection(args[2], args[3]);
+            if (!selection.isValid()) {
+                sendTrimOptions(player);
+                return;
+            }
+            updated = KitArmorTrims.empty();
+            for (com.apexpvp.kit.KitArmorTrims.ArmorPiece p : com.apexpvp.kit.KitArmorTrims.ArmorPiece.values()) {
+                updated = updated.with(p, selection);
+            }
+            pieceLabel = "All armor";
+        } else {
+            sendTrimUsage(player);
+            return;
+        }
+
+        persistKitTrims(player, profile, kit, updated);
+        TextUtil.sendPrefixed(player, "<green>Armor trim set for <gold>" + kit.getDisplayName()
+                + "</gold> (" + pieceLabel + "): <yellow>" + selection.material() + "</yellow> / <yellow>"
+                + selection.pattern() + "</yellow>.");
+    }
+
+    private void persistKitTrims(@NotNull Player player, @NotNull PlayerProfile profile,
+                                 @NotNull Kit kit, @NotNull KitArmorTrims trims) {
+        if (trims.isEmpty()) {
+            plugin.getProfileManager().resetArmorTrim(player.getUniqueId(), kit.getId());
+        } else {
+            profile.setArmorTrim(kit.getId(), trims.serialize());
+            plugin.getProfileManager().saveProfile(profile);
+        }
+    }
+
+    private static boolean isClearWord(@NotNull String value) {
+        return value.equals("clear") || value.equals("remove") || value.equals("reset")
+                || value.equals("off") || value.equals("none");
+    }
+
+    private static java.util.List<String> pieceNames() {
+        java.util.List<String> names = new ArrayList<>();
+        for (com.apexpvp.kit.KitArmorTrims.ArmorPiece p : com.apexpvp.kit.KitArmorTrims.ArmorPiece.values()) {
+            names.add(p.getKey());
+        }
+        return names;
+    }
+
+    private static void sendTrimUsage(@NotNull Player player) {
+        TextUtil.sendPrefixed(player, "<yellow>Usage: /kit trim <kit> [piece] [material pattern]");
+        TextUtil.sendPrefixed(player, "<gray>Or run <yellow>/kit trim <kit></yellow> to open the armor trim picker GUI.");
+    }
+
+    private static void sendTrimOptions(@NotNull Player player) {
+        TextUtil.sendPrefixed(player, "<red>Unknown trim material or pattern.");
+        TextUtil.sendPrefixed(player, "<gray>Pieces: <yellow>" + String.join(", ", pieceNames()) + "</yellow>");
+        TextUtil.sendPrefixed(player, "<gray>Materials: <yellow>"
+                + String.join(", ", ArmorTrimSelection.availableMaterials()) + "</yellow>");
+        TextUtil.sendPrefixed(player, "<gray>Patterns: <yellow>"
+                + String.join(", ", ArmorTrimSelection.availablePatterns()) + "</yellow>");
     }
 
     private void handleCustomKit(@NotNull CommandSender sender, @NotNull String[] args) {
@@ -617,11 +685,21 @@ public class KitCommand implements CommandExecutor, TabCompleter {
                 for (Kit k : plugin.getKitManager().getEnabledKits()) kits.add(k.getId());
                 return kits;
             } else if (args.length == 3) {
-                List<String> opts = new ArrayList<>(com.apexpvp.kit.ArmorTrimSelection.availableMaterials());
+                List<String> opts = new ArrayList<>(pieceNames());
+                opts.addAll(ArmorTrimSelection.availableMaterials());
                 opts.add("clear");
                 return opts;
             } else if (args.length == 4) {
-                return com.apexpvp.kit.ArmorTrimSelection.availablePatterns();
+                if (com.apexpvp.kit.KitArmorTrims.ArmorPiece.parse(args[2]) != null) {
+                    List<String> opts = new ArrayList<>(ArmorTrimSelection.availableMaterials());
+                    opts.add("clear");
+                    return opts;
+                }
+                return ArmorTrimSelection.availablePatterns();
+            } else if (args.length == 5) {
+                if (com.apexpvp.kit.KitArmorTrims.ArmorPiece.parse(args[2]) != null) {
+                    return ArmorTrimSelection.availablePatterns();
+                }
             }
             return Collections.emptyList();
         }

@@ -187,12 +187,12 @@ public class KitEditorGUI implements Listener {
             trimLore.add(TextUtil.parse("<gray>material and pattern for this kit.</gray>"));
             trimLore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
             if (profile != null && com.apexpvp.kit.ArmorTrimSelection.canUseTrims(profile.getRank())) {
-                com.apexpvp.kit.ArmorTrimSelection current =
-                        com.apexpvp.kit.ArmorTrimSelection.decode(profile.getArmorTrim(kit.getId()));
-                trimLore.add(current == null
-                        ? TextUtil.parse("<gray>Current: <red>None</red>")
-                        : TextUtil.parse("<gray>Current: <gold>" + current.material() + "</gold> / <gold>" + current.pattern() + "</gold>"));
-                trimLore.add(TextUtil.parse("<yellow>Click to customize your trim</yellow>"));
+                com.apexpvp.kit.KitArmorTrims current =
+                        com.apexpvp.kit.KitArmorTrims.deserialize(profile.getArmorTrim(kit.getId()));
+                trimLore.add(current.isEmpty()
+                        ? TextUtil.parse("<gray>Current: <red>Default (no trims)</red>")
+                        : TextUtil.parse("<gray>Current: <gold>" + current.size() + "/4 pieces trimmed</gold>"));
+                trimLore.add(TextUtil.parse("<yellow>Click to choose armor piece, material & pattern</yellow>"));
             } else {
                 trimLore.add(TextUtil.parse("<red>Requires Iron rank or above</red>"));
             }
