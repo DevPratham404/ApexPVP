@@ -26,15 +26,13 @@ class DefaultKitsIntegrityTest {
 
     private static final Set<String> REQUIRED_IDS = new LinkedHashSet<>(List.of(
             // Classic PvP
-            "nodebuff", "netherite-pot", "debuff", "gapple", "classic", "vanilla", "sword", "axe",
-            "shield", "combo", "soup", "boxing", "sumo", "op",
+            "nodebuff", "netherite-pot", "debuff", "sword", "axe", "combo", "boxing", "soup", "sumo",
             // SMP & UHC
-            "builduhc", "uhc", "hcf", "early-game", "late-game", "end-game", "smp", "diamond-smp",
-            "netherite-smp", "creeper", "cart", "insta-cart",
+            "uhc", "smp", "hcf", "cart", "creeper",
             // Mace & Spear
-            "mace", "spear", "spear-mace", "elytra-mace",
+            "mace", "spear", "spear-mace", "elytra-mace", "trident",
             // Crystal & Archery
-            "crystal", "anchor", "bow", "archer"
+            "crystal", "anchor", "bow"
     ));
 
     private static YamlConfiguration loadDefaultKits() {
@@ -93,7 +91,7 @@ class DefaultKitsIntegrityTest {
         assertNotNull(kitsSec);
         Set<String> ids = kitsSec.getKeys(false);
         assertEquals(REQUIRED_IDS, ids, "The roster must contain exactly the rebuilt kit list");
-        assertEquals(34, ids.size());
+        assertEquals(22, ids.size());
 
         for (String kitId : ids) {
             ConfigurationSection kSec = kitsSec.getConfigurationSection(kitId);
@@ -135,6 +133,19 @@ class DefaultKitsIntegrityTest {
 
         assertFalse(kitsSec.contains("pot"), "pot duplicates nodebuff (MCPvP Pot / NoDebuff)");
         assertFalse(kitsSec.contains("custom"), "custom duplicates netherite-pot");
+        assertFalse(kitsSec.contains("shield"), "shield duplicates axe (Axe & Shield)");
+        assertFalse(kitsSec.contains("archer"), "archer duplicates bow");
+        assertFalse(kitsSec.contains("builduhc"), "builduhc merged into uhc");
+        assertFalse(kitsSec.contains("insta-cart"), "insta-cart merged into cart");
+
+        for (String id : kitsSec.getKeys(false)) {
+            ConfigurationSection kSec = kitsSec.getConfigurationSection(id);
+            assertNotNull(kSec);
+            assertFalse(materials(kSec).contains(Material.ENCHANTED_GOLDEN_APPLE),
+                    "Kit " + id + " must not contain Notch apples by default");
+            assertFalse(materials(kSec).contains(Material.POTION),
+                    "Kit " + id + " must use SPLASH_POTION instead of drinkable POTION bottles");
+        }
 
         Set<String> displayNames = new HashSet<>();
         for (String id : kitsSec.getKeys(false)) {
@@ -147,7 +158,7 @@ class DefaultKitsIntegrityTest {
     @DisplayName("NoDebuff carries a realistic potion loadout, sword, pearls and food")
     void testNoDebuffKitComposition() {
         ConfigurationSection nodebuff = kit(loadDefaultKits(), "nodebuff");
-        assertEquals("POTION", nodebuff.getString("icon"));
+        assertEquals("SPLASH_POTION", nodebuff.getString("icon"));
         assertFalse(nodebuff.getBoolean("rules.allow-build"));
         assertTrue(nodebuff.getBoolean("rules.allow-hunger", true), "Hunger is allowed unless explicitly disabled");
 
@@ -162,7 +173,7 @@ class DefaultKitsIntegrityTest {
             if (raw.contains("SPLASH_POTION") && raw.contains("STRONG_HEALING")) healing++;
             if (raw.contains("POTION") && raw.contains("STRONG_SWIFTNESS")) speed++;
         }
-        assertTrue(healing >= 8 && healing <= 14, "NoDebuff should have 8-14 healing splashes, got " + healing);
+        assertTrue(healing >= 12 && healing <= 22, "NoDebuff should have 12-22 healing splashes, got " + healing);
         assertTrue(speed >= 2, "NoDebuff needs speed potions");
     }
 
@@ -182,22 +193,25 @@ class DefaultKitsIntegrityTest {
     }
 
     @Test
-    @DisplayName("BuildUHC contains sword, bow, rod, lava, water, blocks and gapples")
+    @DisplayName("UHC contains sword, axe, bow, crossbow, lava, water, blocks and gapples with natural regen off")
     void testBuildUHCComposition() {
-        ConfigurationSection builduhc = kit(loadDefaultKits(), "builduhc");
-        assertTrue(builduhc.getBoolean("rules.allow-build"));
-        assertTrue(builduhc.getBoolean("rules.allow-block-break"));
-        Set<Material> mats = materials(builduhc);
+        ConfigurationSection uhc = kit(loadDefaultKits(), "uhc");
+        assertTrue(uhc.getBoolean("rules.allow-build"));
+        assertTrue(uhc.getBoolean("rules.allow-block-break"));
+        assertFalse(uhc.getBoolean("rules.natural-regeneration", true));
+        Set<Material> mats = materials(uhc);
         assertTrue(mats.contains(Material.DIAMOND_SWORD));
+        assertTrue(mats.contains(Material.DIAMOND_AXE));
         assertTrue(mats.contains(Material.BOW));
+        assertTrue(mats.contains(Material.CROSSBOW));
         assertTrue(mats.contains(Material.FISHING_ROD));
         assertTrue(mats.contains(Material.LAVA_BUCKET));
         assertTrue(mats.contains(Material.WATER_BUCKET));
         assertTrue(mats.contains(Material.COBBLESTONE));
         assertTrue(mats.contains(Material.GOLDEN_APPLE));
-        List<String> items = mainItems(builduhc);
+        List<String> items = mainItems(uhc);
         assertEquals(Material.DIAMOND_SWORD, KitManager.parseItem(items.get(0)).getType());
-        assertEquals(Material.BOW, KitManager.parseItem(items.get(1)).getType());
+        assertEquals(Material.DIAMOND_AXE, KitManager.parseItem(items.get(1)).getType());
     }
 
     @Test
@@ -250,13 +264,15 @@ class DefaultKitsIntegrityTest {
         assertTrue(maceMain.contains(Material.NETHERITE_AXE));
         assertTrue(maceMain.contains(Material.NETHERITE_SWORD));
         assertTrue(maceMain.contains(Material.TOTEM_OF_UNDYING));
-        ItemStack maceItem = KitManager.parseItem(mainItems(mace).get(0));
-        assertNotNull(maceItem);
-        assertEquals(Material.MACE, maceItem.getType());
         Set<String> maceEnchants = new HashSet<>();
-        maceItem.getEnchantments().keySet().forEach(e -> maceEnchants.add(e.getKey().getKey()));
+        for (String raw : mainItems(mace)) {
+            ItemStack item = KitManager.parseItem(raw);
+            if (item != null && item.getType() == Material.MACE) {
+                item.getEnchantments().keySet().forEach(e -> maceEnchants.add(e.getKey().getKey()));
+            }
+        }
         assertTrue(maceEnchants.containsAll(Set.of("density", "breach", "wind_burst")),
-                "Mace must carry density + breach + wind burst for the drills");
+                "Mace kit must carry density + wind burst and breach maces for the drills");
 
         ConfigurationSection spearMace = kit(config, "spear-mace");
         assertEquals("MACE", spearMace.getString("icon"));
@@ -266,7 +282,7 @@ class DefaultKitsIntegrityTest {
         assertTrue(smMain.contains(Material.MACE));
         assertTrue(smMain.contains(Material.WIND_CHARGE));
         assertTrue(smMain.contains(Material.NETHERITE_AXE));
-        assertTrue(smMain.contains(Material.ENCHANTED_GOLDEN_APPLE));
+        assertTrue(smMain.contains(Material.GOLDEN_APPLE));
         assertTrue(smMain.contains(Material.SPLASH_POTION));
 
         ConfigurationSection elytra = kit(config, "elytra-mace");
@@ -282,21 +298,19 @@ class DefaultKitsIntegrityTest {
     }
 
     @Test
-    @DisplayName("Cart and Insta Cart carry crossbow, arrows, rails, TNT minecarts and ignition")
+    @DisplayName("Cart carries crossbow, arrows, rails, TNT minecarts and ignition")
     void testCartKitsComposition() {
         YamlConfiguration config = loadDefaultKits();
-        for (String id : List.of("cart", "insta-cart")) {
-            ConfigurationSection cart = kit(config, id);
-            assertTrue(cart.getString("offhand", "").contains("SHIELD"), id + " needs a shield");
-            assertTrue(cart.getBoolean("rules.allow-build"), id + " must allow building");
-            Set<Material> main = materials(cart);
-            assertTrue(main.contains(Material.CROSSBOW), id + " needs a crossbow");
-            assertTrue(main.contains(Material.ARROW), id + " needs arrows");
-            assertTrue(main.contains(Material.RAIL), id + " needs rails");
-            assertTrue(main.contains(Material.TNT_MINECART), id + " needs TNT minecarts");
-            assertTrue(main.contains(Material.FLINT_AND_STEEL), id + " needs ignition");
-            assertTrue(main.contains(Material.DIAMOND_SWORD), id + " needs a melee weapon");
-        }
+        ConfigurationSection cart = kit(config, "cart");
+        assertTrue(cart.getString("offhand", "").contains("SHIELD"), "cart needs a shield");
+        assertTrue(cart.getBoolean("rules.allow-build"), "cart must allow building");
+        Set<Material> main = materials(cart);
+        assertTrue(main.contains(Material.CROSSBOW), "cart needs a crossbow");
+        assertTrue(main.contains(Material.ARROW), "cart needs arrows");
+        assertTrue(main.contains(Material.RAIL), "cart needs rails");
+        assertTrue(main.contains(Material.TNT_MINECART), "cart needs TNT minecarts");
+        assertTrue(main.contains(Material.FLINT_AND_STEEL), "cart needs ignition");
+        assertTrue(main.contains(Material.DIAMOND_SWORD), "cart needs a melee weapon");
     }
 
     @Test
@@ -318,16 +332,15 @@ class DefaultKitsIntegrityTest {
 
         Set<Material> smpMain = materials(kit(config, "smp"));
         assertTrue(smpMain.containsAll(Set.of(Material.TOTEM_OF_UNDYING, Material.COBWEB,
-                Material.LAVA_BUCKET, Material.WATER_BUCKET, Material.OBSIDIAN, Material.DIAMOND_SWORD,
+                Material.LAVA_BUCKET, Material.WATER_BUCKET, Material.OBSIDIAN, Material.NETHERITE_SWORD,
                 Material.GOLDEN_APPLE, Material.ENDER_PEARL)));
 
         Set<Material> swordMain = materials(kit(config, "sword"));
-        assertTrue(swordMain.containsAll(Set.of(Material.DIAMOND_SWORD, Material.DIAMOND_AXE,
-                Material.ENDER_PEARL, Material.GOLDEN_APPLE)));
+        assertTrue(swordMain.containsAll(Set.of(Material.DIAMOND_SWORD, Material.GOLDEN_APPLE)));
 
         Set<Material> netheritePotMain = materials(kit(config, "netherite-pot"));
         assertTrue(netheritePotMain.containsAll(Set.of(Material.NETHERITE_SWORD,
-                Material.ENCHANTED_GOLDEN_APPLE, Material.TOTEM_OF_UNDYING, Material.SPLASH_POTION)));
+                Material.GOLDEN_APPLE, Material.TOTEM_OF_UNDYING, Material.SPLASH_POTION)));
     }
 
     @Test
@@ -342,8 +355,8 @@ class DefaultKitsIntegrityTest {
             int count = mainItems(kSec).size();
             if (id.equals("sumo")) {
                 assertEquals(0, count, "Sumo intentionally has no items");
-            } else if (id.equals("boxing")) {
-                assertEquals(3, count, "Boxing contains only a sword and two speed potions");
+            } else if (id.equals("boxing") || id.equals("sword")) {
+                assertEquals(3, count, id + " intentionally has a minimal 3-item loadout");
             } else {
                 assertTrue(count >= 5, "Kit " + id + " should not be missing most of its contents (found " + count + ")");
             }

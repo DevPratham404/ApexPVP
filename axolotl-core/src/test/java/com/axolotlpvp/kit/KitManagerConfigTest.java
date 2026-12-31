@@ -27,15 +27,18 @@ class KitManagerConfigTest {
         ConfigurationSection section = defaultKits().getConfigurationSection("kits");
         assertNotNull(section, "kits section must exist");
 
-        for (String id : List.of("nodebuff", "gapple", "combo", "sumo", "builduhc", "debuff", "netherite-pot",
-                "classic", "op", "axe", "bow", "diamond-smp", "vanilla", "hcf", "netherite-smp", "anchor",
-                "archer", "insta-cart", "mace", "spear", "spear-mace", "elytra-mace", "crystal", "cart", "smp", "sword")) {
+        for (String id : List.of("nodebuff", "netherite-pot", "debuff", "sword", "axe", "combo", "boxing",
+                "soup", "sumo", "uhc", "smp", "hcf", "cart", "creeper", "mace", "spear", "spear-mace",
+                "elytra-mace", "trident", "crystal", "anchor", "bow")) {
             assertTrue(section.contains(id), id + " kit must exist");
             assertTrue(section.contains(id + ".category"), id + " kit must declare a category");
             assertNotNull(section.getString(id + ".display-name"), id + " kit must declare a display name");
         }
         assertFalse(section.contains("pot"), "Pot must not duplicate NoDebuff");
         assertFalse(section.contains("custom"), "custom must not duplicate Netherite Pot");
+        assertFalse(section.contains("shield"), "shield must not duplicate Axe & Shield");
+        assertFalse(section.contains("archer"), "archer must not duplicate Bow");
+        assertFalse(section.contains("insta-cart"), "insta-cart must not duplicate Cart");
 
         assertTrue(section.getBoolean("combo.rules.combo-mode"), "Combo kit must have combo-mode enabled");
         assertFalse(section.getBoolean("combo.rules.sumo-mode"));
@@ -43,7 +46,7 @@ class KitManagerConfigTest {
         assertTrue(section.getBoolean("sumo.rules.sumo-mode"), "Sumo kit must have sumo-mode enabled");
         assertFalse(section.getBoolean("sumo.rules.allow-hunger"));
 
-        assertTrue(section.getBoolean("builduhc.rules.allow-build"), "BuildUHC must allow building");
+        assertTrue(section.getBoolean("uhc.rules.allow-build"), "UHC must allow building");
         assertFalse(section.getBoolean("nodebuff.rules.allow-build"));
         assertTrue(section.getBoolean("soup.rules.soup-mode"), "Soup kit must enable soup mode");
         assertTrue(section.getBoolean("soup.rules.remove-empty-bottles"));

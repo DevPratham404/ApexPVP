@@ -60,7 +60,7 @@ public final class KitMenuLayout {
                 "Mace & Spear",
                 "<gradient:#00FFAA:#00AAFF><bold>Mace & Spear</bold></gradient>",
                 Material.MACE,
-                List.of("mace", "spear", "spear-mace", "elytra-mace"),
+                List.of("mace", "spear", "spear-mace", "elytra-mace", "trident"),
                 List.of("mace-spear", "mace & spear", "macespear")),
         CRYSTAL_ARCHERY(
                 "crystal",
