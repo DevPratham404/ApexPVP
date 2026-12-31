@@ -44,6 +44,38 @@ public class FfaMatch extends Match {
             return new Location(null, 0, 0, 0);
         }
 
+        // Sort combatants deterministically so spawn assignment never depends on
+        // hash-map iteration order.
+        List<UUID> sortedUuids = participants.keySet().stream().sorted().toList();
+        int index = Math.max(0, sortedUuids.indexOf(participant.getUuid()));
+
+        // Prefer the configured Team 1-4 spawns. Admins already place these at
+        // hand-verified, safe standing spots around the map, so using them avoids
+        // radial spawn points landing inside walls, on pillars, or over void.
+        List<Location> teamBases = uniqueTeamSpawnBases();
+        if (!teamBases.isEmpty() && index >= 0) {
+            int total = sortedUuids.size();
+            int baseCount = teamBases.size();
+            List<Location> targets = new ArrayList<>(total);
+            for (int i = 0; i < total; i++) {
+                int baseIndex = i % baseCount;
+                int localIndex = i / baseCount;
+                int membersInGroup = (total - 1 - baseIndex) / baseCount + 1;
+                // Additional players beyond the first share their assigned team base
+                // and are placed on nearby validated floor spots.
+                List<Location> group = com.apexpvp.arena.SafeSpawnFinder.findTeamSpawns(
+                        teamBases.get(baseIndex), arena.getBounds(), membersInGroup);
+                targets.add(group.get(Math.min(localIndex, group.size() - 1)));
+            }
+            List<Location> resolved = com.apexpvp.arena.SafeSpawnFinder.resolveDistinctSafeSpawns(
+                    targets, arena.getBounds());
+            if (!resolved.isEmpty()) {
+                return resolved.get(Math.min(index, resolved.size() - 1));
+            }
+        }
+
+        // Fallback: radial perimeter around the configured FFA center for unusual
+        // templates whose team spawns are unusable.
         double centerX;
         double centerY;
         double centerZ;
@@ -58,10 +90,6 @@ public class FfaMatch extends Match {
             centerY = arena.getOriginY();
             centerZ = (arena.getBounds().getMinZ() + arena.getBounds().getMaxZ()) / 2.0;
         }
-
-        // Sort combatants deterministically to assign equidistant radial spawn points
-        List<UUID> sortedUuids = participants.keySet().stream().sorted().toList();
-        int index = Math.max(0, sortedUuids.indexOf(participant.getUuid()));
 
         int halfWidth = (arena.getBounds().getMaxX() - arena.getBounds().getMinX()) / 2;
         int halfLength = (arena.getBounds().getMaxZ() - arena.getBounds().getMinZ()) / 2;
@@ -89,6 +117,28 @@ public class FfaMatch extends Match {
             return resolved.get(index);
         }
         return resolved.isEmpty() ? new Location(world, centerX, centerY, centerZ) : resolved.get(0);
+    }
+
+    /**
+     * Returns the configured Team 1-4 spawns with duplicate block columns removed.
+     * Templates with only two configured team spawns (C/D fall back to A/B) therefore
+     * distribute players across the two real bases and offset extras safely beside them.
+     */
+    @NotNull
+    private List<Location> uniqueTeamSpawnBases() {
+        Location[] configured = { arena.getSpawnA(), arena.getSpawnB(), arena.getSpawnC(), arena.getSpawnD() };
+        List<Location> bases = new ArrayList<>(configured.length);
+        java.util.Set<Long> columns = new java.util.HashSet<>();
+        for (Location spawn : configured) {
+            if (spawn == null || spawn.getWorld() == null) {
+                continue;
+            }
+            long column = (((long) spawn.getBlockX()) << 32) ^ (spawn.getBlockZ() & 0xffffffffL);
+            if (columns.add(column)) {
+                bases.add(spawn);
+            }
+        }
+        return bases;
     }
 
     @Override

@@ -108,9 +108,13 @@ public class FfaMatchTest {
         template = new ArenaTemplate(1, "colosseum", "Colosseum", bounds,
                 new ArenaTemplate.SpawnPoint(20, 64, 50, 0, 0),
                 new ArenaTemplate.SpawnPoint(80, 64, 50, 0, 0),
+                new ArenaTemplate.SpawnPoint(50, 80, 30, 0, 0),
+                new ArenaTemplate.SpawnPoint(50, 64, 70, 0, 0),
                 new ArenaTemplate.SpawnPoint(50, 80, 50, 0, 0),
                 new ArenaTemplate.SpawnPoint(50, 64, 50, 0, 0),
-                true, true, 50, 90, null, true, true, false, List.of("all"));
+                true, true, true, false, true, true,
+                50, 90, null, 0, true, true, false, List.of("all"),
+                false, null, true, 600, 180, 60, 6.0, 2.0);
 
         arena = new ArenaInstance(template, 0, world, 64, false);
 
@@ -206,8 +210,8 @@ public class FfaMatchTest {
     }
 
     @Test
-    @DisplayName("FFA Radial Perimeter Spawning Places Combatants Equidistantly")
-    void testRadialPerimeterSpawning() throws Exception {
+    @DisplayName("FFA distributes four combatants across the configured Team 1-4 spawns")
+    void testFfaUsesTeamSpawnBases() throws Exception {
         FfaMatch match = new FfaMatch(plugin, arena, kit, List.of(p1, p2, p3, p4));
 
         Method spawnMethod = Match.class.getDeclaredMethod("getSpawnForParticipant", MatchParticipant.class);
@@ -222,21 +226,24 @@ public class FfaMatchTest {
 
         assertEquals(4, spawns.size());
 
-        // Check center distance is approximately equal for all spawns
-        Location center = arena.getFfaSpawn();
-        assertNotNull(center);
+        List<Location> teamBases = List.of(
+                arena.getSpawnA(), arena.getSpawnB(), arena.getSpawnC(), arena.getSpawnD());
 
-        double expectedRadius = -1.0;
-        for (Location loc : spawns) {
-            double dx = loc.getX() - center.getX();
-            double dz = loc.getZ() - center.getZ();
-            double dist = Math.sqrt(dx * dx + dz * dz);
-
-            if (expectedRadius < 0) {
-                expectedRadius = dist;
-            } else {
-                assertEquals(expectedRadius, dist, 1.5, "FFA spawns must stay on the radial perimeter after safe floor snapping");
-            }
+        // Participants are sorted by UUID and assigned round-robin to Team 1-4.
+        List<UUID> sorted = List.of(u1, u2, u3, u4);
+        for (int i = 0; i < sorted.size(); i++) {
+            UUID targetUuid = sorted.get(i);
+            MatchParticipant part = match.getParticipants().stream()
+                    .filter(p -> p.getUuid().equals(targetUuid))
+                    .findFirst()
+                    .orElseThrow();
+            Location loc = (Location) spawnMethod.invoke(match, part);
+            Location base = teamBases.get(i);
+            assertNotNull(loc);
+            assertEquals(base.getBlockX(), loc.getBlockX(),
+                    "FFA combatant " + i + " must spawn at team base " + i + " X");
+            assertEquals(base.getBlockZ(), loc.getBlockZ(),
+                    "FFA combatant " + i + " must spawn at team base " + i + " Z");
         }
 
         // Verify no two spawns overlap
