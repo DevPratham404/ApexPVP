@@ -39,11 +39,12 @@ class ArenaPlatformConfigTest {
     }
 
     @Test
-    @DisplayName("Bedrock foundation is configurable and defaults on for built-in platforms")
+    @DisplayName("Bedrock foundation is configurable and defaults off for clean built-in platforms")
     void testBedrockFoundationConfigurable() {
         YamlConfiguration config = loadConfig();
         assertTrue(config.contains("arenas.default-platform.bedrock-foundation"),
                 "bedrock-foundation key must be present");
-        assertTrue(config.getBoolean("arenas.default-platform.bedrock-foundation", true));
+        assertFalse(config.getBoolean("arenas.default-platform.bedrock-foundation", true),
+                "bedrock-foundation must default off so fallback platforms do not show a bedrock slab");
     }
 }

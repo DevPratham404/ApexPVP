@@ -14,7 +14,7 @@ import java.util.Objects;
 public final class TextUtil {
 
     private static final MiniMessage MINI_MESSAGE = MiniMessage.miniMessage();
-    private static String prefix = "<gradient:#FF5555:#FFAA00><bold>ApexPvP</bold></gradient> <dark_gray>»</dark_gray> <gray>";
+    private static String prefix = "<gradient:#FFAA00:#FF5555><bold>ApexPvP</bold></gradient> <dark_gray>»</dark_gray> <gray>";
 
     private TextUtil() {
         // Utility class

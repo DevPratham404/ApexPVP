@@ -48,7 +48,7 @@ public final class DuelDataRecorder {
 
     public DuelDataRecorder(@NotNull ApexPvPPlugin plugin) {
         this.plugin = plugin;
-        this.enabled = plugin.getConfig().getBoolean("training-recorder.enabled", true);
+        this.enabled = plugin.getConfig().getBoolean("training-recorder.enabled", false);
         this.recordBots = plugin.getConfig().getBoolean("training-recorder.record-bots", false);
         this.gzip = plugin.getConfig().getBoolean("training-recorder.compression-gzip", false);
         this.writer = enabled ? new CsvWriterPool("ApexPvP-TrainingWriter") : null;

@@ -555,7 +555,7 @@ public class ArenaManager {
 
         String theme = instance.getTemplate().getId().toLowerCase();
         boolean bedrockFoundation = plugin.getConfig()
-                .getBoolean("arenas.default-platform.bedrock-foundation", true);
+                .getBoolean("arenas.default-platform.bedrock-foundation", false);
 
         // Special handling for Sumo ring
         if (theme.contains("sumo")) {

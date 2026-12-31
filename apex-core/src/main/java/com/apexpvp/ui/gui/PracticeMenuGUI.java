@@ -142,7 +142,7 @@ public class PracticeMenuGUI implements Listener {
             infoMeta.displayName(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>Practice vs Bots</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
-            lore.add(TextUtil.parse("<gray>Fight Citizens combat bots to warm up</gray>"));
+            lore.add(TextUtil.parse("<gray>Fight VexBot practice bots to warm up</gray>"));
             lore.add(TextUtil.parse("<gray>before jumping into ranked queues.</gray>"));
             lore.add(TextUtil.parse(""));
             lore.add(TextUtil.parse("<gray>Difficulties: <green>Easy</green> <yellow>Medium</yellow> <red>Hard</red> <dark_red>Hacker</dark_red>"));

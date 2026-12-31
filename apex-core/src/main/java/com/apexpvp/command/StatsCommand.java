@@ -12,6 +12,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,10 +64,25 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
         if (profile != null) {
             renderStatsCard(sender, profile);
         } else {
-            // Load asynchronously if player is offline
+            // Load asynchronously if player is offline, then render back on the
+            // main thread (Vault balance lookups and chat sends are main-thread work).
             sender.sendMessage(TextUtil.parse("<gray>Loading profile for <gold>" + targetName + "</gold>..."));
-            plugin.getProfileManager().loadProfile(uuid, targetName).thenAccept(loaded -> {
-                renderStatsCard(sender, loaded);
+            plugin.getProfileManager().loadProfile(uuid, targetName).whenComplete((loaded, error) -> {
+                if (!plugin.isEnabled()) {
+                    return;
+                }
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (error != null || loaded == null) {
+                            sender.sendMessage(TextUtil.parse("<red>Could not load stats for <gold>" + targetName
+                                    + "</gold>. Please try again."));
+                            return;
+                        }
+                        renderStatsCard(sender, loaded);
+                    });
+                } catch (IllegalPluginAccessException ignored) {
+                    // Plugin is disabling; drop the callback quietly.
+                }
             });
         }
 
@@ -104,7 +120,7 @@ public class StatsCommand implements CommandExecutor, TabCompleter {
             }
         }
 
-        sender.sendMessage(TextUtil.parse("<dark_gray>================= <gradient:#00FFAA:#00AAFF><bold>" + profile.getUsername().toUpperCase() + "'S PROFILE</bold></gradient> <dark_gray>================="));
+        sender.sendMessage(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray> <gradient:#00FFAA:#00AAFF><bold>" + profile.getUsername().toUpperCase() + "'S PROFILE</bold></gradient> <dark_gray>================="));
         sender.sendMessage(TextUtil.parse("<gray>Rank: " + rank.getMiniMessageBadge() + " " + rank.getMiniMessageDisplay() + "  <dark_gray>•</dark_gray>  <gray>Rating: <gold><bold>" + elo + "</bold> ELO</gold>"));
         sender.sendMessage(TextUtil.parse("<gray>Tier Progress: " + nextRankProgress));
         sender.sendMessage(TextUtil.parse("<gray>Balance: <yellow>" + String.format("%.2f", balance) + "</yellow> coins  <dark_gray>•</dark_gray>  <gray>Multiplier: <green>" + String.format("%.2fx", profile.getStreakMultiplier()) + "</green>"));

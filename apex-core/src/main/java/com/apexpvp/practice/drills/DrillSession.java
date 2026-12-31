@@ -536,7 +536,7 @@ public class DrillSession {
                 int failed = repsFailed();
                 long totalMillis = Math.max(1L, System.currentTimeMillis() - sessionStart);
                 online.showTitle(Title.title(
-                        TextUtil.parse("<gradient:#00FFAA:#FFFF55><bold>DRILL COMPLETE!</bold></gradient>"),
+                        TextUtil.parse("<gradient:#FFAA00:#FFFF55><bold>DRILL COMPLETE!</bold></gradient>"),
                         TextUtil.parse("<gray>" + definition.displayName() + " <dark_gray>•</dark_gray> <green>" + passed + " passed</green>"
                                 + (failed > 0 ? " <dark_gray>•</dark_gray> <red>" + failed + " failed</red>" : "")
                                 + " <dark_gray>•</dark_gray> <aqua>" + formatTime(totalMillis) + "</aqua>"),

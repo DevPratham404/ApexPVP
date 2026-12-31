@@ -149,7 +149,7 @@ public class PartyKitSelectGUI implements Listener {
                 lore.add(TextUtil.parse("<gray>Category: <gold>" + page.categoryDisplayName() + "</gold>"));
 
                 KitRules rules = kit.getRules();
-                String modeName = rules.sumoMode() ? "<gradient:#FF55FF:#FFAAFF>Sumo Mode</gradient>"
+                String modeName = rules.sumoMode() ? "<gradient:#FFAA00:#FF5555>Sumo Mode</gradient>"
                         : (rules.comboMode() ? "<gradient:#00FFAA:#00AAFF>Combo (1.8 No-Delay)</gradient>"
                         : "<yellow>Standard PvP</yellow>");
                 lore.add(TextUtil.parse("<gray>Combat Style: " + modeName));

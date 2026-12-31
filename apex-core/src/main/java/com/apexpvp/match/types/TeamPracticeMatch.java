@@ -107,7 +107,7 @@ public class TeamPracticeMatch extends Match {
     @Override
     protected void processMatchResults(int winningTeamIndex) {
         if (winningTeamIndex == 0) {
-            broadcast("<gradient:#00FFAA:#FFFF55><bold>PRACTICE WON!</bold></gradient> Your party defeated <gold>"
+            broadcast("<gradient:#FFAA00:#FFFF55><bold>PRACTICE WON!</bold></gradient> Your party defeated <gold>"
                     + botCount + "</gold> " + difficulty + " practice bots!");
         } else if (winningTeamIndex == 1) {
             broadcast("<gradient:#FF5555:#AA0000><bold>PRACTICE LOST!</bold></gradient> Your party was defeated by "

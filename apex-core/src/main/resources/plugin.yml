@@ -6,12 +6,12 @@ author: DevPratham404
 authors: [DevPratham404, ApexPvP Team]
 website: https://github.com/DevPratham404/ApexPVP
 description: Competitive PvP engine for Paper with duels, ranked ELO, parties, FFA, practice bots, spectator betting, and schematic arenas.
-depend:
-  - Citizens
 softdepend:
   - VexBot
+  - Citizens
   - Vault
   - PlaceholderAPI
+  - WorldEdit
   - FastAsyncWorldEdit
 
 # Downloaded by Paper's runtime library loader before the plugin is enabled.
@@ -32,17 +32,17 @@ commands:
     usage: /leavequeue
   team:
     description: Team management, scrimmages, and party PvP
-    usage: /team <create|invite|join|leave|disband|split|ffa|duel|info>
+    usage: /team <create|invite|join|leave|disband|split|ffa|duel|info|gui>
     aliases: [party, t]
   practice:
     description: Open the Practice Hub (Bot Fights + PvP Skill Drills), check progress, or leave a drill
-    usage: /practice [stop|leave|progress|restart|<kit> [tier]]
+    usage: /practice [menu|stop|leave|progress|restart|<kit> [tier]]
   rankup:
     description: Advance your competitive rank (or promote another player as an admin)
     usage: /rankup [player]
   apex:
     description: Master administrative command and solo combat simulator
-    usage: /apex <editor|simduel|eco|elo|rank|leave|reload|help>
+    usage: /apex <editor|simduel|eco|elo|rank|leave|reload|arena|help>
   stats:
     description: View your or another player's competitive stats and rank
     usage: /stats [player]

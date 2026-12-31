@@ -163,9 +163,9 @@ public class KitGUI implements Listener {
         KitGUIHolder holder = new KitGUIHolder(editorMode, personalLayoutMode, page, totalPages, actionMode);
         String title;
         if (personalLayoutMode) {
-            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Customize</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
+            title = "<gradient:#00FFAA:#00AAFF><bold>Select Kit to Customize</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
         } else if (editorMode) {
-            title = "<gradient:#AA00FF:#FF55FF><bold>Select Kit to Configure</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
+            title = "<gradient:#00FFAA:#00AAFF><bold>Select Kit to Configure</bold></gradient> <gray>»</gray> " + currentPage.categoryTitle();
         } else {
             title = "<dark_gray>Select a Combat Kit <gray>»</gray> " + currentPage.categoryTitle();
         }
@@ -239,7 +239,7 @@ public class KitGUI implements Listener {
                         ? "<green>ENABLED</green>" : "<red>DISABLED</red> <dark_gray>(hidden from players)</dark_gray>")));
 
                 KitRules rules = kit.getRules();
-                String modeName = rules.sumoMode() ? "<gradient:#FF55FF:#FFAAFF>Sumo Mode</gradient>"
+                String modeName = rules.sumoMode() ? "<gradient:#FFAA00:#FF5555>Sumo Mode</gradient>"
                         : (rules.comboMode() ? "<gradient:#00FFAA:#00AAFF>Combo (1.8 No-Delay)</gradient>"
                         : "<yellow>Standard PvP</yellow>");
                 lore.add(TextUtil.parse("<gray>Combat Style: " + modeName));

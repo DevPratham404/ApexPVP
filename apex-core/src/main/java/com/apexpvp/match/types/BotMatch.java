@@ -216,7 +216,7 @@ public class BotMatch extends Match {
     @Override
     protected void processMatchResults(int winningTeamIndex) {
         if (winningTeamIndex == 0) {
-            broadcast("<gradient:#00FFAA:#FFFF55><bold>PRACTICE WON!</bold></gradient> You defeated the <gold>" + difficulty + "</gold> practice bot!");
+            broadcast("<gradient:#FFAA00:#FFFF55><bold>PRACTICE WON!</bold></gradient> You defeated the <gold>" + difficulty + "</gold> practice bot!");
         } else {
             broadcast("<gradient:#FF5555:#AA0000><bold>PRACTICE LOST!</bold></gradient> You were defeated by the <gold>" + difficulty + "</gold> practice bot.");
         }

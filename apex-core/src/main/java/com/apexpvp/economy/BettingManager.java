@@ -235,7 +235,7 @@ public class BettingManager {
             }
         }
 
-        match.broadcast("<gradient:#00FFAA:#FFFF55>[Betting]</gradient> Paid out <gold>" + String.format("%.2f", netPool)
+        match.broadcast("<gradient:#FFAA00:#FFFF55>[Betting]</gradient> Paid out <gold>" + String.format("%.2f", netPool)
                 + " coins</gold> from total pool of <yellow>" + String.format("%.2f", totalPool) + "</yellow> to winning bettors!");
     }
 

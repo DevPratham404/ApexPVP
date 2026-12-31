@@ -421,8 +421,9 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
     }
 
     private void sendHelp(CommandSender sender) {
-        sender.sendMessage(TextUtil.parse("<dark_gray>----------------- <gradient:#00FFAA:#00AAFF><bold>APEXPVP COMMANDS</bold></gradient> <dark_gray>-----------------"));
+        sender.sendMessage(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray> <gradient:#00FFAA:#00AAFF><bold>APEXPVP COMMANDS</bold></gradient> <dark_gray>──────────────────────────────</dark_gray>"));
         sender.sendMessage(TextUtil.parse("<gold>/apex editor <gray>- Open the Visual In-Game Admin Editor GUI"));
+        sender.sendMessage(TextUtil.parse("<gold>/apex arena ... <gray>- Alias for /arena (arena management & wizard)"));
         sender.sendMessage(TextUtil.parse("<gold>/apex simduel <kit> [difficulty] [stake] <gray>- Solo 2-player combat simulation"));
         sender.sendMessage(TextUtil.parse("<gold>/apex eco <give|take|set> <player> <amount> <gray>- Administrative economy management"));
         sender.sendMessage(TextUtil.parse("<gold>/apex elo <get|give|take|set> <player> [amount] <gray>- View or adjust player ELO"));
@@ -432,7 +433,7 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(TextUtil.parse("<gold>/stats [player] <gray>- View player ranking profile"));
         sender.sendMessage(TextUtil.parse("<gold>/top [elo|wins|streak|<kit>] <gray>- Competitive leaderboards"));
         sender.sendMessage(TextUtil.parse("<gold>/bet <player> <amount> <gray>- Wager on active duel combatants"));
-        sender.sendMessage(TextUtil.parse("<dark_gray>--------------------------------------------------"));
+        sender.sendMessage(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
     }
 
     @Override
@@ -441,7 +442,7 @@ public class ApexCommand implements CommandExecutor, TabCompleter {
                                                 @NotNull String label,
                                                 @NotNull String[] args) {
         if (args.length == 1) {
-            List<String> list = new ArrayList<>(Arrays.asList("editor", "simduel", "eco", "elo", "rank", "leave", "reload", "help"));
+            List<String> list = new ArrayList<>(Arrays.asList("editor", "simduel", "eco", "elo", "rank", "leave", "reload", "arena", "help"));
             return list;
         }
 

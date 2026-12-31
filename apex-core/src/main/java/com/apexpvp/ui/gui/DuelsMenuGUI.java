@@ -80,7 +80,7 @@ public class DuelsMenuGUI implements Listener {
         ItemStack ffaItem = new ItemStack(Material.NETHERITE_AXE);
         ItemMeta ffaMeta = ffaItem.getItemMeta();
         if (ffaMeta != null) {
-            ffaMeta.displayName(TextUtil.parse("<gradient:#FF5555:#FFAA00><bold>Free-For-All (FFA)</bold></gradient>"));
+            ffaMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF5555><bold>Free-For-All (FFA)</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<gray>All-out deathmatch with no teams!</gray>"));
             lore.add(TextUtil.parse("<gray>Every fighter is your enemy.</gray>"));
@@ -127,7 +127,7 @@ public class DuelsMenuGUI implements Listener {
         ItemStack editorItem = new ItemStack(Material.ANVIL);
         ItemMeta edMeta = editorItem.getItemMeta();
         if (edMeta != null) {
-            edMeta.displayName(TextUtil.parse("<gradient:#AA00FF:#FF55FF><bold>Kit Layout Editor</bold></gradient>"));
+            edMeta.displayName(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>Kit Layout Editor</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<gray>Rearrange hotbar and inventory items</gray>"));
             lore.add(TextUtil.parse("<gray>to your exact personal combat layout.</gray>"));
@@ -197,7 +197,7 @@ public class DuelsMenuGUI implements Listener {
         ItemStack partyItem = new ItemStack(Material.BEACON);
         ItemMeta partyMeta = partyItem.getItemMeta();
         if (partyMeta != null) {
-            partyMeta.displayName(TextUtil.parse("<gradient:#55FFFF:#00AAAA><bold>Team Management</bold></gradient>"));
+            partyMeta.displayName(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>Team Management</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<gray>Create or manage your competitive team.</gray>"));
             lore.add(Component.empty());

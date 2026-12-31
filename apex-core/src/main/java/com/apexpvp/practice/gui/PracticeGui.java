@@ -167,7 +167,7 @@ public class PracticeGui implements Listener {
         )));
 
         inv.setItem(MAIN_BOT_FIGHTS_SLOT, item(Material.NETHERITE_SWORD,
-                "<gradient:#FF5555:#FFAA00><bold>Bot Fights</bold></gradient>", List.of(
+                "<gradient:#FFAA00:#FF5555><bold>Bot Fights</bold></gradient>", List.of(
                         "<gray>Fight VexBot combat bots in solo</gray>",
                         "<gray>or team modes with your chosen kit.</gray>",
                         "",
@@ -197,7 +197,7 @@ public class PracticeGui implements Listener {
         holder.setInventory(inv);
         fill(inv, MAIN_SIZE);
 
-        inv.setItem(4, item(Material.PLAYER_HEAD, "<gradient:#FF5555:#FFAA00><bold>Select Bot Fight Mode</bold></gradient>", List.of(
+        inv.setItem(4, item(Material.PLAYER_HEAD, "<gradient:#FFAA00:#FF5555><bold>Select Bot Fight Mode</bold></gradient>", List.of(
                 "<gray>Bots are powered by VexBot combat AI.</gray>",
                 "<gray>Team bots only target enemies.</gray>"
         )));

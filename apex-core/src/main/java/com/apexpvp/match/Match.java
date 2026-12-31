@@ -608,7 +608,7 @@ public abstract class Match {
                     if (secondsLeft == totalCountdownSec) {
                         if (isWinner) {
                             Title winTitle = Title.title(
-                                    TextUtil.parse("<gradient:#FFD700:#FFA500><bold>VICTORY!</bold></gradient>"),
+                                    TextUtil.parse("<gradient:#FFAA00:#FFFF55><bold>VICTORY!</bold></gradient>"),
                                     TextUtil.parse("<gray>Teleporting to lobby in <yellow>" + secondsLeft + "s</yellow>...</gray>"),
                                     Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(200))
                             );

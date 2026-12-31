@@ -81,7 +81,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
         String sub = args[0].toLowerCase();
         switch (sub) {
             case "list" -> {
-                sender.sendMessage(TextUtil.parse("<dark_gray>================= <gradient:#00FFAA:#00AAFF><bold>AVAILABLE KITS</bold></gradient> <dark_gray>================="));
+                sender.sendMessage(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray> <gradient:#00FFAA:#00AAFF><bold>AVAILABLE KITS</bold></gradient> <dark_gray>================="));
                 for (Kit kit : plugin.getKitManager().getAllKits()) {
                     sender.sendMessage(TextUtil.parse(" <dark_gray>»</dark_gray> <yellow>" + kit.getId() + "</yellow>: "
                             + kit.getDisplayName() + " <dark_gray>(</dark_gray><gray>Icon: " + kit.getIcon().getType().name()
@@ -597,7 +597,7 @@ public class KitCommand implements CommandExecutor, TabCompleter {
             }
             case "list" -> {
                 java.util.Map<String, com.apexpvp.kit.CustomKit> kits = profile.getAllCustomKits();
-                sender.sendMessage(TextUtil.parse("<dark_gray>================= <gradient:#00FFAA:#00AAFF><bold>YOUR CUSTOM KITS</bold></gradient> <dark_gray>================="));
+                sender.sendMessage(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray> <gradient:#00FFAA:#00AAFF><bold>YOUR CUSTOM KITS</bold></gradient> <dark_gray>================="));
                 if (kits.isEmpty()) {
                     sender.sendMessage(TextUtil.parse(" <gray>You have no custom kits yet. Create one with <yellow>/kit custom create <id> [name]</yellow>."));
                 } else {

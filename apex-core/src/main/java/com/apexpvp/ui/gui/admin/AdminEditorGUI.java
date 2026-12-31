@@ -104,7 +104,7 @@ public class AdminEditorGUI implements Listener {
         ItemStack migItem = new ItemStack(Material.HOPPER);
         ItemMeta migMeta = migItem.getItemMeta();
         if (migMeta != null) {
-            migMeta.displayName(TextUtil.parse("<gradient:#55FFFF:#00AAAA><bold>Plugin Migration Tool</bold></gradient>"));
+            migMeta.displayName(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>Plugin Migration Tool</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<gray>Automatically scans server for legacy</gray>"));
             lore.add(TextUtil.parse("<gray>Duels / StrikePractice files to import.</gray>"));

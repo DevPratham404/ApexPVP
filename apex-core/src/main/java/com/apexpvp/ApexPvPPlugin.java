@@ -20,7 +20,6 @@ import com.apexpvp.command.KitCommand;
 import com.apexpvp.command.LeaderboardCommand;
 import com.apexpvp.command.TeamCommand;
 import com.apexpvp.command.PracticeCommand;
-import com.apexpvp.command.QueueCommand;
 import com.apexpvp.command.RankedCommand;
 import com.apexpvp.command.RankupCommand;
 import com.apexpvp.command.StatsCommand;
@@ -448,13 +447,12 @@ public class ApexPvPPlugin extends JavaPlugin {
             getCommand("spec").setExecutor(specCmd);
             getCommand("spec").setTabCompleter(specCmd);
         }
+        KitCommand kitCmd = new KitCommand(this, kitGUI);
         if (getCommand("kits") != null) {
-            KitCommand kitCmd = new KitCommand(this, kitGUI);
             getCommand("kits").setExecutor(kitCmd);
             getCommand("kits").setTabCompleter(kitCmd);
         }
         if (getCommand("kiteditor") != null) {
-            KitCommand kitCmd = new KitCommand(this, kitGUI);
             getCommand("kiteditor").setExecutor(kitCmd);
             getCommand("kiteditor").setTabCompleter(kitCmd);
         }

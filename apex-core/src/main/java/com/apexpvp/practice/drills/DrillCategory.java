@@ -7,10 +7,10 @@ import org.jetbrains.annotations.NotNull;
  * Top-level grouping used by the drill browser tabs.
  */
 public enum DrillCategory {
-    MACE("Mace", Material.MACE, "<gradient:#FFDA55:#FFAA00>Mace</gradient>"),
-    CRYSTAL_ANCHOR("Crystal &amp; Anchor", Material.END_CRYSTAL, "<gradient:#FF00AA:#AA00FF>Crystal &amp; Anchor</gradient>"),
-    CART_SPEAR("Cart &amp; Spear", Material.TNT_MINECART, "<gradient:#AAAAAA:#FFAA00>Cart &amp; Spear</gradient>"),
-    SWORD_SHIELD("Sword &amp; Shield", Material.SHIELD, "<gradient:#55FF55:#00AA00>Sword &amp; Shield</gradient>"),
+    MACE("Mace", Material.MACE, "<gradient:#FFAA00:#FFFF55>Mace</gradient>"),
+    CRYSTAL_ANCHOR("Crystal &amp; Anchor", Material.END_CRYSTAL, "<gradient:#FFAA00:#FF5555>Crystal &amp; Anchor</gradient>"),
+    CART_SPEAR("Cart &amp; Spear", Material.TNT_MINECART, "<gradient:#FFAA00:#FFFF55>Cart &amp; Spear</gradient>"),
+    SWORD_SHIELD("Sword &amp; Shield", Material.SHIELD, "<gradient:#00FF88:#00AAFF>Sword &amp; Shield</gradient>"),
     MOVEMENT_UTILITY("Movement &amp; Utility", Material.ENDER_PEARL, "<gradient:#00FFAA:#00AAFF>Movement &amp; Utility</gradient>");
 
     private final String displayName;

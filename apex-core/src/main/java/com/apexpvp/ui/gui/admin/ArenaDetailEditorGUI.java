@@ -492,7 +492,7 @@ public class ArenaDetailEditorGUI implements Listener {
         ItemStack header = new ItemStack(Material.COMPARATOR);
         ItemMeta hMeta = header.getItemMeta();
         if (hMeta != null) {
-            hMeta.displayName(TextUtil.parse("<gradient:#FFFF55:#FFAA00><bold>Match & Safe Zone</bold></gradient>"));
+            hMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FFFF55><bold>Match & Safe Zone</bold></gradient>"));
             hMeta.lore(List.of(
                     TextUtil.parse("<gray>Arena: <yellow>" + template.getDisplayName() + "</yellow>"),
                     TextUtil.parse("<gray>These values override the global</gray>"),
@@ -548,7 +548,7 @@ public class ArenaDetailEditorGUI implements Listener {
         ItemStack item = new ItemStack(Material.COMPARATOR);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(TextUtil.parse("<gradient:#FFFF55:#FFAA00><bold>Match & Safe Zone</bold></gradient>"));
+            meta.displayName(TextUtil.parse("<gradient:#FFAA00:#FFFF55><bold>Match & Safe Zone</bold></gradient>"));
             meta.lore(List.of(
                     TextUtil.parse("<gray>Per-arena timers and border rules:</gray>"),
                     TextUtil.parse("<gray>• Safe Zone: " + (template.isSafeZoneEnabled() ? "<green>ON</green>" : "<red>OFF</red>")),

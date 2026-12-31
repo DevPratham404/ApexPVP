@@ -142,7 +142,7 @@ public class FfaMatch extends Match {
                         plugin.getEconomy().depositPlayer(Bukkit.getOfflinePlayer(part.getUuid()), reward);
                         Player p = Bukkit.getPlayer(part.getUuid());
                         if (p != null) {
-                            TextUtil.sendPrefixed(p, "<gradient:#00FFAA:#FFFF55><bold>REWARD!</bold></gradient> <gold>+" + String.format("%.2f", reward) + " coins</gold> awarded for FFA victory!");
+                            TextUtil.sendPrefixed(p, "<gradient:#FFAA00:#FFFF55><bold>REWARD!</bold></gradient> <gold>+" + String.format("%.2f", reward) + " coins</gold> awarded for FFA victory!");
                         }
                     }
                 } else {

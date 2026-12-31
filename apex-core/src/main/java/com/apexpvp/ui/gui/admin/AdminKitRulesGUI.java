@@ -153,7 +153,7 @@ public class AdminKitRulesGUI implements Listener {
         ItemStack edit = new ItemStack(Material.DIAMOND_CHESTPLATE);
         ItemMeta eMeta = edit.getItemMeta();
         if (eMeta != null) {
-            eMeta.displayName(TextUtil.parse("<gradient:#AA00FF:#FF55FF><bold>Edit Kit Globally</bold></gradient>"));
+            eMeta.displayName(TextUtil.parse("<gradient:#00FFAA:#00AAFF><bold>Edit Kit Globally</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
             lore.add(TextUtil.parse("<gray>Opens the global item editor:</gray>"));

@@ -181,7 +181,7 @@ public class KitEditorGUI implements Listener {
         ItemStack trimBtn = new ItemStack(Material.WARD_ARMOR_TRIM_SMITHING_TEMPLATE);
         ItemMeta trimMeta = trimBtn.getItemMeta();
         if (trimMeta != null) {
-            trimMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF55FF><bold>ARMOR TRIM</bold></gradient>"));
+            trimMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF5555><bold>ARMOR TRIM</bold></gradient>"));
             List<Component> trimLore = new ArrayList<>();
             trimLore.add(TextUtil.parse("<gray>Choose a per-player armor trim</gray>"));
             trimLore.add(TextUtil.parse("<gray>material and pattern for this kit.</gray>"));

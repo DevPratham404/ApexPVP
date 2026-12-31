@@ -50,7 +50,7 @@ public final class KitMenuLayout {
         SMP_UHC(
                 "smp",
                 "SMP & UHC",
-                "<gradient:#55FF55:#00AAFF><bold>SMP & UHC</bold></gradient>",
+                "<gradient:#00FF88:#00AAFF><bold>SMP & UHC</bold></gradient>",
                 Material.NETHERITE_CHESTPLATE,
                 List.of("builduhc", "uhc", "hcf", "early-game", "late-game", "end-game",
                         "smp", "diamond-smp", "netherite-smp", "creeper", "cart", "insta-cart"),
@@ -58,21 +58,21 @@ public final class KitMenuLayout {
         MACE_SPEAR(
                 "mace",
                 "Mace & Spear",
-                "<gradient:#00FFAA:#AA00FF><bold>Mace & Spear</bold></gradient>",
+                "<gradient:#00FFAA:#00AAFF><bold>Mace & Spear</bold></gradient>",
                 Material.MACE,
                 List.of("mace", "spear", "spear-mace", "elytra-mace"),
                 List.of("mace-spear", "mace & spear", "macespear")),
         CRYSTAL_ARCHERY(
                 "crystal",
                 "Crystal & Archery",
-                "<gradient:#FF00AA:#00AAFF><bold>Crystal & Archery</bold></gradient>",
+                "<gradient:#00FFAA:#00AAFF><bold>Crystal & Archery</bold></gradient>",
                 Material.END_CRYSTAL,
                 List.of("crystal", "anchor", "bow", "archer"),
                 List.of("crystal-archery", "crystal & archery", "crystalarchery", "crystal-anchor", "archery")),
         OTHER(
                 "other",
                 "Other Kits",
-                "<gradient:#AAAAAA:#FFFFFF><bold>Other Kits</bold></gradient>",
+                "<gradient:#00FFAA:#00AAFF><bold>Other Kits</bold></gradient>",
                 Material.CHEST,
                 List.of(),
                 List.of("misc", "custom"));

@@ -128,7 +128,7 @@ public class DuelPreviewGUI implements Listener {
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<dark_gray>──────────────────────────────</dark_gray>"));
             KitRules rules = kit.getRules();
-            String modeName = rules.sumoMode() ? "<gradient:#FF55FF:#FFAAFF>Sumo Mode</gradient>"
+            String modeName = rules.sumoMode() ? "<gradient:#FFAA00:#FF5555>Sumo Mode</gradient>"
                     : (rules.comboMode() ? "<gradient:#00FFAA:#00AAFF>Combo (1.8 No-Delay)</gradient>"
                     : "<yellow>Standard 1.21+ PvP</yellow>");
             lore.add(TextUtil.parse("<gray>Combat Style: " + modeName));

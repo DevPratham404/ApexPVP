@@ -35,7 +35,6 @@ storage:
 
 # Ranked Matchmaking & ELO Progression
 ranked:
-  default-elo: 800
   k-factor: 32
   dynamic-k-factor: true
   economy:
@@ -54,7 +53,6 @@ ranked:
 
 # 1v1 Duels & Escrow
 duels:
-  request-timeout-seconds: 60
   elo:
     enabled: false
   betting:
@@ -66,18 +64,12 @@ duels:
 # Party System
 party:
   max-members: 16
-  allow-friendly-fire: false
 
-# Practice Bot Mode (Citizens 2 API Integration)
+# Practice Bot Mode (VexBot-backed practice bots and PvP skill drills)
 practice:
-  enabled: true
   economy:
     enabled: true
-    charge-mode: "FLAT" # Options: FLAT, PER_MINUTE
     flat-fee: 10.0
-    per-minute-fee: 2.0
-  reach-limit: 3.0
-  pot-threshold-hp: 8.0 # Triggers healing below 4 hearts (40% HP)
   drills:
     reps: 5 # Repetitions per PvP skill drill (overrides each drill's default)
 
@@ -90,8 +82,8 @@ arenas:
     blocks-per-tick: 250
   default-platform:
     # Lay a 3-layer bedrock sub-floor under built-in (non-schematic) platforms.
-    # Set to false for a clean themed underside without visible bedrock.
-    bedrock-foundation: true
+    # Off by default for a clean themed underside without visible bedrock.
+    bedrock-foundation: false
     # Clear the whole arena cell before pasting an imported schematic so stale
     # blocks (e.g. an old bedrock sub-floor) can never remain underneath the map.
     clear-before-paste: true
@@ -134,8 +126,8 @@ ffa:
 # Records one CSV row per player per tick for human-vs-human 1v1s.
 # Data is written to plugins/ApexPvP/training_data/<kit>/<rank>.csv plus matches.csv.
 training-recorder:
-  enabled: true             # Off on production networks; ON here to collect BC data
-  record-bots: true         # Record /practice bot duels (human rows only)
+  enabled: false            # Opt-in: records a CSV row per player per tick (disk-heavy)
+  record-bots: false        # Record /practice bot duels (human rows only)
   compression-gzip: false   # true writes .csv.gz files instead of .csv
 
 

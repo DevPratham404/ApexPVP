@@ -289,7 +289,7 @@ public class TeamBotMatch extends Match {
     @Override
     protected void processMatchResults(int winningTeamIndex) {
         if (winningTeamIndex == 0) {
-            broadcast("<gradient:#00FFAA:#FFFF55><bold>PRACTICE WON!</bold></gradient> Your team defeated "
+            broadcast("<gradient:#FFAA00:#FFFF55><bold>PRACTICE WON!</bold></gradient> Your team defeated "
                     + mode.enemyBots() + " " + tierProfile.id() + " practice bots!");
         } else if (winningTeamIndex == 1) {
             broadcast("<gradient:#FF5555:#AA0000><bold>PRACTICE LOST!</bold></gradient> Your team was defeated by "

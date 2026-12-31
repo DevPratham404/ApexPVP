@@ -195,7 +195,7 @@ public class AdminArenaListGUI implements Listener {
         ItemStack importItem = new ItemStack(Material.FILLED_MAP);
         ItemMeta iMeta = importItem.getItemMeta();
         if (iMeta != null) {
-            iMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF55FF><bold>⇩ Import Arena</bold></gradient>"));
+            iMeta.displayName(TextUtil.parse("<gradient:#FFAA00:#FF5555><bold>⇩ Import Arena</bold></gradient>"));
             List<Component> lore = new ArrayList<>();
             lore.add(TextUtil.parse("<gray>Browse schematics in the maps and</gray>"));
             lore.add(TextUtil.parse("<gray>schematics folders.</gray>"));

@@ -59,7 +59,7 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(TextUtil.parse("<yellow>/arena create</yellow> <gray>- Start the guided in-game arena wizard</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena wizard</yellow> <gray>- Alias for the guided arena creation wizard</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena wand</yellow> <gray>- Get the arena selection wand (blaze rod)</gray>"));
-            sender.sendMessage(TextUtil.parse("<yellow>/arena import <file> <id> [displayName]</yellow> <gray>- Import map from maps/ folder</gray>"));
+            sender.sendMessage(TextUtil.parse("<yellow>/arena import <file> <id> [displayName]</yellow> <gray>- Import schematic from schematics/ or maps/ folder</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena tp <template></yellow> <gray>- Teleport into arena platform</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena setspawn <template> <a|b|c|d|spec|ffa></yellow> <gray>- Update spawn point</gray>"));
             sender.sendMessage(TextUtil.parse("<yellow>/arena reload</yellow> <gray>- Reload arenas.yml and regenerate platforms</gray>"));
@@ -114,7 +114,7 @@ public class ArenaCommand implements CommandExecutor, TabCompleter {
                 File schemFile = plugin.getArenaManager().getSchematicFile(fileName);
                 if (schemFile == null) {
                     sender.sendMessage(TextUtil.parse("<red>Schematic file '<yellow>" + fileName +
-                            "</yellow>' not found in <white>plugins/ApexPvP/maps/</white>!"));
+                            "</yellow>' not found in <white>plugins/ApexPvP/schematics/</white> or <white>plugins/ApexPvP/maps/</white>!"));
                     List<String> available = plugin.getArenaManager().getAvailableSchematicFiles();
                     if (!available.isEmpty()) {
                         sender.sendMessage(TextUtil.parse("<gray>Available maps in folder: <gold>" + String.join(", ", available) + "</gold>"));
