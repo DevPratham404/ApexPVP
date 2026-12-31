@@ -26,8 +26,6 @@ import org.slf4j.Logger;
 public class AxolotlVelocityPlugin {
 
     public static final MinecraftChannelIdentifier AXOLOTL_CHANNEL = MinecraftChannelIdentifier.from("axolotl:sync");
-    /** Legacy ApexPvP channel, kept registered so older Paper nodes can still report. */
-    public static final MinecraftChannelIdentifier LEGACY_APEX_CHANNEL = MinecraftChannelIdentifier.from("apex:sync");
 
     private final ProxyServer proxy;
     private final Logger logger;
@@ -43,15 +41,13 @@ public class AxolotlVelocityPlugin {
     @Subscribe
     public void onProxyInitialization(ProxyInitializeEvent event) {
         proxy.getChannelRegistrar().register(AXOLOTL_CHANNEL);
-        proxy.getChannelRegistrar().register(LEGACY_APEX_CHANNEL);
-        logger.info("AxolotlPvP Velocity Bridge registered channels [{}] and legacy [{}] successfully.",
-                AXOLOTL_CHANNEL.getId(), LEGACY_APEX_CHANNEL.getId());
+        logger.info("AxolotlPvP Velocity Bridge registered channel [{}] successfully.",
+                AXOLOTL_CHANNEL.getId());
     }
 
     @Subscribe
     public void onPluginMessage(PluginMessageEvent event) {
-        if (!event.getIdentifier().equals(AXOLOTL_CHANNEL)
-                && !event.getIdentifier().equals(LEGACY_APEX_CHANNEL)) {
+        if (!event.getIdentifier().equals(AXOLOTL_CHANNEL)) {
             return;
         }
 

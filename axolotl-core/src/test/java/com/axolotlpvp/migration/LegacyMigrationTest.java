@@ -90,6 +90,26 @@ class LegacyMigrationTest {
         Files.createDirectories(legacyWorld.resolve("region"));
         Files.writeString(legacyWorld.resolve("region/r.0.0.mca"), "region-data");
 
+        Files.createDirectories(dataFolder.resolve("maps"));
+        Files.writeString(dataFolder.resolve("kits.yml"),
+                "# ApexPvP Kits Configuration\n# admin permission: apexpvp.kit.admin\n");
+        Files.writeString(dataFolder.resolve("arenas.yml"), "# ApexPvP Arena Templates Configuration\n");
+        Files.writeString(dataFolder.resolve("maps/README.txt"), "=== ApexPvP Maps & Schematics Directory ===\n");
+
+        Path legacyWorldGuard = plugins.resolve("WorldGuard/worlds/apex_arenas");
+        Files.createDirectories(legacyWorldGuard);
+        Files.writeString(legacyWorldGuard.resolve("config.yml"), "regions: {}\n");
+        Path citizensSaves = plugins.resolve("Citizens/saves.yml");
+        Files.createDirectories(citizensSaves.getParent());
+        Files.writeString(citizensSaves, """
+                npc:
+                  '1':
+                    traits:
+                      location:
+                        world: apex_arenas
+                        x: 10.0
+                """);
+
         AtomicReference<FileConfiguration> currentConfig =
                 new AtomicReference<>(YamlConfiguration.loadConfiguration(configFile.toFile()));
         JavaPlugin plugin = mock(JavaPlugin.class);
@@ -108,10 +128,10 @@ class LegacyMigrationTest {
         assertTrue(updatedConfig.contains("file: \"axolotl_pvp.db\""));
         assertTrue(updatedConfig.contains("world-name: \"axolotl_arenas\" # legacy default"),
                 "Inline comments and quote style must be preserved");
-        assertTrue(updatedConfig.contains("database: \"apexpvp\""),
-                "Remote database names must not be changed automatically");
-        assertTrue(updatedConfig.contains("username: \"apex_user\""),
-                "Remote usernames must not be changed automatically");
+        assertTrue(updatedConfig.contains("database: \"axolotlpvp\""),
+                "Untouched legacy default remote database name should be updated");
+        assertTrue(updatedConfig.contains("username: \"axolotl_user\""),
+                "Untouched legacy default remote username should be updated");
 
         assertEquals("axolotl_pvp.db", currentConfig.get().getString("storage.sqlite.file"));
         assertEquals("axolotl_arenas", currentConfig.get().getString("arenas.world-name"));
@@ -127,6 +147,21 @@ class LegacyMigrationTest {
         assertFalse(Files.exists(legacyWorld), "Legacy arena world should be moved to the new name");
         Path newWorld = tempDir.resolve("world/dimensions/minecraft/axolotl_arenas");
         assertEquals("region-data", Files.readString(newWorld.resolve("region/r.0.0.mca")));
+
+        String kits = Files.readString(dataFolder.resolve("kits.yml"));
+        assertTrue(kits.contains("# AxolotlPvP Kits Configuration"));
+        assertTrue(kits.contains("axolotlpvp.kit.admin"));
+        assertFalse(kits.contains("Apex"));
+        assertFalse(kits.contains("apexpvp"));
+        assertFalse(Files.readString(dataFolder.resolve("arenas.yml")).contains("Apex"));
+        assertFalse(Files.readString(dataFolder.resolve("maps/README.txt")).contains("Apex"));
+
+        assertFalse(Files.exists(legacyWorldGuard), "Legacy WorldGuard world folder should be moved");
+        assertTrue(Files.exists(plugins.resolve("WorldGuard/worlds/axolotl_arenas/config.yml")));
+
+        String citizens = Files.readString(citizensSaves);
+        assertTrue(citizens.contains("world: axolotl_arenas"));
+        assertFalse(citizens.contains("apex_arenas"));
 
         // Idempotent second run must not overwrite migrated data or config.
         Files.writeString(dataFolder.resolve("messages.yml"), "prefix: \"custom\"\n");

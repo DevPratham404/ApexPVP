@@ -415,8 +415,7 @@ public class MatchListener implements Listener {
         Player player = event.getPlayer();
         if (matchManager.isInMatch(player)) {
             String msg = event.getMessage().toLowerCase();
-            boolean leaveAllowed = msg.startsWith("/axel leave") || msg.startsWith("/apex leave");
-            if (!player.hasPermission("axolotlpvp.admin") && !leaveAllowed && !msg.startsWith("/spec")) {
+            if (!player.hasPermission("axolotlpvp.admin") && !msg.startsWith("/axel leave") && !msg.startsWith("/spec")) {
                 event.setCancelled(true);
                 TextUtil.sendPrefixed(player, "<red>You cannot use commands during an active match!");
             }

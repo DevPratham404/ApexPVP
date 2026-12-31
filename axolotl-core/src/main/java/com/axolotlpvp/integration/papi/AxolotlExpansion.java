@@ -24,28 +24,15 @@ import java.util.Objects;
  */
 public class AxolotlExpansion extends PlaceholderExpansion {
 
-    public static final String IDENTIFIER = "axolotlpvp";
-    public static final String LEGACY_IDENTIFIER = "apexpvp";
-
     private final AxolotlPvPPlugin plugin;
-    private final String identifier;
 
     public AxolotlExpansion(@NotNull AxolotlPvPPlugin plugin) {
-        this(plugin, IDENTIFIER);
-    }
-
-    /**
-     * Creates an expansion under an explicit identifier. Used to keep
-     * {@code %apexpvp_*%} placeholders working alongside {@code %axolotlpvp_*%}.
-     */
-    public AxolotlExpansion(@NotNull AxolotlPvPPlugin plugin, @NotNull String identifier) {
         this.plugin = Objects.requireNonNull(plugin, "plugin cannot be null");
-        this.identifier = Objects.requireNonNull(identifier, "identifier cannot be null");
     }
 
     @Override
     public @NotNull String getIdentifier() {
-        return identifier;
+        return "axolotlpvp";
     }
 
     @Override

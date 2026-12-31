@@ -43,7 +43,6 @@ commands:
   axel:
     description: Master administrative command and solo combat simulator
     usage: /axel <editor|simduel|eco|elo|rank|leave|reload|arena|help>
-    aliases: [apex]
   stats:
     description: View your or another player's competitive stats and rank
     usage: /stats [player]
@@ -82,7 +81,6 @@ commands:
   axelbot:
     description: Test and inspect Behavior Cloning ONNX practice bots
     usage: /axelbot <test <kit> [tier]|selftest <kit> [tier] [ticks]|selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status>|episodes [kit] [topN]|list|reload>
-    aliases: [apexbot]
     permission: axolotlpvp.bot.admin
 
 permissions:
@@ -148,97 +146,3 @@ permissions:
     description: Access to /spec live-match spectating
     default: true
 
-  # ---------------------------------------------------------------------------
-  # Legacy ApexPvP permission aliases.
-  # Existing LuckPerms grants continue to imply the renamed AxolotlPvP nodes.
-  # ---------------------------------------------------------------------------
-  apexpvp.admin:
-    description: Legacy alias for axolotlpvp.admin
-    default: false
-    children:
-      axolotlpvp.admin: true
-  apexpvp.eco:
-    description: Legacy alias for axolotlpvp.eco
-    default: false
-    children:
-      axolotlpvp.eco: true
-  apexpvp.reload:
-    description: Legacy alias for axolotlpvp.reload
-    default: false
-    children:
-      axolotlpvp.reload: true
-  apexpvp.bot.admin:
-    description: Legacy alias for axolotlpvp.bot.admin
-    default: false
-    children:
-      axolotlpvp.bot.admin: true
-  apexpvp.kit:
-    description: Legacy alias for axolotlpvp.kit
-    default: false
-    children:
-      axolotlpvp.kit: true
-  apexpvp.kit.admin:
-    description: Legacy alias for axolotlpvp.kit.admin
-    default: false
-    children:
-      axolotlpvp.kit.admin: true
-  apexpvp.arena.admin:
-    description: Legacy alias for axolotlpvp.arena.admin
-    default: false
-    children:
-      axolotlpvp.arena.admin: true
-  apexpvp.simduel:
-    description: Legacy alias for axolotlpvp.simduel
-    default: false
-    children:
-      axolotlpvp.simduel: true
-  apexpvp.duel:
-    description: Legacy alias for axolotlpvp.duel
-    default: false
-    children:
-      axolotlpvp.duel: true
-  apexpvp.queue:
-    description: Legacy alias for axolotlpvp.queue
-    default: false
-    children:
-      axolotlpvp.queue: true
-  apexpvp.team:
-    description: Legacy alias for axolotlpvp.team
-    default: false
-    children:
-      axolotlpvp.team: true
-  apexpvp.practice:
-    description: Legacy alias for axolotlpvp.practice
-    default: false
-    children:
-      axolotlpvp.practice: true
-  apexpvp.rankup:
-    description: Legacy alias for axolotlpvp.rankup
-    default: false
-    children:
-      axolotlpvp.rankup: true
-  apexpvp.stats:
-    description: Legacy alias for axolotlpvp.stats
-    default: false
-    children:
-      axolotlpvp.stats: true
-  apexpvp.top:
-    description: Legacy alias for axolotlpvp.top
-    default: false
-    children:
-      axolotlpvp.top: true
-  apexpvp.bet:
-    description: Legacy alias for axolotlpvp.bet
-    default: false
-    children:
-      axolotlpvp.bet: true
-  apexpvp.spec:
-    description: Legacy alias for axolotlpvp.spec
-    default: false
-    children:
-      axolotlpvp.spec: true
-  apexpvp.ffa:
-    description: Legacy alias for axolotlpvp.ffa
-    default: false
-    children:
-      axolotlpvp.ffa: true

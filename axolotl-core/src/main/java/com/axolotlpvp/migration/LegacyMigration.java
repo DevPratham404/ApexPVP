@@ -106,6 +106,15 @@ public final class LegacyMigration {
             configChanged = true;
         }
 
+        // Only replace the untouched legacy default remote names; custom remote
+        // database/user names are left exactly as configured.
+        if (rewriteConfigValue(configFile, "database", "apexpvp", "axolotlpvp")) {
+            configChanged = true;
+        }
+        if (rewriteConfigValue(configFile, "username", "apex_user", "axolotl_user")) {
+            configChanged = true;
+        }
+
         String worldName = config.getString("arenas.world-name", "axolotl_arenas");
         if (LEGACY_WORLD_NAME.equals(worldName)) {
             File worldContainer = resolveWorldContainer(plugin);
@@ -125,6 +134,18 @@ public final class LegacyMigration {
         File messagesFile = new File(dataFolder, "messages.yml");
         if (messagesFile.isFile() && replaceBrandInFile(messagesFile, true)) {
             plugin.getLogger().info("Updated legacy brand text in messages.yml.");
+        }
+
+        // Header comments and permission hints in the remaining data files.
+        cleanLegacyBrandAssets(plugin, dataFolder);
+    }
+
+    private static void cleanLegacyBrandAssets(@NotNull JavaPlugin plugin, @NotNull File dataFolder) {
+        for (String name : List.of("kits.yml", "arenas.yml", "maps/README.txt")) {
+            File file = new File(dataFolder, name);
+            if (file.isFile() && replaceBrandInFile(file, true)) {
+                plugin.getLogger().info("Updated legacy brand text in " + name + ".");
+            }
         }
     }
 
@@ -186,6 +207,7 @@ public final class LegacyMigration {
             Files.move(legacy, target);
             plugin.getLogger().info("Migrated legacy arena world " + legacy + " -> " + target + ".");
             migrateWorldGuardFolder(plugin);
+            migrateCitizensNpcWorld(plugin);
             return true;
         } catch (IOException e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to move legacy arena world " + legacy
@@ -228,8 +250,9 @@ public final class LegacyMigration {
     }
 
     /**
-     * Copies WorldGuard's per-world settings for the old arena world to the new
-     * world name. Purely best-effort: WorldGuard may not be installed.
+     * Moves WorldGuard's per-world settings for the old arena world to the new
+     * world name so no legacy-named world folder is left behind. Purely
+     * best-effort: WorldGuard may not be installed.
      */
     private static void migrateWorldGuardFolder(@NotNull JavaPlugin plugin) {
         File pluginsDir = plugin.getDataFolder().getParentFile();
@@ -242,10 +265,42 @@ public final class LegacyMigration {
             return;
         }
         try {
-            copyMissing(oldWorldGuard, newWorldGuard);
-            plugin.getLogger().info("Copied WorldGuard world settings for the migrated arena world.");
+            Path parent = newWorldGuard.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Files.move(oldWorldGuard, newWorldGuard);
+            plugin.getLogger().info("Moved WorldGuard world settings for the migrated arena world.");
         } catch (IOException e) {
-            plugin.getLogger().warning("Could not copy WorldGuard world settings for the migrated arena world: " + e.getMessage());
+            plugin.getLogger().warning("Could not move WorldGuard world settings for the migrated arena world: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Updates NPC locations saved by Citizens so NPCs that stood in the old
+     * arena world resolve against the renamed world instead of failing.
+     */
+    private static void migrateCitizensNpcWorld(@NotNull JavaPlugin plugin) {
+        File pluginsDir = plugin.getDataFolder().getParentFile();
+        if (pluginsDir == null) {
+            return;
+        }
+        Path saves = new File(pluginsDir, "Citizens/saves.yml").toPath();
+        if (!Files.isRegularFile(saves)) {
+            return;
+        }
+        try {
+            String text = Files.readString(saves, StandardCharsets.UTF_8);
+            String updated = text
+                    .replace("world: apex_arenas", "world: axolotl_arenas")
+                    .replace("world: \"apex_arenas\"", "world: \"axolotl_arenas\"")
+                    .replace("world: 'apex_arenas'", "world: 'axolotl_arenas'");
+            if (!updated.equals(text)) {
+                Files.writeString(saves, updated, StandardCharsets.UTF_8);
+                plugin.getLogger().info("Updated legacy arena world references in Citizens/saves.yml.");
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not update Citizens NPC world references: " + e.getMessage());
         }
     }
 

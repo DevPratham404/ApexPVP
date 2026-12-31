@@ -194,7 +194,7 @@ public class ArenaCommandTest {
         when(player.getWorld()).thenReturn(world);
         when(arenaManager.getTemplate("selected")).thenReturn(null);
 
-        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("apex-arena-selection");
+        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("axolotl-arena-selection");
         java.io.File schematicsFolder = tempDir.toFile();
         when(arenaManager.getSchematicsFolder()).thenReturn(schematicsFolder);
 
@@ -237,7 +237,7 @@ public class ArenaCommandTest {
         when(player.getWorld()).thenReturn(world);
         when(arenaManager.getTemplate("broken")).thenReturn(null);
 
-        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("apex-arena-selection-fail");
+        java.nio.file.Path tempDir = java.nio.file.Files.createTempDirectory("axolotl-arena-selection-fail");
         when(arenaManager.getSchematicsFolder()).thenReturn(tempDir.toFile());
         ArenaBounds selection = new ArenaBounds(0, 64, 0, 11, 74, 11);
 

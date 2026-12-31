@@ -388,10 +388,8 @@ public class AxolotlPvPPlugin extends JavaPlugin {
         // PlaceholderAPI
         this.placeholderApiAvailable = getServer().getPluginManager().isPluginEnabled("PlaceholderAPI");
         if (placeholderApiAvailable) {
-            new AxolotlExpansion(this, AxolotlExpansion.IDENTIFIER).register();
-            // Compatibility: existing scoreboards/tablists using %apexpvp_*% keep working.
-            new AxolotlExpansion(this, AxolotlExpansion.LEGACY_IDENTIFIER).register();
-            getLogger().info("Registered AxolotlPvP PlaceholderAPI expansions (%axolotlpvp_*% and legacy %apexpvp_*%).");
+            new AxolotlExpansion(this).register();
+            getLogger().info("Registered AxolotlPvP PlaceholderAPI expansion (%axolotlpvp_*%).");
         }
     }
 

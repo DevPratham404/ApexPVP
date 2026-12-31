@@ -2,12 +2,12 @@
 
 ![Paper](https://img.shields.io/badge/Paper-26.3%2B-blue?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-25-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-lightgrey?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.0-lightgrey?style=flat-square)
 ![License](https://img.shields.io/badge/license-Custom-lightgrey?style=flat-square)
 
 **A complete competitive PvP engine for Paper servers.** Duels, ranked matchmaking, parties, FFA, practice bots, spectator betting, custom schematic arenas, and a full in-game admin editor — no YAML editing required.
 
-Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + WorldEdit optional but recommended.
+Built for **Paper 26.3** · **Java 25** · VexBot optional for practice bots · Vault + WorldEdit optional but recommended.
 
 > **New here?** Jump straight to [Quick Start (5 minutes)](#quick-start-5-minutes). It walks you from a fresh server to your first working duel.
 
@@ -19,8 +19,9 @@ Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + Worl
 2. [Requirements](#requirements)
 3. [Quick Start (5 minutes)](#quick-start-5-minutes)
 4. [Installation (detailed)](#installation-detailed)
-5. [First-Time Setup Walkthrough](#first-time-setup-walkthrough)
-6. [Player Guide](#player-guide)
+5. [Migrating from ApexPvP](#migrating-from-apexpvp)
+6. [First-Time Setup Walkthrough](#first-time-setup-walkthrough)
+7. [Player Guide](#player-guide)
    - [The Player Hub — `/duels`](#the-player-hub--duels)
    - [Casual Duels & Item Escrow](#casual-duels--item-escrow)
    - [Ranked Matchmaking](#ranked-matchmaking)
@@ -30,7 +31,7 @@ Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + Worl
    - [Spectating & Betting](#spectating--betting)
    - [Kits & Editors](#kits--editors)
    - [Stats & Leaderboards](#stats--leaderboards)
-7. [Admin Guide](#admin-guide)
+8. [Admin Guide](#admin-guide)
    - [Admin Editor](#admin-editor)
    - [Arena Manager](#arena-manager)
    - [Creating an Arena (Wizard)](#creating-an-arena-wizard)
@@ -38,13 +39,13 @@ Built for **Paper 26.3** · **Java 25** · **Citizens required** · Vault + Worl
    - [Clean Imports — No Hidden Bedrock](#clean-imports--no-hidden-bedrock)
    - [Per-Arena Settings](#per-arena-settings)
    - [Kit Management](#kit-management)
-8. [Command Reference](#command-reference)
-9. [Permissions](#permissions)
-10. [Configuration Reference](#configuration-reference)
-11. [Database & Storage](#database--storage)
-12. [Building from Source](#building-from-source)
-13. [Troubleshooting & FAQ](#troubleshooting--faq)
-14. [License](#license)
+9. [Command Reference](#command-reference)
+10. [Permissions](#permissions)
+11. [Configuration Reference](#configuration-reference)
+12. [Database & Storage](#database--storage)
+13. [Building from Source](#building-from-source)
+14. [Troubleshooting & FAQ](#troubleshooting--faq)
+15. [License](#license)
 
 ---
 
@@ -58,10 +59,10 @@ AxolotlPvP turns a Paper server into a fully featured competitive PvP network no
 | **Casual duels** | 1v1 challenges with kit/arena selection, coin stakes, item escrow, or own-inventory mode. |
 | **Ranked league** | 18 tiers (6 divisions × 3 sub-ranks), ELO with dynamic K-factor, expanding queue window, automatic promotion. |
 | **Parties** | Up to 16 members, visual roster, invites, party-vs-party duels, balanced split scrimmages, party FFA. |
-| **FFA deathmatch** | Solo 4-player queue plus party FFA from 2 to 16 players with radial spawns. |
+| **FFA deathmatch** | Solo 4-player queue plus party FFA from 2 to 16 players, distributed across the configured Team 1–4 spawn points. |
 | **Practice bots** | Solo 1v1 or party vs **4–5 bots**, with a dedicated Easy/Medium/Hard/Hacker difficulty screen. |
 | **Spectating** | Browse every live match, jump in as a spectator, and optionally bet on the outcome. |
-| **13 combat kits** | Nodebuff, Crystal, Mace, SMP, Gapple, Boxing, Combo, Sumo, BuildUHC, Debuff, Custom, Spear, Soup. |
+| **Combat kits** | Nodebuff, Crystal, Mace, SMP, Gapple, Boxing, Combo, Sumo, BuildUHC, Debuff, Custom, Spear, Soup, and more. |
 | **Per-player layouts** | Players can rearrange their own hotbar per kit without changing the server default. |
 | **Admin kit editor** | Edits the **global** kit for everyone, with safe item transfer and icon selection. |
 | **Kit management** | Clone a kit and its layout with `/kit clone`, or delete one safely from the Kit Settings screen (confirmation + last-kit guard). |
@@ -79,10 +80,11 @@ AxolotlPvP turns a Paper server into a fully featured competitive PvP network no
 | :--- | :--- | :--- |
 | **Paper 26.3+** | Everything | AxolotlPvP uses modern Paper/Bukkit APIs. Spigot is not supported. |
 | **Java 25** | Everything | The plugin is compiled for Java 25. Older Java will refuse to load it. |
-| **Citizens 2** | Everything | **Hard dependency** — the plugin will not enable without it. Practice bots use it. |
+| **VexBot** | Practice bots & drills | Optional. Required for VexBot-backed practice fights and PvP skill drills. |
+| **Citizens 2** | Legacy simduel bots | Optional. Needed only for `/axel simduel` and legacy NPC bots. |
 | **Vault + an economy plugin** | Coins, fees, betting | Recommended. Without it, paid features are disabled. |
 | **WorldEdit / FastAsyncWorldEdit** | Schematic arenas | Recommended. Required for importing `.schem` / `.schematic` maps. |
-| **PlaceholderAPI** | Placeholders | Optional. Registers an `axolotlpvp` expansion. |
+| **PlaceholderAPI** | Placeholders | Optional. Registers the `axolotlpvp` expansion (`%axolotlpvp_*%`). |
 
 ### Where to download each piece
 
@@ -94,7 +96,7 @@ AxolotlPvP turns a Paper server into a fully featured competitive PvP network no
 - **FastAsyncWorldEdit** — <https://modrinth.com/plugin/fastasyncworldedit/> (prefer the Paper jar)
 - **PlaceholderAPI** — <https://www.spigotmc.org/resources/placeholderapi.6245/>
 
-> **Important:** Citizens is a hard dependency. Install it **before** starting the server with AxolotlPvP, or the plugin will fail to enable.
+> **Note:** VexBot is required for practice bot fights and drills; Citizens is only needed for legacy `/axel simduel` bots. Both are soft dependencies, so the plugin still boots without them.
 
 ---
 
@@ -119,6 +121,7 @@ Copy these jars into your server's `plugins/` folder:
 ```text
 plugins/
 ├── AxolotlPvP.jar              ← from this project / release folder
+├── VexBot.jar                ← optional, for practice bots and drills
 ├── Citizens.jar
 ├── Vault.jar
 ├── EssentialsX.jar          ← or another Vault economy plugin
@@ -205,7 +208,8 @@ Place these in `plugins/` **before first start**:
 | File | Why |
 | :--- | :--- |
 | `AxolotlPvP.jar` | The plugin itself |
-| `Citizens.jar` | Required hard dependency |
+| `VexBot.jar` | Optional; practice bot fights and drills |
+| `Citizens.jar` | Optional; legacy `/axel simduel` bots |
 | `Vault.jar` | Economy bridge |
 | An economy plugin (e.g. `EssentialsX.jar`) | Actually holds player balance |
 | `FastAsyncWorldEdit.jar` | Required for schematic arenas |
@@ -225,7 +229,7 @@ You may rename the jar; it must remain a single `.jar` file.
 Start the server. Look for these lines in the console:
 
 ```text
-[AxolotlPvP] AxolotlPvP Core v1.0.0-SNAPSHOT initialized successfully!
+[AxolotlPvP] AxolotlPvP Core v1.0.0 initialized successfully!
 [AxolotlPvP] Storage: SQLite
 [AxolotlPvP] Arenas: ... instances across ... templates
 [AxolotlPvP] Kits: ... loaded kits
@@ -246,6 +250,32 @@ If you see `Citizens: DISABLED` or the plugin fails to enable, install Citizens 
 | `/arena list` | Lists built-in arenas |
 
 If any of these fail, see [Troubleshooting & FAQ](#troubleshooting--faq).
+
+---
+
+## Migrating from ApexPvP
+
+AxolotlPvP is a drop-in rename of ApexPvP. Stop the server, remove `plugins/ApexPvP.jar`, and place the new `AxolotlPvP.jar` in `plugins/` — do not run both jars at once. On first start the plugin migrates existing data automatically and logs every step:
+
+- `plugins/ApexPvP/` is moved to `plugins/AxolotlPvP/` (configs, kits, arenas, schematics, maps, models, training data and the SQLite database). If the new folder already has files, only missing files are copied.
+- `apex_pvp.db` is copied to `axolotl_pvp.db` (the legacy file is kept as a backup), then legacy `apex_*` tables are renamed in place to `axolotl_*` on SQLite, MySQL, MariaDB and PostgreSQL. Rows, keys and foreign-key relationships are preserved.
+- The arena world folder `world/dimensions/minecraft/apex_arenas` is moved to `axolotl_arenas`; WorldGuard's per-world settings and Citizens NPC world references are moved to the new world name when present.
+- Existing `config.yml` default values are updated (`arenas.world-name`, `storage.sqlite.file`, and the untouched legacy default remote database/username) without overwriting custom settings. Brand text is refreshed in `messages.yml`, `kits.yml`, `arenas.yml`, and `maps/README.txt`.
+
+**Legacy names are not registered at runtime**
+
+The old `/apex` and `/apexbot` commands, `apexpvp.*` permissions, the `%apexpvp_*%` PlaceholderAPI expansion, and the `apex:sync` Velocity channel are gone. Use the new names exclusively:
+
+| Old name (no longer works) | Current name |
+| :--- | :--- |
+| `/apex ...`, `/apexbot ...` | `/axel ...`, `/axelbot ...` |
+| `apexpvp.*` permissions | `axolotlpvp.*` |
+| `%apexpvp_*%` placeholders | `%axolotlpvp_*%` |
+| `apex:sync` Velocity channel | `axolotl:sync` |
+
+> If your permissions plugin still grants `apexpvp.*` nodes or your scoreboard/tab plugin still uses `%apexpvp_*%`, rename them to the new names above after migrating.
+
+> If you need to roll back after the first start, stop the server and move `plugins/AxolotlPvP` back to `plugins/ApexPvP`, `world/dimensions/minecraft/axolotl_arenas` back to `apex_arenas`, and restore the old jar. The legacy SQLite file is kept inside the data folder until you remove it.
 
 ---
 
@@ -277,9 +307,7 @@ If this fails, Vault is not connected to an economy plugin. Fix that first, beca
 /arena list
 ```
 
-The plugin ships with built-in arena templates: `colosseum`, `temple`, `netherforge`, `cybervoid`, `desertdune`, `frostpeak`, `sumo`.
-
-Built-in arenas use generated platforms. To use a real map, import a schematic (Step 5).
+The plugin ships with three playable arena templates: `celestial`, `glaciem`, and `spiritual`, each using its bundled schematic. The built-in practice drill arena is internal and hidden from the playable arena lists and admin editor.
 
 ### 4. Create or import an arena
 
@@ -757,7 +785,6 @@ Use the editor to move items between your inventory and the kit slots, then save
 | Command | Permission | Description |
 | :--- | :--- | :--- |
 | `/axel editor` | `axolotlpvp.admin` | GUI editor root |
-| `/axel arena <...>` | `axolotlpvp.arena.admin` | Arena management |
 | `/axel simduel <kit> [difficulty] [stake]` | `axolotlpvp.simduel` | Player-vs-bot simulation |
 | `/axel eco give\|take\|set <player> <amount>` | `axolotlpvp.eco` | Vault balance admin |
 | `/axel leave` | `axolotlpvp.admin`/player | Forfeit match |
@@ -775,14 +802,16 @@ Use the editor to move items between your inventory and the kit slots, then save
 /arena wand                       → receive the blaze-rod selection wand
 /arena create <id> [displayName] [radius]   → legacy one-shot creation
 /arena import <file> <id> [displayName]
+/arena delete <template>          → permanently remove an arena
 /arena tp <template> [instanceIndex]
 /arena setspawn <template> <a|b|c|d|spec|ffa>
 /arena toggle <template>
 /arena seticon <template> [material]
-/arena prebuilt [enable|disable|toggle|status]
 /arena reload
 /arena rebuild <template|all>
 ```
+
+The master command is `/axel` and the bot command is `/axelbot`. `/axel arena ...` forwards to `/arena ...`.
 
 ---
 
@@ -808,7 +837,7 @@ Use the editor to move items between your inventory and the kit slots, then save
 | `axolotlpvp.reload` | op | `/axel reload` |
 | `axolotlpvp.admin` | op | Master admin; includes the admin children above |
 
-> OPs receive `axolotlpvp.admin` automatically. With a permissions plugin, grant `axolotlpvp.admin` to your staff group.
+> OPs receive `axolotlpvp.admin` automatically. With a permissions plugin, grant `axolotlpvp.admin` to your staff group. If an older group still has `apexpvp.*` grants after migrating, rename them to the matching `axolotlpvp.*` nodes — legacy permission nodes are no longer registered.
 
 ---
 
@@ -932,7 +961,11 @@ AxolotlPvP creates its tables automatically. No manual SQL is required.
 | `axolotl_players` | Profiles, ELO, rank, streak, coins, preferences |
 | `axolotl_player_stats` | Per-kit wins, losses, kills, deaths |
 | `axolotl_player_kit_layouts` | Per-player hotbar layouts |
+| `axolotl_player_armor_trims` | Per-player, per-kit armor trim choices |
+| `axolotl_player_custom_kits` | Player-owned custom kits (max 5) |
 | `axolotl_match_history` | Match results and ELO deltas |
+
+Legacy `apex_*` tables are renamed automatically on first start (see [Migrating from ApexPvP](#migrating-from-apexpvp)).
 
 - SQLite uses WAL mode with a small connection pool.
 - Profiles load asynchronously on login and save asynchronously.
@@ -944,7 +977,7 @@ AxolotlPvP creates its tables automatically. No manual SQL is required.
 2. Set `storage.type` and fill in `storage.remote.*` in `config.yml`.
 3. Restart the server.
 
-Your SQLite file is not migrated automatically; start fresh or import the data yourself.
+Switching between SQLite and a remote database engine is still manual; legacy `apex_*` tables inside the selected database are renamed automatically.
 
 ---
 
@@ -960,7 +993,7 @@ Requirements: **JDK 25** and the Gradle wrapper (included).
 Output:
 
 ```text
-axolotl-core/build/libs/axolotl-core-1.0.0-SNAPSHOT.jar
+axolotl-core/build/libs/axolotl-core-1.0.0.jar
 ```
 
 Deploy that jar as `plugins/AxolotlPvP.jar` (or any single plugin jar name) and restart.
@@ -971,7 +1004,7 @@ Deploy that jar as `plugins/AxolotlPvP.jar` (or any single plugin jar name) and 
 ./gradlew --offline :axolotl-velocity:shadowJar
 ```
 
-Then place the resulting `axolotl-velocity` jar on your Velocity proxy.
+Then place the resulting `axolotl-velocity-1.0.0.jar` on your Velocity proxy.
 
 ---
 
@@ -979,7 +1012,7 @@ Then place the resulting `axolotl-velocity` jar on your Velocity proxy.
 
 | Symptom | Fix |
 | :--- | :--- |
-| Plugin fails to enable / `Citizens: DISABLED` | Install **Citizens 2** in `plugins/` and restart. Citizens is a hard dependency. |
+| Practice bots or drills say VexBot is missing | Install **VexBot** in `plugins/` and restart. Citizens is only needed for legacy `/axel simduel` bots. |
 | `UnsupportedClassVersionError` | You are running Java older than 25. Install **Java 25** and start the server with it. |
 | Economy commands do nothing | Install **Vault** and a Vault-compatible economy plugin. |
 | Arena creation fails | Install **WorldEdit/FastAsyncWorldEdit** and make a valid selection. |

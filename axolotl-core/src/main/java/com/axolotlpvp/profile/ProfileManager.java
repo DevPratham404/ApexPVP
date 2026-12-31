@@ -565,8 +565,8 @@ public class ProfileManager {
             }
             double cost = Math.max(0.0, readDouble("ranked.economy.rankup-cost", 250.0));
             if (cost > 0.0) {
-                net.milkbowl.vault.economy.Economy economy = plugin instanceof com.axolotlpvp.AxolotlPvPPlugin apex
-                        ? apex.getEconomy() : null;
+                net.milkbowl.vault.economy.Economy economy = plugin instanceof com.axolotlpvp.AxolotlPvPPlugin axolotl
+                        ? axolotl.getEconomy() : null;
                 if (economy == null) {
                     com.axolotlpvp.util.TextUtil.sendPrefixed(player,
                             "<red>Rankup cost could not be charged because the economy is unavailable.");
@@ -607,8 +607,8 @@ public class ProfileManager {
             com.axolotlpvp.util.TextUtil.sendPrefixed(player, "<gradient:#00FFAA:#00AAFF><bold>AUTOMATIC PROMOTION!</bold></gradient> Your ELO reached <gold>" +
                     profile.getElo() + "</gold>, advancing you to " + targetRank.getMiniMessageDisplay() + "!");
         }
-        if (plugin instanceof com.axolotlpvp.AxolotlPvPPlugin apex && apex.getLobbyBossBarManager() != null && player != null) {
-            apex.getLobbyBossBarManager().update(player);
+        if (plugin instanceof com.axolotlpvp.AxolotlPvPPlugin axolotl && axolotl.getLobbyBossBarManager() != null && player != null) {
+            axolotl.getLobbyBossBarManager().update(player);
         }
         try {
             plugin.getServer().broadcast(com.axolotlpvp.util.TextUtil.prefixed("<gold>" + profile.getUsername() + "</gold> reached rank " + targetRank.getMiniMessageDisplay() + "<reset>!"));
@@ -648,8 +648,8 @@ public class ProfileManager {
                     "<gradient:#00FFAA:#00AAFF><bold>RANK PROMOTION!</bold></gradient> You are now "
                             + target.getMiniMessageDisplay() + "<reset>!");
         }
-        if (plugin instanceof com.axolotlpvp.AxolotlPvPPlugin apex && apex.getLobbyBossBarManager() != null && player != null) {
-            apex.getLobbyBossBarManager().update(player);
+        if (plugin instanceof com.axolotlpvp.AxolotlPvPPlugin axolotl && axolotl.getLobbyBossBarManager() != null && player != null) {
+            axolotl.getLobbyBossBarManager().update(player);
         }
         try {
             plugin.getServer().broadcast(com.axolotlpvp.util.TextUtil.prefixed("<gold>" + profile.getUsername()

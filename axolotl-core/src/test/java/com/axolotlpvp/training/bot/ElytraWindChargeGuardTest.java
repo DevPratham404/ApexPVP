@@ -90,7 +90,7 @@ class ElytraWindChargeGuardTest {
 
     private static HybridCombatRuntime newRuntime() throws Exception {
         AxolotlPvPPlugin plugin = mock(AxolotlPvPPlugin.class);
-        when(plugin.getDataFolder()).thenReturn(Files.createTempDirectory("apex-runtime-elytra").toFile());
+        when(plugin.getDataFolder()).thenReturn(Files.createTempDirectory("axolotl-runtime-elytra").toFile());
         Match match = mock(Match.class);
         Kit kit = mock(Kit.class);
         when(kit.getId()).thenReturn("mace");

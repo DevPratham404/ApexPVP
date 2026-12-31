@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 class HealPearlRuntimeTest {
 
     private static HybridCombatRuntime newRuntime() throws Exception {
-        return newRuntime(Files.createTempDirectory("apex-runtime-heal"));
+        return newRuntime(Files.createTempDirectory("axolotl-runtime-heal"));
     }
 
     private static HybridCombatRuntime newRuntime(Path tmp) throws Exception {
@@ -122,7 +122,7 @@ class HealPearlRuntimeTest {
 
     @Test
     void retreatHealGetsPositiveRewardFromHpGainAndPassiveMeleeNeutralIsSkipped() throws Exception {
-        Path tmp = Files.createTempDirectory("apex-runtime-reward");
+        Path tmp = Files.createTempDirectory("axolotl-runtime-reward");
         HybridCombatRuntime runtime = newRuntime(tmp);
         try {
             Player bot = mock(Player.class);
@@ -181,7 +181,7 @@ class HealPearlRuntimeTest {
 
     @Test
     void successfulElytraMaceSmashClearsMaxedWastePenalty() throws Exception {
-        Path tmp = Files.createTempDirectory("apex-runtime-waste");
+        Path tmp = Files.createTempDirectory("axolotl-runtime-waste");
         HybridCombatRuntime runtime = newRuntime(tmp);
         try {
             Player bot = mock(Player.class);

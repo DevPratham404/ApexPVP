@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 class MeleeGuardRuntimeTest {
 
     private static HybridCombatRuntime newRuntime() throws Exception {
-        Path tmp = Files.createTempDirectory("apex-runtime-guard");
+        Path tmp = Files.createTempDirectory("axolotl-runtime-guard");
         AxolotlPvPPlugin plugin = mock(AxolotlPvPPlugin.class);
         when(plugin.getDataFolder()).thenReturn(tmp.toFile());
         Match match = mock(Match.class);

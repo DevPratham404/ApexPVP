@@ -29,7 +29,7 @@ class SkillEpisodeStatsTest {
     @Test
     void missingFileIsSafeAndReported() {
         SkillEpisodeStats.Result result = SkillEpisodeStats.read(
-                Path.of("/tmp/definitely-missing-apex-skill-episodes.csv"), null);
+                Path.of("/tmp/definitely-missing-axolotl-skill-episodes.csv"), null);
         assertFalse(result.filePresent());
         assertEquals(0, result.totalRows());
         assertTrue(result.skills().isEmpty());
@@ -39,7 +39,7 @@ class SkillEpisodeStatsTest {
 
     @Test
     void emptyAndHeaderOnlyFilesAreSafe() throws Exception {
-        Path dir = Files.createTempDirectory("apex-episode-stats");
+        Path dir = Files.createTempDirectory("axolotl-episode-stats");
         Path empty = dir.resolve("empty.csv");
         Files.writeString(empty, "");
         SkillEpisodeStats.Result emptyResult = SkillEpisodeStats.read(empty, null);

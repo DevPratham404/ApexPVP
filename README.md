@@ -84,7 +84,7 @@ AxolotlPvP turns a Paper server into a fully featured competitive PvP network no
 | **Citizens 2** | Legacy simduel bots | Optional. Needed only for `/axel simduel` and legacy NPC bots. |
 | **Vault + an economy plugin** | Coins, fees, betting | Recommended. Without it, paid features are disabled. |
 | **WorldEdit / FastAsyncWorldEdit** | Schematic arenas | Recommended. Required for importing `.schem` / `.schematic` maps. |
-| **PlaceholderAPI** | Placeholders | Optional. Registers `axolotlpvp` and legacy-compatible `apexpvp` expansions. |
+| **PlaceholderAPI** | Placeholders | Optional. Registers the `axolotlpvp` expansion (`%axolotlpvp_*%`). |
 
 ### Where to download each piece
 
@@ -259,19 +259,21 @@ AxolotlPvP is a drop-in rename of ApexPvP. Stop the server, remove `plugins/Apex
 
 - `plugins/ApexPvP/` is moved to `plugins/AxolotlPvP/` (configs, kits, arenas, schematics, maps, models, training data and the SQLite database). If the new folder already has files, only missing files are copied.
 - `apex_pvp.db` is copied to `axolotl_pvp.db` (the legacy file is kept as a backup), then legacy `apex_*` tables are renamed in place to `axolotl_*` on SQLite, MySQL, MariaDB and PostgreSQL. Rows, keys and foreign-key relationships are preserved.
-- The arena world folder `world/dimensions/minecraft/apex_arenas` is moved to `axolotl_arenas`, and WorldGuard's world settings are copied when present.
-- Existing `config.yml` default values are updated (`arenas.world-name`, `storage.sqlite.file`) without overwriting custom settings, and `messages.yml` brand text is refreshed.
+- The arena world folder `world/dimensions/minecraft/apex_arenas` is moved to `axolotl_arenas`; WorldGuard's per-world settings and Citizens NPC world references are moved to the new world name when present.
+- Existing `config.yml` default values are updated (`arenas.world-name`, `storage.sqlite.file`, and the untouched legacy default remote database/username) without overwriting custom settings. Brand text is refreshed in `messages.yml`, `kits.yml`, `arenas.yml`, and `maps/README.txt`.
 
-**Compatibility aliases kept after the rename**
+**Legacy names are not registered at runtime**
 
-| Legacy | New primary | Compatibility |
-| :--- | :--- | :--- |
-| `/apex ...` | `/axel ...` | `/apex` remains a command alias |
-| `/apexbot ...` | `/axelbot ...` | `/apexbot` remains a command alias |
-| `/apex arena ...` | `/arena ...` | Still forwards to `/arena ...` |
-| `apexpvp.*` permissions | `axolotlpvp.*` | Legacy grants imply the new nodes |
-| `%apexpvp_*%` placeholders | `%axolotlpvp_*%` | Both PlaceholderAPI identifiers are registered |
-| `apex:sync` Velocity channel | `axolotl:sync` | The Velocity bridge accepts both channels |
+The old `/apex` and `/apexbot` commands, `apexpvp.*` permissions, the `%apexpvp_*%` PlaceholderAPI expansion, and the `apex:sync` Velocity channel are gone. Use the new names exclusively:
+
+| Old name (no longer works) | Current name |
+| :--- | :--- |
+| `/apex ...`, `/apexbot ...` | `/axel ...`, `/axelbot ...` |
+| `apexpvp.*` permissions | `axolotlpvp.*` |
+| `%apexpvp_*%` placeholders | `%axolotlpvp_*%` |
+| `apex:sync` Velocity channel | `axolotl:sync` |
+
+> If your permissions plugin still grants `apexpvp.*` nodes or your scoreboard/tab plugin still uses `%apexpvp_*%`, rename them to the new names above after migrating.
 
 > If you need to roll back after the first start, stop the server and move `plugins/AxolotlPvP` back to `plugins/ApexPvP`, `world/dimensions/minecraft/axolotl_arenas` back to `apex_arenas`, and restore the old jar. The legacy SQLite file is kept inside the data folder until you remove it.
 
@@ -776,13 +778,13 @@ Use the editor to move items between your inventory and the kit slots, then save
 | `/stats [player]` | `/profile` | Profile card |
 | `/top [elo\|wins\|streak\|<kit>]` | `/leaderboard` | Leaderboards |
 | `/rankup` | — | Pay and advance a rank |
-| `/axel leave` | `/apex leave` | Forfeit your current match |
+| `/axel leave` | — | Forfeit your current match |
 
 ### Admin Commands
 
 | Command | Permission | Description |
 | :--- | :--- | :--- |
-| `/axel editor` | `axolotlpvp.admin` (legacy `apexpvp.admin`) | GUI editor root |
+| `/axel editor` | `axolotlpvp.admin` | GUI editor root |
 | `/axel simduel <kit> [difficulty] [stake]` | `axolotlpvp.simduel` | Player-vs-bot simulation |
 | `/axel eco give\|take\|set <player> <amount>` | `axolotlpvp.eco` | Vault balance admin |
 | `/axel leave` | `axolotlpvp.admin`/player | Forfeit match |
@@ -809,7 +811,7 @@ Use the editor to move items between your inventory and the kit slots, then save
 /arena rebuild <template|all>
 ```
 
-The master command is `/axel` (legacy alias `/apex`); the bot command is `/axelbot` (legacy alias `/apexbot`). `/axel arena ...` and legacy `/apex arena ...` both forward to `/arena ...`.
+The master command is `/axel` and the bot command is `/axelbot`. `/axel arena ...` forwards to `/arena ...`.
 
 ---
 
@@ -835,9 +837,7 @@ The master command is `/axel` (legacy alias `/apex`); the bot command is `/axelb
 | `axolotlpvp.reload` | op | `/axel reload` |
 | `axolotlpvp.admin` | op | Master admin; includes the admin children above |
 
-> **Legacy permissions:** every old `apexpvp.*` node is declared as a compatibility alias whose child is the matching `axolotlpvp.*` node. Existing LuckPerms grants keep working; grant the new names for new setups.
-
-> OPs receive `axolotlpvp.admin` automatically. With a permissions plugin, grant `axolotlpvp.admin` to your staff group. Older groups granted `apexpvp.admin` (or another `apexpvp.*` node) continue to work through the legacy aliases.
+> OPs receive `axolotlpvp.admin` automatically. With a permissions plugin, grant `axolotlpvp.admin` to your staff group. If an older group still has `apexpvp.*` grants after migrating, rename them to the matching `axolotlpvp.*` nodes — legacy permission nodes are no longer registered.
 
 ---
 
