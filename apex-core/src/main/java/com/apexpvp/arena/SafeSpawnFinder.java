@@ -58,34 +58,103 @@ public final class SafeSpawnFinder {
 
             // 1. Same column vertical scan (down first, then up)
             Location vertical = findSafeColumn(world, blockX, blockY, blockZ,
-                    target.getYaw(), target.getPitch(), 16, bounds, target.getY());
+                    target.getYaw(), target.getPitch(), 24, bounds, target.getY());
             if (vertical != null) {
                 return vertical;
             }
 
-            // 2. Nearby columns (nearest ring first), staying inside arena bounds when provided
-            for (int radius = 1; radius <= 8; radius++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                        int x = blockX + dx;
-                        int z = blockZ + dz;
-                        if (bounds != null && !boundsContainsColumn(bounds, x, z)) continue;
-                        Location found = findSafeColumn(world, x, blockY, z,
-                                target.getYaw(), target.getPitch(), 6, bounds, Double.NaN);
-                        if (found != null) {
-                            return found;
-                        }
-                    }
-                }
-            }
+            // 2. Nearby columns (nearest ring first), staying inside arena bounds when provided.
+            // First pass checks a tight vertical band (common case: small elevation change),
+            // then a wider band so maps with hills/multi-level floors still find real ground.
+            Location found = searchNearby(world, blockX, blockY, blockZ, target, bounds,
+                    1, 8, 8);
+            if (found != null) return found;
+
+            int maxRadius = bounds != null
+                    ? Math.min(24, Math.max(8, Math.max(
+                            bounds.getMaxX() - bounds.getMinX(),
+                            bounds.getMaxZ() - bounds.getMinZ()) / 2))
+                    : 12;
+            found = searchNearby(world, blockX, blockY, blockZ, target, bounds,
+                    9, maxRadius, 32);
+            if (found != null) return found;
         } catch (Throwable ignored) {
             // In unit tests with mock worlds or empty chunks, fallback cleanly
             return centered(target, blockX, blockY, blockZ, target.getY());
         }
 
-        // Fallback: Return centered coordinates
+        // Last resort when no safe floor exists anywhere around the target.
         return centered(target, blockX, blockY, blockZ, target.getY());
+    }
+
+    @Nullable
+    private static Location searchNearby(World world, int blockX, int blockY, int blockZ,
+                                         Location target, @Nullable ArenaBounds bounds,
+                                         int startRadius, int endRadius, int verticalRange) {
+        for (int radius = startRadius; radius <= endRadius; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    int x = blockX + dx;
+                    int z = blockZ + dz;
+                    if (bounds != null && !boundsContainsColumn(bounds, x, z)) continue;
+                    Location found = findSafeColumn(world, x, blockY, z,
+                            target.getYaw(), target.getPitch(), verticalRange, bounds, Double.NaN);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Resolves a list of target spawn points to safe, distinct standing positions.
+     * Used for radial FFA spawning so no combatant materializes inside a wall or
+     * over void, and no two combatants are assigned to the same block column.
+     */
+    @NotNull
+    public static List<Location> resolveDistinctSafeSpawns(@NotNull List<Location> targets,
+                                                           @Nullable ArenaBounds bounds) {
+        List<Location> result = new ArrayList<>(targets.size());
+        Set<Long> usedColumns = new HashSet<>();
+        for (Location target : targets) {
+            Location resolved = resolveSafeSpawn(target.clone(), bounds);
+            World world = resolved.getWorld();
+            if (world == null) {
+                result.add(resolved);
+                continue;
+            }
+            long column = packColumn(resolved.getBlockX(), resolved.getBlockZ());
+            if (usedColumns.add(column)) {
+                result.add(resolved);
+                continue;
+            }
+            // Another combatant already owns this column; search nearby for a different safe column.
+            Location alternative = null;
+            for (int radius = 1; radius <= 8 && alternative == null; radius++) {
+                for (int dx = -radius; dx <= radius && alternative == null; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        int x = resolved.getBlockX() + dx;
+                        int z = resolved.getBlockZ() + dz;
+                        if (bounds != null && !boundsContainsColumn(bounds, x, z)) continue;
+                        long candidateColumn = packColumn(x, z);
+                        if (usedColumns.contains(candidateColumn)) continue;
+                        Location found = findSafeColumnNearY(world, x, resolved.getBlockY(), z,
+                                resolved.getYaw(), resolved.getPitch(), 6, bounds);
+                        if (found != null) {
+                            alternative = found;
+                            usedColumns.add(candidateColumn);
+                            break;
+                        }
+                    }
+                }
+            }
+            result.add(alternative != null ? alternative : resolved);
+        }
+        return result;
     }
 
     /**

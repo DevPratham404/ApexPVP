@@ -163,14 +163,13 @@ public class WorldEditHook {
                                     editSession, region, clipboard, region.getMinimumPoint()));
                 }
 
+                // Resolve the modern Sponge .schem format explicitly. Relying on
+                // findByFile()/findByExtension() picks the discontinued legacy
+                // .schematic writer under FAWE 2.x and is missing entirely in
+                // WorldEdit 7.4+. "sponge" exists in WorldEdit; FAWE registers the
+                // standard Sponge v3 writer as "sponge.3". Both can read Sponge v3.
                 com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat format =
-                        com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByExtension("schem");
-                if (format == null) {
-                    format = com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByAlias("schem");
-                }
-                if (format == null) {
-                    format = com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByExtension("schematic");
-                }
+                        resolveSchematicFormat();
                 if (format == null) {
                     return false;
                 }
@@ -185,9 +184,32 @@ public class WorldEditHook {
                     writer.write(clipboard);
                 }
                 return true;
-            } catch (Throwable ignored) {
+            } catch (Throwable failure) {
+                Bukkit.getLogger().log(java.util.logging.Level.WARNING,
+                        "[ApexPvP] Failed to save arena selection as schematic: " + destination, failure);
                 return false;
             }
+        }
+
+        @Nullable
+        private static com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat resolveSchematicFormat() {
+            com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat format = null;
+            for (String alias : new String[]{"sponge", "sponge.3", "sponge.2", "schem"}) {
+                try {
+                    format = com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats.findByAlias(alias);
+                } catch (Throwable ignored) {
+                    format = null;
+                }
+                if (format != null) {
+                    String name = format.getName() == null ? "" : format.getName().toLowerCase(java.util.Locale.ROOT);
+                    // Never select the discontinued legacy .schematic/MCEdit writer.
+                    if (!name.contains("mcedit") && !name.contains("legacy")) {
+                        return format;
+                    }
+                    format = null;
+                }
+            }
+            return null;
         }
 
         @Nullable

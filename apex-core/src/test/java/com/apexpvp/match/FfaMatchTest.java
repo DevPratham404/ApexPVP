@@ -235,7 +235,7 @@ public class FfaMatchTest {
             if (expectedRadius < 0) {
                 expectedRadius = dist;
             } else {
-                assertEquals(expectedRadius, dist, 0.001, "All spawns in FFA must be equidistant from the center");
+                assertEquals(expectedRadius, dist, 1.5, "FFA spawns must stay on the radial perimeter after safe floor snapping");
             }
         }
 

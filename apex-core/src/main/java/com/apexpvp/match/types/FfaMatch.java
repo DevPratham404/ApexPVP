@@ -13,6 +13,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -61,22 +62,33 @@ public class FfaMatch extends Match {
         // Sort combatants deterministically to assign equidistant radial spawn points
         List<UUID> sortedUuids = participants.keySet().stream().sorted().toList();
         int index = Math.max(0, sortedUuids.indexOf(participant.getUuid()));
-        int total = Math.max(1, sortedUuids.size());
 
         int halfWidth = (arena.getBounds().getMaxX() - arena.getBounds().getMinX()) / 2;
         int halfLength = (arena.getBounds().getMaxZ() - arena.getBounds().getMinZ()) / 2;
         double radius = Math.max(8.0, Math.min(halfWidth, halfLength) * 0.65);
 
-        double angle = (2.0 * Math.PI * index) / total;
-        double spawnX = centerX + radius * Math.cos(angle);
-        double spawnZ = centerZ + radius * Math.sin(angle);
+        // Build every radial target deterministically, then resolve each one to a
+        // validated, distinct floor spot. Raw radial points can land inside walls,
+        // on pillars, over void, or outside irregular map geometry.
+        List<Location> targets = new ArrayList<>();
+        for (int i = 0; i < sortedUuids.size(); i++) {
+            double angle = (2.0 * Math.PI * i) / sortedUuids.size();
+            double spawnX = centerX + radius * Math.cos(angle);
+            double spawnZ = centerZ + radius * Math.sin(angle);
 
-        // Face towards the center of the arena
-        double dx = centerX - spawnX;
-        double dz = centerZ - spawnZ;
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            // Face towards the center of the arena
+            double dx = centerX - spawnX;
+            double dz = centerZ - spawnZ;
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            targets.add(new Location(world, spawnX, centerY, spawnZ, yaw, 0.0f));
+        }
 
-        return new Location(world, spawnX, centerY, spawnZ, yaw, 0.0f);
+        List<Location> resolved = com.apexpvp.arena.SafeSpawnFinder.resolveDistinctSafeSpawns(
+                targets, arena.getBounds());
+        if (index >= 0 && index < resolved.size()) {
+            return resolved.get(index);
+        }
+        return resolved.isEmpty() ? new Location(world, centerX, centerY, centerZ) : resolved.get(0);
     }
 
     @Override
