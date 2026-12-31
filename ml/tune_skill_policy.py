@@ -3,7 +3,7 @@
 Pipeline B: lightweight contextual-bandit / self-play reward tuning.
 
 Reads skill episodes logged by Java `SkillEpisodeRecorder`
-(plugins/ApexPvP/training_data/skill_episodes.csv), groups by
+(plugins/AxolotlPvP/training_data/skill_episodes.csv), groups by
 (kit, state bucket, chosen skill), and writes a small bonus bias file
 `<out-dir>/<kit>_skill_bias.json` that SkillSelector adds to logits:
 
@@ -11,8 +11,8 @@ Reads skill episodes logged by Java `SkillEpisodeRecorder`
 
 Example:
   ml/.venv/bin/python ml/tune_skill_policy.py \
-      --episodes ~/Development/servers/apex-test-server/plugins/ApexPvP/training_data/skill_episodes.csv \
-      --out-dir ~/Development/servers/apex-test-server/plugins/ApexPvP/models
+      --episodes ~/Development/servers/axel-test-server/plugins/AxolotlPvP/training_data/skill_episodes.csv \
+      --out-dir ~/Development/servers/axel-test-server/plugins/AxolotlPvP/models
 """
 
 from __future__ import annotations

@@ -1,0 +1,244 @@
+name: AxolotlPvP
+version: '${version}'
+main: com.axolotlpvp.AxolotlPvPPlugin
+api-version: '1.20'
+author: DevPratham404
+authors: [DevPratham404, AxolotlPvP Team]
+website: https://github.com/DevPratham404/AxolotlPvP
+description: Competitive PvP engine for Paper with duels, ranked ELO, parties, FFA, practice bots, spectator betting, and schematic arenas.
+softdepend:
+  - VexBot
+  - Citizens
+  - Vault
+  - PlaceholderAPI
+  - WorldEdit
+  - FastAsyncWorldEdit
+
+# Downloaded by Paper's runtime library loader before the plugin is enabled.
+libraries:
+  - com.microsoft.onnxruntime:onnxruntime:1.24.2
+  - com.google.code.gson:gson:2.11.0
+
+commands:
+  duel:
+    description: Issue, accept, or decline a 1v1 duel challenge, or open Dueling Hub
+    usage: /duel [player] [kit] [stake]
+    aliases: [duels, pduels]
+  queue:
+    description: Join ranked matchmaking queue
+    usage: /queue <kit>
+  leavequeue:
+    description: Leave ranked matchmaking queue
+    usage: /leavequeue
+  team:
+    description: Team management, scrimmages, and party PvP
+    usage: /team <create|invite|join|leave|disband|split|ffa|duel|info|gui>
+    aliases: [party, t]
+  practice:
+    description: Open the Practice Hub (Bot Fights + PvP Skill Drills), check progress, or leave a drill
+    usage: /practice [menu|stop|leave|progress|restart|<kit> [tier]]
+  rankup:
+    description: Advance your competitive rank (or promote another player as an admin)
+    usage: /rankup [player]
+  axel:
+    description: Master administrative command and solo combat simulator
+    usage: /axel <editor|simduel|eco|elo|rank|leave|reload|arena|help>
+    aliases: [apex]
+  stats:
+    description: View your or another player's competitive stats and rank
+    usage: /stats [player]
+    aliases: [profile]
+  top:
+    description: View competitive ELO, wins, or streak leaderboards
+    usage: /top [elo|wins|streak|<kit>]
+    aliases: [leaderboard]
+  bet:
+    description: Wager on active duel combatants as a spectator
+    usage: /bet <player> <amount>
+  spec:
+    description: Browse live matches, spectate them, and optionally bet
+    usage: /spec [player|leave]
+    aliases: [spectate, watch]
+  kits:
+    description: Open the kit selection menu or configure combat kits, armor trims, and custom kits
+    usage: /kits [...|trim <kit> [<piece> <material> <pattern>|clear]|custom ...]
+    aliases: [kit]
+  kiteditor:
+    description: Open the visual kit layout editor to customize your hotbar
+    usage: /kiteditor [kit]
+    aliases: [editkit, layout]
+  arena:
+    description: Arena management, instance inspection, and spawn configuration
+    usage: /arena <list|create|wizard|wand|import|delete|tp|setspawn|toggle|seticon|reload|rebuild>
+    permission: axolotlpvp.arena.admin
+  ranked:
+    description: Competitive ranked matchmaking hub, direct kit queuing, and status
+    usage: /ranked [menu|queue <kit>|leave|status|<kit>]
+    aliases: [rmatch]
+  ffa:
+    description: Join or manage Free-For-All (FFA) deathmatches
+    usage: /ffa [queue [kit]|leave|status|party [kit]|<kit>]
+    aliases: [freeforall, deathmatch]
+  axelbot:
+    description: Test and inspect Behavior Cloning ONNX practice bots
+    usage: /axelbot <test <kit> [tier]|selftest <kit> [tier] [ticks]|selfplay <start <kits> [matchesPerKit] [tierPair] [maxTicks]|stop|status>|episodes [kit] [topN]|list|reload>
+    aliases: [apexbot]
+    permission: axolotlpvp.bot.admin
+
+permissions:
+  axolotlpvp.ffa:
+    description: Access to /ffa Free-For-All deathmatches
+    default: true
+  axolotlpvp.admin:
+    description: Master administrator permission for AxolotlPvP
+    default: op
+    children:
+      axolotlpvp.eco: true
+      axolotlpvp.reload: true
+      axolotlpvp.simduel: true
+      axolotlpvp.kit.admin: true
+      axolotlpvp.arena.admin: true
+      axolotlpvp.bot.admin: true
+  axolotlpvp.eco:
+    description: Access to /axel eco
+    default: op
+  axolotlpvp.reload:
+    description: Access to /axel reload
+    default: op
+  axolotlpvp.bot.admin:
+    description: Test and manage Behavior Cloning ONNX practice bots
+    default: op
+  axolotlpvp.kit:
+    description: Access to /kits menu
+    default: true
+  axolotlpvp.kit.admin:
+    description: Administrative kit creation and modification
+    default: op
+  axolotlpvp.arena.admin:
+    description: Administrative arena creation and grid management
+    default: op
+  axolotlpvp.simduel:
+    description: Access to /axel simduel solo combat simulator
+    default: op
+  axolotlpvp.duel:
+    description: Access to /duel
+    default: true
+  axolotlpvp.queue:
+    description: Access to /queue and /leavequeue
+    default: true
+  axolotlpvp.team:
+    description: Access to /team
+    default: true
+  axolotlpvp.practice:
+    description: Access to /practice
+    default: true
+  axolotlpvp.rankup:
+    description: Access to /rankup
+    default: true
+  axolotlpvp.stats:
+    description: Access to /stats
+    default: true
+  axolotlpvp.top:
+    description: Access to /top and /leaderboard
+    default: true
+  axolotlpvp.bet:
+    description: Access to /bet
+    default: true
+  axolotlpvp.spec:
+    description: Access to /spec live-match spectating
+    default: true
+
+  # ---------------------------------------------------------------------------
+  # Legacy ApexPvP permission aliases.
+  # Existing LuckPerms grants continue to imply the renamed AxolotlPvP nodes.
+  # ---------------------------------------------------------------------------
+  apexpvp.admin:
+    description: Legacy alias for axolotlpvp.admin
+    default: false
+    children:
+      axolotlpvp.admin: true
+  apexpvp.eco:
+    description: Legacy alias for axolotlpvp.eco
+    default: false
+    children:
+      axolotlpvp.eco: true
+  apexpvp.reload:
+    description: Legacy alias for axolotlpvp.reload
+    default: false
+    children:
+      axolotlpvp.reload: true
+  apexpvp.bot.admin:
+    description: Legacy alias for axolotlpvp.bot.admin
+    default: false
+    children:
+      axolotlpvp.bot.admin: true
+  apexpvp.kit:
+    description: Legacy alias for axolotlpvp.kit
+    default: false
+    children:
+      axolotlpvp.kit: true
+  apexpvp.kit.admin:
+    description: Legacy alias for axolotlpvp.kit.admin
+    default: false
+    children:
+      axolotlpvp.kit.admin: true
+  apexpvp.arena.admin:
+    description: Legacy alias for axolotlpvp.arena.admin
+    default: false
+    children:
+      axolotlpvp.arena.admin: true
+  apexpvp.simduel:
+    description: Legacy alias for axolotlpvp.simduel
+    default: false
+    children:
+      axolotlpvp.simduel: true
+  apexpvp.duel:
+    description: Legacy alias for axolotlpvp.duel
+    default: false
+    children:
+      axolotlpvp.duel: true
+  apexpvp.queue:
+    description: Legacy alias for axolotlpvp.queue
+    default: false
+    children:
+      axolotlpvp.queue: true
+  apexpvp.team:
+    description: Legacy alias for axolotlpvp.team
+    default: false
+    children:
+      axolotlpvp.team: true
+  apexpvp.practice:
+    description: Legacy alias for axolotlpvp.practice
+    default: false
+    children:
+      axolotlpvp.practice: true
+  apexpvp.rankup:
+    description: Legacy alias for axolotlpvp.rankup
+    default: false
+    children:
+      axolotlpvp.rankup: true
+  apexpvp.stats:
+    description: Legacy alias for axolotlpvp.stats
+    default: false
+    children:
+      axolotlpvp.stats: true
+  apexpvp.top:
+    description: Legacy alias for axolotlpvp.top
+    default: false
+    children:
+      axolotlpvp.top: true
+  apexpvp.bet:
+    description: Legacy alias for axolotlpvp.bet
+    default: false
+    children:
+      axolotlpvp.bet: true
+  apexpvp.spec:
+    description: Legacy alias for axolotlpvp.spec
+    default: false
+    children:
+      axolotlpvp.spec: true
+  apexpvp.ffa:
+    description: Legacy alias for axolotlpvp.ffa
+    default: false
+    children:
+      axolotlpvp.ffa: true

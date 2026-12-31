@@ -4,7 +4,7 @@ Inspect skill-episode CSV data produced by Java ``SkillEpisodeRecorder``.
 
 Example:
   python ml/inspect_episodes.py \
-      --episodes ~/Development/servers/apex-test-server/plugins/ApexPvP/training_data/skill_episodes.csv \
+      --episodes ~/Development/servers/axel-test-server/plugins/AxolotlPvP/training_data/skill_episodes.csv \
       [--kit mace] [--tier HT1] [--by-bucket] [--tail 20]
 
 Only the Python standard library is used, so the script can run under either

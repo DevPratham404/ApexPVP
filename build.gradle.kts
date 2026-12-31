@@ -4,7 +4,7 @@ plugins {
 }
 
 allprojects {
-    group = "com.apexpvp"
+    group = "com.axolotlpvp"
     version = "1.0.0"
 
     repositories {

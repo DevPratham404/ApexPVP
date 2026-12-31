@@ -1,0 +1,7 @@
+# ==============================================================================
+#                  AxolotlPvP Adventure MiniMessage Language Strings
+# ==============================================================================
+# Only the chat prefix is configurable here. All other player-facing text lives
+# in the plugin and uses the shared brand palette.
+
+prefix: "<gradient:#00FFAA:#00AAFF><bold>AxolotlPvP</bold></gradient> <dark_gray>»</dark_gray> <gray>"

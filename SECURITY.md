@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are applied to the latest release of ApexPvP. Please reproduce
+Security fixes are applied to the latest release of AxolotlPvP. Please reproduce
 issues on the newest version before reporting.
 
 ## Reporting a vulnerability
@@ -31,7 +31,7 @@ Please include:
 
 ## Scope
 
-This policy covers the ApexPvP plugin source and release binaries. It does not
+This policy covers the AxolotlPvP plugin source and release binaries. It does not
 cover third-party dependencies (Paper, Citizens, Vault, WorldEdit, PlaceholderAPI,
 databases, or hosting providers) — report those to their respective projects.
 

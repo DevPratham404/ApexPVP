@@ -1,4 +1,4 @@
-rootProject.name = "ApexPvP"
+rootProject.name = "AxolotlPvP"
 
-include("apex-core")
-include("apex-velocity")
+include("axolotl-core")
+include("axolotl-velocity")

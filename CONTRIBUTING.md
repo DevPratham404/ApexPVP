@@ -1,6 +1,6 @@
-# Contributing to ApexPvP
+# Contributing to AxolotlPvP
 
-Thanks for helping improve ApexPvP! This guide keeps contributions smooth and
+Thanks for helping improve AxolotlPvP! This guide keeps contributions smooth and
 reviewable.
 
 ## Before you start
@@ -8,7 +8,7 @@ reviewable.
 - Read [`LICENSE`](LICENSE). The project is **source-available**, not MIT:
   running it on your own server and submitting pull requests is allowed, but
   redistributing or rebranding it is not.
-- Search existing [issues](https://github.com/DevPratham404/ApexPVP/issues)
+- Search existing [issues](https://github.com/DevPratham404/AxolotlPvP/issues)
   before opening a new one.
 - For security problems, follow [`SECURITY.md`](SECURITY.md) instead of opening
   a public issue.
@@ -33,12 +33,12 @@ mind. Screenshots or short clips help for UI and gameplay changes.
 1. Fork the repository and create a focused branch, e.g.
    `fix/arena-rollback` or `feature/kit-presets`.
 2. Keep each PR limited to one topic; avoid unrelated formatting churn.
-3. Match the existing code style and package layout (`com.apexpvp.*`).
+3. Match the existing code style and package layout (`com.axolotlpvp.*`).
 4. Add or update tests where practical.
 5. Build and test locally:
 
    ```bash
-   ./gradlew clean test shadowJar :apex-velocity:shadowJar
+   ./gradlew clean test shadowJar :axolotl-velocity:shadowJar
    ```
 
 6. In the PR description, explain:
@@ -51,5 +51,5 @@ mind. Screenshots or short clips help for UI and gameplay changes.
 By submitting a pull request, patch, or other contribution, you grant
 DevPratham404 a perpetual, worldwide, non-exclusive, royalty-free, irrevocable
 license to use, reproduce, modify, distribute, sublicense, and relicense your
-contribution as part of ApexPvP, as described in [`LICENSE`](LICENSE). Only
+contribution as part of AxolotlPvP, as described in [`LICENSE`](LICENSE). Only
 submit work you have the right to license.

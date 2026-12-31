@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Behavior-cloning trainer for the ApexPvP combat bot.
+Behavior-cloning trainer for the AxolotlPvP combat bot.
 
 Reads the fixed 86-column per-tick CSV written by
-`com.apexpvp.training.RecorderSchema` and trains a small multi-task MLP that
+`com.axolotlpvp.training.RecorderSchema` and trains a small multi-task MLP that
 predicts the human player's next-tick actions (aim delta, movement keys,
 binary action flags and discrete action classes).
 
@@ -34,7 +34,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 # ---------------------------------------------------------------------------
 # Schema contract — MUST stay in sync with
-# apex-core/src/main/java/com/apexpvp/training/RecorderSchema.java
+# axolotl-core/src/main/java/com/axolotlpvp/training/RecorderSchema.java
 # ---------------------------------------------------------------------------
 
 # Identity / match metadata (kept only for match-level grouping; never model input)
@@ -727,7 +727,7 @@ def human_size(num_bytes: int) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Train the ApexPvP behavior-cloning bot from RecorderSchema CSVs."
+        description="Train the AxolotlPvP behavior-cloning bot from RecorderSchema CSVs."
     )
     parser.add_argument("--kit", required=True, help="Kit id, e.g. mace, crystal, custom, smp")
     parser.add_argument("--tier", required=True, help="Tier/model name, e.g. base, tier1..tier5")
@@ -763,7 +763,7 @@ def main() -> None:
     files = resolve_rank_files(kit_dir, args.ranks)
 
     print("=" * 78)
-    print(f"ApexPvP behavior-cloning trainer | kit={args.kit} tier={args.tier}")
+    print(f"AxolotlPvP behavior-cloning trainer | kit={args.kit} tier={args.tier}")
     print(f"Data dir: {data_dir}")
     print(f"Kit dir : {kit_dir}")
     print(f"Files   : {', '.join(f.name for f in files)}")

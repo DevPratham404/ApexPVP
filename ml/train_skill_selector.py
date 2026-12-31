@@ -34,7 +34,7 @@ from torch.utils.data import DataLoader, TensorDataset
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_MODELS_DIR = SCRIPT_DIR / "models"
 
-# Must stay in sync with apex-core RecorderSchema / ObservationExtractor.
+# Must stay in sync with axolotl-core RecorderSchema / ObservationExtractor.
 METADATA_COLUMNS = [
     "match_id", "tick", "kit_id", "rank", "elo", "player_role", "opponent_role",
 ]
@@ -641,7 +641,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print("=" * 76)
-    print(f"ApexPvP skill selector | kit={args.kit} lookahead={args.lookahead} ticks")
+    print(f"AxolotlPvP skill selector | kit={args.kit} lookahead={args.lookahead} ticks")
     print("=" * 76)
     df = load_kit_data(kit_dir)
     labels = auto_label(df, args.lookahead)
