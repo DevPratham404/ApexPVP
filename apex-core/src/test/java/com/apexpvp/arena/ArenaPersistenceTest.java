@@ -74,4 +74,26 @@ class ArenaPersistenceTest {
         assertEquals("PACKED_ICE", loaded.getIconMaterial());
         assertEquals("glaciem.schem", loaded.getSchematicFile());
     }
+
+    @Test
+    @DisplayName("template ids are monotonic and never reuse a legacy world cell")
+    void testTemplateIdsNeverReuseLegacyCells() throws Exception {
+        ArenaManager manager = manager(new YamlConfiguration());
+        ArenaTemplate legacy = template();
+        manager.saveTemplateToConfig(legacy);
+
+        Method load = ArenaManager.class.getDeclaredMethod("loadTemplates");
+        load.setAccessible(true);
+        load.invoke(manager);
+
+        int first = manager.getNextAvailableTemplateId();
+        int second = manager.getNextAvailableTemplateId();
+        assertTrue(first >= 64, "New template ids must skip legacy world cells, got " + first);
+        assertEquals(first + 1, second);
+
+        File file = new File(tempDir.toFile(), "arenas.yml");
+        YamlConfiguration saved = YamlConfiguration.loadConfiguration(file);
+        assertEquals(second + 1, saved.getInt("next-template-id"),
+                "The allocator counter must persist across restarts/reloads");
+    }
 }

@@ -49,6 +49,15 @@ public class ArenaManager {
 
     private ArenaScaleSupervisor scaleSupervisor;
     private ArenaTemplate drillTemplate;
+    /**
+     * Monotonic template-id allocator persisted as {@code next-template-id}.
+     * Reusing an old id reuses its world grid cell (X = id * grid-spacing),
+     * where a deleted arena can still have leftover platform blocks.
+     */
+    private java.util.concurrent.atomic.AtomicInteger nextTemplateId =
+            new java.util.concurrent.atomic.AtomicInteger(1);
+    /** Legacy world files were generated for ids up to the mid-20s; skip those cells. */
+    private static final int LEGACY_TEMPLATE_ID_FLOOR = 64;
     private final int baselineY = 64;
     private final int gridSpacing;
 
@@ -320,6 +329,25 @@ public class ArenaManager {
             }
         }
 
+        // Never hand out an id whose grid cell may still contain blocks from an
+        // older deleted arena. Persist the counter so deleting an arena can never
+        // recycle its cell for a totally different map.
+        int maxLoadedId = templates.values().stream()
+                .mapToInt(ArenaTemplate::getTemplateId)
+                .max().orElse(0);
+        int persistedNext = config.getInt("next-template-id", 0);
+        int base = persistedNext > 0
+                ? Math.max(persistedNext, maxLoadedId + 1)
+                : Math.max(LEGACY_TEMPLATE_ID_FLOOR, Math.max(highestId, maxLoadedId) + 1);
+        nextTemplateId.set(Math.max(1, base));
+        if (persistedNext != nextTemplateId.get()) {
+            config.set("next-template-id", nextTemplateId.get());
+            try {
+                config.save(arenasFile);
+            } catch (Exception e) {
+                plugin.getLogger().warning("Could not persist next-template-id: " + e.getMessage());
+            }
+        }
     }
 
     private ArenaTemplate.SpawnPoint readSpawn(@Nullable ConfigurationSection sec,
@@ -979,13 +1007,28 @@ public class ArenaManager {
     }
 
     public int getNextAvailableTemplateId() {
-        int maxId = 0;
-        for (ArenaTemplate template : templates.values()) {
-            if (template.getTemplateId() > maxId) {
-                maxId = template.getTemplateId();
+        int maxLoaded = templates.values().stream()
+                .mapToInt(ArenaTemplate::getTemplateId)
+                .max().orElse(0);
+        while (true) {
+            int current = nextTemplateId.get();
+            int candidate = Math.max(current, maxLoaded + 1);
+            if (nextTemplateId.compareAndSet(current, candidate + 1)) {
+                persistNextTemplateId(candidate + 1);
+                return candidate;
             }
         }
-        return maxId + 1;
+    }
+
+    private void persistNextTemplateId(int value) {
+        File arenasFile = new File(plugin.getDataFolder(), "arenas.yml");
+        FileConfiguration config = YamlConfiguration.loadConfiguration(arenasFile);
+        config.set("next-template-id", value);
+        try {
+            config.save(arenasFile);
+        } catch (Exception e) {
+            plugin.getLogger().warning("Could not persist next-template-id: " + e.getMessage());
+        }
     }
 
     public boolean createTemplate(@NotNull String id, @NotNull String displayName, @NotNull ArenaBounds bounds,
@@ -1446,7 +1489,7 @@ public class ArenaManager {
     public boolean cloneArena(@NotNull String sourceId, @NotNull String newId, @NotNull String newDisplayName) {
         ArenaTemplate source = templates.get(sourceId.toLowerCase());
         if (source == null || templates.containsKey(newId.toLowerCase())) return false;
-        int nextId = templates.values().stream().mapToInt(ArenaTemplate::getTemplateId).max().orElse(0) + 1;
+        int nextId = getNextAvailableTemplateId();
         ArenaTemplate cloned = source.withClonedId(newId, newDisplayName, nextId);
         templates.put(newId.toLowerCase(), cloned);
         instances.put(newId.toLowerCase(), new java.util.concurrent.CopyOnWriteArrayList<>());
